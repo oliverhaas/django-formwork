@@ -961,7 +961,6 @@ def test_combo_box_multiple_focus_shows_every_chip_over_the_field_below(combobox
     assert below.bounding_box()["y"] == top
 
 
-
 @pytest.mark.e2e
 def test_a_changed_combo_box_takes_the_accent_border_of_a_changed_field(combobox_page):
     """With dirty tracking on, a changed ComboBox and ComboBoxMultiple have the accent border."""
@@ -982,6 +981,7 @@ def test_a_changed_combo_box_takes_the_accent_border_of_a_changed_field(combobox
 
     expect(single).to_have_css("border-top-color", accent)
     expect(combobox_page.locator(f"{_TOPPINGS} .formwork-chips")).to_have_css("border-top-color", accent)
+
 
 # ─── Level 5b: E2e, grouped ComboBox ─────────────────────────────────────
 #
