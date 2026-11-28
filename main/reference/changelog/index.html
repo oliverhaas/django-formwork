@@ -820,6 +820,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -849,7 +860,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed" class="md-nav__link">
+  <a href="#fixed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -910,7 +921,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_1" class="md-nav__link">
+  <a href="#fixed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -982,7 +993,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_2" class="md-nav__link">
+  <a href="#fixed_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1043,7 +1054,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_3" class="md-nav__link">
+  <a href="#fixed_4" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1151,6 +1162,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1180,7 +1202,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed" class="md-nav__link">
+  <a href="#fixed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1241,7 +1263,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_1" class="md-nav__link">
+  <a href="#fixed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1313,7 +1335,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_2" class="md-nav__link">
+  <a href="#fixed_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1374,7 +1396,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_3" class="md-nav__link">
+  <a href="#fixed_4" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1452,6 +1474,13 @@
   <a href="../../getting-started/installation/#5-htmx-and-alpinejs">installation step 5</a>,
   which still work for a project that serves htmx and Alpine itself.</li>
 </ul>
+<h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A <code>ComboBox</code> that got the focus with text in it opened a list as short as
+  the rows that text matched, and kept that height when the text was cleared,
+  so the other rows scrolled in a box one row high. The list now grows back.
+  A date picker that moved to a month with one more week grew the same way.</li>
+</ul>
 <h2 id="010a5-2026-11-28">0.1.0a5 (2026-11-28)<a class="headerlink" href="#010a5-2026-11-28" title="Permanent link">&para;</a></h2>
 <h3 id="added_1">Added<a class="headerlink" href="#added_1" title="Permanent link">&para;</a></h3>
 <ul>
@@ -1469,7 +1498,7 @@
   widget denser or roomier, as it does DaisyUI's own fields. See
   <a href="../widgets/#sizes">Sizes</a> and <a href="../theming/#density">Density</a>.</li>
 </ul>
-<h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
+<h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>{{ formset }}</code> rendered its forms with Django's plain markup, without
   formwork's field groups. It now renders them as <code>{{ form }}</code> does.</li>
@@ -1919,7 +1948,7 @@
   and DaisyUI 5.8.1. If your project overrides <code>formwork/widgets/select_stub.html</code> or
   <code>formwork/widgets/select_multiple_stub.html</code>, copy them again.</li>
 </ul>
-<h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">&para;</a></h3>
+<h3 id="fixed_2">Fixed<a class="headerlink" href="#fixed_2" title="Permanent link">&para;</a></h3>
 <ul>
 <li>In a table from <code>formset.as_rows(save_url)</code>, a change made while the row's save ran
   and another change of the row waited for it was never saved, although the row kept
@@ -2310,7 +2339,7 @@
   <code>&lt;details class="formwork-disclosure"&gt;</code>, and its <code>&lt;summary&gt;</code> carries the <code>data-more</code> and
   <code>data-less</code> labels.</li>
 </ul>
-<h3 id="fixed_2">Fixed<a class="headerlink" href="#fixed_2" title="Permanent link">&para;</a></h3>
+<h3 id="fixed_3">Fixed<a class="headerlink" href="#fixed_3" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong><code>ValidatedTextarea</code> posts only its text to the validate endpoint.</strong> htmx 4 has no
   <code>hx-params</code>, so each check while typing posted every field of the enclosing form,
@@ -2441,7 +2470,7 @@
 </li>
 <li>Users on htmx 2 should pin the previous django-formwork version.</li>
 </ul>
-<h3 id="fixed_3">Fixed<a class="headerlink" href="#fixed_3" title="Permanent link">&para;</a></h3>
+<h3 id="fixed_4">Fixed<a class="headerlink" href="#fixed_4" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Failed server-side searches no longer flash response body / stale prerender into the listbox.</strong> Two related fixes:<ul>
 <li>htmx 4 (beta) changed its <code>noSwap</code> default to <code>[204, 304]</code>, so 4xx/5xx responses started getting swapped into the swap target — for our dropdowns that meant the Django debug HTML (or any error body) briefly painted in the listbox before our <code>hasError</code> handler hid it. Each dropdown's htmx-enabled input now cancels the swap on <code>before:swap</code> when <code>event.detail.ctx.response.status &gt;= 400</code>.</li>
