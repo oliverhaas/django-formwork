@@ -1686,6 +1686,7 @@ tbody > tr[data-has-details] > td:not([data-formwork-field]) {
     .formwork-dirty .date-picker-label,
     .formwork-dirty .date-range-field,
     .formwork-dirty .clearable-file-input-row,
+    .formwork-dirty .combobox-input,
     .formwork-dirty .formwork-chips,
     .formwork-dirty textarea,
     .formwork-dirty select,

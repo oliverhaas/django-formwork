@@ -961,6 +961,28 @@ def test_combo_box_multiple_focus_shows_every_chip_over_the_field_below(combobox
     assert below.bounding_box()["y"] == top
 
 
+
+@pytest.mark.e2e
+def test_a_changed_combo_box_takes_the_accent_border_of_a_changed_field(combobox_page):
+    """With dirty tracking on, a changed ComboBox and ComboBoxMultiple have the accent border."""
+    from playwright.sync_api import expect
+
+    accent = combobox_page.evaluate("""() => {
+        document.querySelector('form').setAttribute('data-formwork-dirty', '');
+        document.dispatchEvent(new Event('htmx:after:swap'));
+        const probe = document.body.appendChild(document.createElement('div'));
+        probe.style.border = '1px solid var(--color-accent)';
+        return getComputedStyle(probe).borderTopColor;
+    }""")
+    single = combobox_page.locator("#id_language_single")
+    multi = combobox_page.locator("#id_toppings_multi")
+    single.fill("Dutch")
+    multi.press_sequentially("Basil,")
+    multi.blur()
+
+    expect(single).to_have_css("border-top-color", accent)
+    expect(combobox_page.locator(f"{_TOPPINGS} .formwork-chips")).to_have_css("border-top-color", accent)
+
 # ─── Level 5b: E2e, grouped ComboBox ─────────────────────────────────────
 #
 # food_grouped is the 8th ComboBox on the page (nth(7)).

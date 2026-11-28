@@ -38,6 +38,9 @@
   it and made the row taller. It now lines up with them. A `ComboBox` as narrow
   as its suggestions, as in a table column, cut off the end of the longest one,
   and more of it at the larger sizes. It now shows it in full.
+- In a form with `data-formwork-dirty`, a changed `ComboBox` kept its grey
+  border while the other changed fields took the accent color. It now takes
+  the accent color too.
 
 ## 0.1.0a5 (2026-11-28)
 
