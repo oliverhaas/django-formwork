@@ -44,8 +44,9 @@
 
 /* Safelist DaisyUI's size classes of the same controls, applied the same way
    (e.g. TextInput(attrs={"class": "input-sm"})). StepperNumberInput turns an
-   input size into the size of its buttons. */
-@source inline("{input,select,textarea,file-input,otp,checkbox,radio,toggle,range,rating,btn}-{xs,sm,md,lg,xl}");
+   input size into the size of its buttons, ComboBoxMultiple into the size of
+   its chips. */
+@source inline("{input,select,textarea,file-input,otp,checkbox,radio,toggle,range,rating,btn,badge}-{xs,sm,md,lg,xl}");
 
 /* Display(badges=True) renders badge-{{ item.color }}. */
 @source inline("badge-{neutral,primary,secondary,accent,info,success,warning,error}");
@@ -529,6 +530,7 @@ fieldset.fieldset > .tooltip:has(> select + select + select) {
 .select-soft:focus,
 .select-soft:open,
 .input-soft:focus,
+.input-soft.formwork-chips:focus-within,
 .textarea-soft:focus {
     border-color: oklch(from var(--input-color, var(--color-base-content)) l c h / 1);
     outline-color: oklch(from var(--input-color, var(--color-base-content)) l c h / 1);
@@ -541,7 +543,8 @@ fieldset.fieldset > .tooltip:has(> select + select + select) {
    routes the same var to the native customizable select. */
 details.dropdown.formwork-select:has(> summary.select-soft) > .dropdown-content,
 details.dropdown.formwork-select-multiple:has(> summary.select-soft) > .dropdown-content,
-.dropdown.formwork-combobox:has(.combobox-input.input-soft) > .dropdown-content {
+.dropdown.formwork-combobox:has(.combobox-input.input-soft) > .dropdown-content,
+.dropdown.formwork-combobox:has(> .formwork-chips.input-soft) > .dropdown-content {
     background-color: var(--select-soft-dropdown-bg, var(--color-base-100));
 }
 
@@ -628,6 +631,114 @@ details.formwork-select[open] > summary.formwork-placeholder {
     --fontsize: calc(0.6875em / 0.875);
     --size: calc(var(--formwork-row-size) * 0.6);
     --btn-p: calc(0.5em / 0.6875);
+}
+
+/* ComboBoxMultiple: chips in the input box.  Without the focus the box
+   shows one line of chips, and the chips that wrap hide behind a "+N"
+   badge; combo_box.js marks them data-folded.  With the focus the box lies
+   over the fields below it and shows every chip and the typed text, while
+   the box overflows the root's first grid row, which keeps the one-line
+   height, so nothing below it moves.  A grid root takes its baseline from
+   the first line of chips, which stays where it is while the box grows, so
+   on a line, such as in a table cell, the box lines up with the fields
+   beside it in both states.  The padding centers a line of chips as DaisyUI
+   centers an input's text: a badge-md in an input-md, a badge-sm in an
+   input-sm.  width 0 keeps the chips out of the root's fit-content width,
+   as with .combobox-input; the copy of the suggestions measures it instead.
+   The copy has the chips' badge size class, so it has their font, and its
+   padding makes room for one chip of the longest suggestion: the box's
+   padding and borders, the badge's padding and borders, and the remove
+   button with its gap.  The column keeps the copy's min-content,
+   which a grid's auto column drops for an item with overflow hidden.
+   Unlayered, to beat DaisyUI's .dropdown and .input display and height and
+   the width and height of an input inside it. */
+.dropdown.formwork-combobox:has(> .formwork-chips) {
+    --formwork-chip-size: calc(var(--size-selector, 0.25rem) * (var(--in-size-mul, 10) / 2 + 1));
+    display: inline-grid;
+    grid-template-rows: calc(var(--size-field, 0.25rem) * var(--in-size-mul, 10));
+    grid-template-columns: minmax(min-content, 1fr);
+}
+
+.dropdown.formwork-combobox:has(> .formwork-chips) > .formwork-autowidth {
+    padding-inline-end: calc(var(--formwork-chip-size) / 2 + 3 * var(--border) + 2rem + 1em);
+}
+
+.formwork-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 0.375rem;
+    align-self: start;
+    width: 0;
+    min-width: 100%;
+    padding-block: calc((var(--size) - var(--formwork-chip-size)) / 2 - var(--border));
+    overflow: clip;
+}
+
+.formwork-chips > input {
+    flex: 1 1 4rem;
+    width: auto;
+    min-width: 4rem;
+    height: var(--formwork-chip-size);
+}
+
+.formwork-chips:has(> [data-chip]) > input::placeholder {
+    color: transparent;
+}
+
+.formwork-chips:not(:focus-within):has(> [data-chip]) > input {
+    position: absolute;
+    width: 1px;
+    min-width: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.formwork-chips > [data-more],
+.formwork-chips:not(:focus-within) > [data-folded] {
+    display: none;
+}
+
+.formwork-chips[data-folded]:not(:focus-within) > [data-more] {
+    display: inline-flex;
+}
+
+/* One chip and the badge: the chip shrinks and truncates beside the badge. */
+.formwork-chips[data-folded="tight"]:not(:focus-within) {
+    flex-wrap: nowrap;
+}
+
+.formwork-chips[data-folded="tight"]:not(:focus-within) > [data-chip] {
+    flex-shrink: 1;
+}
+
+/* The first shadow, a copy of the box 4px lower and 2px wider, fills the band
+   between the box and its focus ring, which lies over the field below; the
+   rest is shadow-lg. The box also lies over its own error tooltip (z-index 2),
+   as the open list of a ComboBox does. */
+.formwork-chips:focus-within {
+    box-shadow:
+        0 4px 0 2px var(--color-base-100),
+        0 10px 15px -3px rgb(0 0 0 / 0.1),
+        0 4px 6px -4px rgb(0 0 0 / 0.1);
+    position: relative;
+    z-index: 3;
+    height: auto;
+    min-height: var(--size);
+    overflow: visible;
+}
+
+.formwork-chips:has(> input[aria-invalid="true"]) {
+    --input-color: var(--color-error);
+}
+
+/* A disabled or read-only box keeps its chips, without the remove buttons. */
+.formwork-chips:has(> input:read-only) > [data-chip] {
+    padding-inline-end: calc(var(--size) / 2 - var(--border));
+}
+
+.formwork-chips:has(> input:read-only) [data-remove] {
+    display: none;
 }
 
 @layer components {
@@ -1562,6 +1673,7 @@ tbody > tr[data-has-details] > td:not([data-formwork-field]) {
     .formwork-dirty .date-picker-label,
     .formwork-dirty .date-range-field,
     .formwork-dirty .clearable-file-input-row,
+    .formwork-dirty .formwork-chips,
     .formwork-dirty textarea,
     .formwork-dirty select,
     input[type="radio"].formwork-dirty-option:not(.mask):not(.rating-hidden),

@@ -812,47 +812,153 @@ def test_combo_box_free_text_allowed(combobox_page):
     assert inp.input_value() == "Haskell"
 
 
-@pytest.mark.e2e
-def test_combo_box_multiple_pick_adds_value(combobox_page):
-    """In multiple mode, clicking a suggestion appends it."""
-    combo = combobox_page.locator(".dropdown.formwork-combobox").nth(1)
-    inp = combobox_page.locator('input[name="toppings_multi"]')
-    inp.click()
-    combobox_page.wait_for_timeout(150)
-    combo.locator("button", has_text="Pizza").click()
-    combobox_page.wait_for_timeout(100)
-    assert "Pizza" in inp.input_value()
+_TOPPINGS = "#id_toppings_multi_wrapper"
+_MANY_TOPPINGS = "Olives, Capers, Anchovies, Mushrooms, Artichokes, Peppers, Onions, Pineapple,"
 
 
 @pytest.mark.e2e
-def test_combo_box_multiple_pick_second_appends(combobox_page):
-    """In multiple mode, a second pick appends to the comma-separated list."""
-    combo = combobox_page.locator(".dropdown.formwork-combobox").nth(1)
-    inp = combobox_page.locator('input[name="toppings_multi"]')
-    inp.click()
-    combobox_page.wait_for_timeout(150)
-    combo.locator("button", has_text="Pizza").click()
-    combobox_page.wait_for_timeout(100)
-    combo.locator("button", has_text="Sushi").click()
-    combobox_page.wait_for_timeout(100)
-    val = inp.input_value()
-    assert "Pizza" in val
-    assert "Sushi" in val
+def test_combo_box_multiple_picks_add_chips_in_order(combobox_page):
+    """Each pick adds a chip at the end, and the hidden input posts the values comma-separated."""
+    from playwright.sync_api import expect
+
+    combo = combobox_page.locator(_TOPPINGS)
+    combobox_page.locator("#id_toppings_multi").click()
+    combo.locator("button[data-value='Pizza']").click()
+    combo.locator("button[data-value='Sushi']").click()
+    expect(combo.locator("[data-chip]")).to_have_text(["Pizza", "Sushi"])
+    expect(combo.locator("input[name=toppings_multi]")).to_have_value("Pizza, Sushi")
 
 
 @pytest.mark.e2e
-def test_combo_box_multiple_toggle_off(combobox_page):
-    """In multiple mode, clicking a selected suggestion removes it."""
-    combo = combobox_page.locator(".dropdown.formwork-combobox").nth(1)
-    inp = combobox_page.locator('input[name="toppings_multi"]')
+def test_combo_box_multiple_pick_of_a_held_value_removes_it(combobox_page):
+    """Picking a suggestion that the box holds removes its chip."""
+    from playwright.sync_api import expect
+
+    combo = combobox_page.locator(_TOPPINGS)
+    combobox_page.locator("#id_toppings_multi").click()
+    for value in ["Pizza", "Sushi", "Pizza"]:
+        combo.locator(f"button[data-value='{value}']").click()
+    expect(combo.locator("[data-chip]")).to_have_text(["Sushi"])
+    expect(combo.locator("input[name=toppings_multi]")).to_have_value("Sushi")
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize(
+    ("typed", "keys"), [("Olives", [","]), ("Olives", ["Enter"]), ("Olives", ["Tab"]), ("Pi", ["Tab", "Tab"])]
+)
+def test_combo_box_multiple_typed_text_becomes_a_chip(combobox_page, typed, keys):
+    """A comma, Enter, or the focus leaving the widget, also through its list, turns the typed text into a chip."""
+    from playwright.sync_api import expect
+
+    combo = combobox_page.locator(_TOPPINGS)
+    inp = combobox_page.locator("#id_toppings_multi")
     inp.click()
-    combobox_page.wait_for_timeout(150)
-    combo.locator("button", has_text="Pizza").click()
-    combobox_page.wait_for_timeout(100)
-    assert "Pizza" in inp.input_value()
-    combo.locator("button", has_text="Pizza").click()
-    combobox_page.wait_for_timeout(100)
-    assert "Pizza" not in inp.input_value()
+    inp.press_sequentially(typed)
+    for key in keys:
+        combobox_page.keyboard.press(key)
+    expect(combo.locator("[data-chip]")).to_have_text([typed])
+    expect(combo.locator("input[name=toppings_multi]")).to_have_value(typed)
+    expect(inp).to_have_value("")
+
+
+@pytest.mark.e2e
+def test_combo_box_multiple_ignores_a_value_it_holds_in_another_case(combobox_page):
+    """Typing a held value again, in any case, adds no second chip."""
+    from playwright.sync_api import expect
+
+    combo = combobox_page.locator(_TOPPINGS)
+    inp = combobox_page.locator("#id_toppings_multi")
+    inp.click()
+    inp.press_sequentially("Olives, olives, OLIVES,")
+    expect(combo.locator("[data-chip]")).to_have_text(["Olives"])
+
+
+@pytest.mark.e2e
+def test_combo_box_multiple_remove_button_drops_its_chip(combobox_page):
+    """The x on a chip removes that value only."""
+    from playwright.sync_api import expect
+
+    combo = combobox_page.locator(_TOPPINGS)
+    inp = combobox_page.locator("#id_toppings_multi")
+    inp.click()
+    inp.press_sequentially("Olives, Capers,")
+    combo.locator("[data-chip='Olives'] [data-remove]").click()
+    expect(combo.locator("[data-chip]")).to_have_text(["Capers"])
+    expect(combo.locator("input[name=toppings_multi]")).to_have_value("Capers")
+
+
+@pytest.mark.e2e
+def test_combo_box_multiple_backspace_takes_the_last_chip_back_for_editing(combobox_page):
+    """Backspace in the empty input moves the last value from its chip back into the input."""
+    from playwright.sync_api import expect
+
+    combo = combobox_page.locator(_TOPPINGS)
+    inp = combobox_page.locator("#id_toppings_multi")
+    inp.click()
+    inp.press_sequentially("Olives, Capers,")
+    inp.press("Backspace")
+    expect(combo.locator("[data-chip]")).to_have_text(["Olives"])
+    expect(combo.locator("input[name=toppings_multi]")).to_have_value("Olives")
+    expect(inp).to_have_value("Capers")
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("key", ["Delete", "Backspace"])
+def test_combo_box_multiple_arrow_keys_reach_a_chip_that_a_key_removes(combobox_page, key):
+    """ArrowLeft walks from the input into the chips; the key removes the chip with the focus and the focus stays in the box."""
+    from playwright.sync_api import expect
+
+    combo = combobox_page.locator(_TOPPINGS)
+    inp = combobox_page.locator("#id_toppings_multi")
+    inp.click()
+    inp.press_sequentially("Olives, Capers,")
+    inp.press("ArrowLeft")
+    combobox_page.keyboard.press("ArrowLeft")
+    expect(combo.locator("[data-chip='Olives'] [data-remove]")).to_be_focused()
+    combobox_page.keyboard.press(key)
+    expect(combo.locator("[data-chip]")).to_have_text(["Capers"])
+    expect(combo.locator("[data-chip='Capers'] [data-remove]")).to_be_focused()
+
+
+@pytest.mark.e2e
+def test_combo_box_multiple_folds_the_chips_that_do_not_fit_into_a_count(combobox_page):
+    """Without the focus the box keeps one line, and a +N badge counts the chips that do not fit on it."""
+    from playwright.sync_api import expect
+
+    box = combobox_page.locator(f"{_TOPPINGS} .formwork-chips")
+    height = box.bounding_box()["height"]
+    inp = combobox_page.locator("#id_toppings_multi")
+    inp.click()
+    inp.press_sequentially(_MANY_TOPPINGS)
+    combobox_page.locator("#id_language_single").focus()
+    more = box.locator("[data-more]")
+    expect(more).to_be_visible()
+    folded = box.locator("[data-chip][data-folded]")
+    assert folded.count() > 0
+    expect(folded.first).to_be_hidden()
+    expect(more).to_have_text(f"+{folded.count()}")
+    assert box.bounding_box()["height"] == height
+
+
+@pytest.mark.e2e
+def test_combo_box_multiple_focus_shows_every_chip_over_the_field_below(combobox_page):
+    """A focused box grows over the next field to show every chip, and the next field keeps its place."""
+    from playwright.sync_api import expect
+
+    box = combobox_page.locator(f"{_TOPPINGS} .formwork-chips")
+    below = combobox_page.locator("#id_language_icons")
+    height = box.bounding_box()["height"]
+    top = below.bounding_box()["y"]
+    inp = combobox_page.locator("#id_toppings_multi")
+    inp.click()
+    inp.press_sequentially(_MANY_TOPPINGS)
+    combobox_page.locator("#id_language_single").focus()
+    expect(box.locator("[data-more]")).to_be_visible()
+    inp.focus()
+    expect(box.locator("[data-chip='Pineapple']")).to_be_visible()
+    expect(box.locator("[data-more]")).to_be_hidden()
+    assert box.bounding_box()["height"] > height
+    assert below.bounding_box()["y"] == top
 
 
 # ─── Level 5b: E2e, grouped ComboBox ─────────────────────────────────────
@@ -992,35 +1098,32 @@ def test_combo_box_single_keyboard_enter_no_highlight_picks_first(combobox_page)
 
 @pytest.mark.e2e
 def test_combo_box_multiple_keyboard_enter_toggles_keeps_open(combobox_page):
-    """Multi-mode: Enter on highlighted toggles into the comma list, dropdown stays open."""
+    """Multi-mode: Enter on the highlighted row adds its chip, and the list stays open."""
+    from playwright.sync_api import expect
+
+    combo = combobox_page.locator(_TOPPINGS)
     inp = open_combo_box(combobox_page, "toppings_multi")
-    inp.press("ArrowDown")  # Pizza
-    combobox_page.wait_for_timeout(50)
+    inp.press("ArrowDown")
     inp.press("Enter")
-    combobox_page.wait_for_timeout(150)
-    val = inp.input_value()
-    assert "Pizza" in val
-    is_open = combobox_page.evaluate(
-        "() => Alpine.$data(document.querySelectorAll('.dropdown.formwork-combobox')[1]).open",
-    )
-    assert is_open is True
+    expect(combo.locator("[data-chip]")).to_have_text(["Pizza"])
+    expect(combo.locator("[x-ref=panel]")).to_be_visible()
+    assert combo.evaluate("el => Alpine.$data(el).open") is True
 
 
 @pytest.mark.e2e
 def test_combo_box_multiple_keyboard_enter_toggles_off(combobox_page):
-    """Multi-mode: pressing Enter again on the same value removes it."""
+    """Multi-mode: Enter on a held value's row removes its chip."""
+    from playwright.sync_api import expect
+
+    combo = combobox_page.locator(_TOPPINGS)
     inp = open_combo_box(combobox_page, "toppings_multi")
     inp.press("ArrowDown")
-    inp.press("Enter")  # Add Pizza
-    combobox_page.wait_for_timeout(150)
-    assert "Pizza" in inp.input_value()
-    # ArrowDown to Pizza again. Note: after Enter, Alpine clears the highlight
-    # (in pick()), so we restart navigation.
-    inp.press("ArrowDown")  # Pizza highlighted again
-    combobox_page.wait_for_timeout(50)
-    inp.press("Enter")  # Toggle Pizza off
-    combobox_page.wait_for_timeout(150)
-    assert "Pizza" not in inp.input_value()
+    inp.press("Enter")
+    expect(combo.locator("[data-chip]")).to_have_text(["Pizza"])
+    inp.press("ArrowDown")
+    inp.press("Enter")
+    expect(combo.locator("[data-chip]")).to_have_count(0)
+    expect(combo.locator("input[name=toppings_multi]")).to_have_value("")
 
 
 @pytest.mark.e2e
@@ -1101,26 +1204,17 @@ def test_combo_box_list_grows_back_when_the_typed_text_goes(combobox_page):
 
 
 @pytest.mark.e2e
-def test_combo_box_icon_overlay_covers_the_input_while_unfocused(combobox_page):
-    """With focus elsewhere the overlay lists the picks with their icons; focus brings the text back."""
-    import re
-
+def test_combo_box_multiple_chip_shows_the_icon_of_its_suggestion(combobox_page):
+    """A picked suggestion's chip shows its icon; a typed value without a suggestion has none."""
     from playwright.sync_api import expect
 
+    combo = combobox_page.locator("#id_language_icons_multi_wrapper")
     inp = combobox_page.locator("#id_language_icons_multi")
-    overlay = combobox_page.locator("#id_language_icons_multi_wrapper .combobox-display")
-    listbox = combobox_page.locator("#id_language_icons_multi_listbox")
     inp.click()
-    listbox.locator("button[data-value='Python']").click()
-    listbox.locator("button[data-value='Go']").click()
-    combobox_page.locator("#id_language_single").focus()
-    expect(overlay).to_be_visible()
-    expect(overlay.locator(":scope > span:nth-of-type(1) > span:first-child")).to_be_hidden()
-    expect(overlay.locator(":scope > span:nth-of-type(2) > span:first-child")).to_be_visible()
-    expect(inp).to_have_class(re.compile(r"\btext-transparent\b"))
-    inp.focus()
-    expect(overlay).to_be_hidden()
-    expect(inp).not_to_have_class(re.compile(r"\btext-transparent\b"))
+    combo.locator("button[data-value='Python']").click()
+    inp.press_sequentially("Haskell,")
+    expect(combo.locator("[data-chip]")).to_have_text(["\U0001f40dPython", "Haskell"])
+    expect(combo.locator("[data-chip] [data-icon]")).to_have_count(1)
 
 
 # ─── Level 6: E2e error flow ─────────────────────────────────────────────
@@ -1236,23 +1330,17 @@ def test_combo_box_morph_preserves_typed_value(combobox_page):
 
 @pytest.mark.e2e
 def test_combo_box_morph_preserves_multiple_selected(combobox_page):
-    """Comma-separated multiple selections survive an htmx form morph."""
-    combo = combobox_page.locator(".dropdown.formwork-combobox").nth(1)
-    inp = combobox_page.locator('input[name="toppings_multi"]')
-    inp.click()
-    combobox_page.wait_for_timeout(150)
-    combo.locator("button", has_text="Pizza").click()
-    combobox_page.wait_for_timeout(100)
-    combo.locator("button", has_text="Sushi").click()
-    combobox_page.wait_for_timeout(100)
-    # Close dropdown and blur to strip trailing comma
-    combobox_page.keyboard.press("Escape")
-    combobox_page.wait_for_timeout(200)
-    inp.blur()
-    combobox_page.wait_for_timeout(100)
-    val_before = inp.input_value()
+    """The chips and the posted values survive an htmx form morph."""
+    from playwright.sync_api import expect
+
+    combo = combobox_page.locator(_TOPPINGS)
+    combobox_page.locator("#id_toppings_multi").click()
+    combo.locator("button[data-value='Pizza']").click()
+    combo.locator("button[data-value='Sushi']").click()
+    combobox_page.locator("#id_language_single").focus()
     submit(combobox_page)
-    assert inp.input_value() == val_before
+    expect(combo.locator("[data-chip]")).to_have_text(["Pizza", "Sushi"])
+    expect(combo.locator("input[name=toppings_multi]")).to_have_value("Pizza, Sushi")
 
 
 # ─── Level 8: Screenshot (visual regression) ─────────────────────────────
@@ -1289,7 +1377,7 @@ def test_combo_box_screenshot_grouped_open(combobox_page, assert_screenshot):
 @pytest.mark.screenshot
 def test_combo_box_screenshot_multiple_selected_open(combobox_page, assert_screenshot):
     """Visual snapshot: multiple-mode ComboBox open with a checked suggestion."""
-    inp = combobox_page.locator('input[name="language_icons_multi"]')
+    inp = combobox_page.locator("#id_language_icons_multi")
     inp.click()
     combobox_page.wait_for_timeout(150)
     wrapper = combobox_page.locator("#id_language_icons_multi_wrapper")

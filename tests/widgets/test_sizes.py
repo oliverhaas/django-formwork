@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 import pytest
+from playwright.sync_api import expect
 
 from django_formwork import widgets as w
 from django_formwork.widgets._base import size_classes
@@ -73,7 +74,7 @@ _MEASURE = """() => [...document.querySelectorAll('[data-widget]')].map(cell => 
     reference: [height(reference), font(reference)],
     box: [height(box), font(box)],
     parts: [...widget.querySelectorAll('.formwork-field-font')].map(font),
-    icons: [...widget.querySelectorAll('.icon, .loading')].filter(shown).map(el => el.getBoundingClientRect().width / font(box)),
+    icons: [...widget.querySelectorAll('.icon, .loading')].filter(shown).map(el => el.getBoundingClientRect().width / font(el.closest('.badge') ?? box)),
     buttons: [...widget.querySelectorAll('.btn')].filter(shown).map(el => height(el) / height(box)),
   };
 })"""
@@ -100,7 +101,7 @@ def test_widgets_take_the_size_of_the_daisyui_element(sizes_page, size_field, in
 
 @pytest.mark.e2e
 def test_the_parts_around_a_widget_box_follow_its_size(sizes_page):
-    """Panels and suffixes take the box's font, and icons and buttons keep their size relative to it at every size."""
+    """Panels and suffixes take the box's font; icons and buttons keep their size relative to it, or to their badge, at every size."""
     cells = sizes_page.evaluate(_MEASURE)
     off_font = [
         (cell["widget"], cell["size"], cell["parts"])
@@ -117,3 +118,19 @@ def test_the_parts_around_a_widget_box_follow_its_size(sizes_page):
     }
     assert off_font == []
     assert off_scale == {}
+
+
+@pytest.mark.e2e
+def test_a_combo_box_multiple_shrunk_to_its_suggestions_shows_a_chip_of_the_longest_in_full(sizes_page):
+    """At every size, a ComboBoxMultiple as narrow as its content still fits a chip of its longest suggestion."""
+    chips = sizes_page.locator("[data-widget=combobox_multiple] [data-chip]")
+    for _ in range(5):
+        sizes_page.locator("[data-widget=combobox_multiple] [data-chip=Go] [data-remove]").first.click()
+    expect(chips).to_have_count(5)
+    sizes_page.locator("[data-widget=combobox_multiple] .formwork-combobox").evaluate_all(
+        "roots => roots.forEach(root => Object.assign(root.style, {width: 'min-content', minWidth: '0'}))"
+    )
+    hidden = chips.locator("[data-text]").evaluate_all(
+        "texts => texts.map(text => text.scrollWidth - text.clientWidth)"
+    )
+    assert hidden == [0] * 5

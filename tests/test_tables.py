@@ -979,14 +979,19 @@ def test_the_combo_box_stubs_of_as_rows_post_the_values_of_their_rows(named):
     assert not formset.has_changed()
 
 
-@pytest.mark.parametrize(
-    ("field", "shown"),
-    [("name", ["", "\U0001f4a1Lamp", ""]), ("notes", ["", "\U0001f4a1Lamp,\xa0Kettle", "Sink"])],
-)
-def test_a_combo_box_stub_shows_its_value_with_the_icons_of_its_suggestions(named, field, shown):
-    stubs = _named(cell_url="/cells/").select(f".formwork-combobox:has([name$=-{field}])")
+def test_a_combo_box_stub_shows_its_value_with_the_icon_of_its_suggestion(named):
+    stubs = _named(cell_url="/cells/").select(".formwork-combobox:has([name$=-name])")
 
     displays = [stub.select_one(".combobox-display") for stub in stubs]
 
+    shown = ["", "\U0001f4a1Lamp", ""]
     assert [display.get_text() if display else "" for display in displays] == shown
     assert [bool(stub.select(".text-transparent")) for stub in stubs] == [bool(text) for text in shown]
+
+
+def test_a_combo_box_multiple_stub_shows_its_values_as_chips_with_the_icons_of_its_suggestions(named):
+    stubs = _named(cell_url="/cells/").select(".formwork-combobox:has([name$=-notes])")
+
+    chips = [[chip.get_text() for chip in stub.select("[data-chip]")] for stub in stubs]
+
+    assert chips == [[], ["\U0001f4a1Lamp", "Kettle"], ["Sink"]]

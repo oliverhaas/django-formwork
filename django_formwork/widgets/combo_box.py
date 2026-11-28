@@ -109,6 +109,10 @@ class ComboBox(_StubMixin, forms.TextInput):
         # The closed input shows a picked suggestion's icon beside its text.
         icons = {option["label"]: str(option["icon"]) for option in widget["options"] if option["icon"]}
         widget["icons_json"] = json.dumps(icons)
+        if self.multiple:
+            widget["display_parts"] = self._display_parts(
+                widget["value"] or "", [item for _group, item in self._suggestions()]
+            )
         return context
 
     def get_stub_context(self, name: str, value: Any, attrs: dict[str, Any] | None) -> dict[str, Any]:  # noqa: ANN401
@@ -121,7 +125,7 @@ class ComboBox(_StubMixin, forms.TextInput):
         return context
 
     def _display_parts(self, value: str, suggestions: Sequence[Suggestion]) -> list[dict[str, Any]]:
-        """What the closed input shows over its text, as ``displayParts`` of combo_box.js works it out."""
+        """The chips of a multiple box, or the icon and text that cover a single input's text while it has no focus."""
         icons = {str(item): icon for item in suggestions if (icon := getattr(item, "icon", ""))}
         if self.multiple:
             texts = [text.strip() for text in value.split(",") if text.strip()]
@@ -131,6 +135,6 @@ class ComboBox(_StubMixin, forms.TextInput):
 
 
 class ComboBoxMultiple(ComboBox):
-    """``ComboBox`` for comma-separated free text; suggestions apply to the segment being typed."""
+    """``ComboBox`` for several free-text values, shown as chips and posted comma-separated."""
 
     multiple = True

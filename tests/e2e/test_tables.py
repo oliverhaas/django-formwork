@@ -162,6 +162,29 @@ def test_an_open_list_keeps_its_width_when_its_search_hides_the_widest_option(ro
     assert rows_page.errors == []
 
 
+_TOPS_AND_HEIGHTS = """row => {
+  const { top, height } = row.getBoundingClientRect();
+  return [height, ...[".formwork-chips", ".date-picker-label"].map(box => row.querySelector(box).getBoundingClientRect().top - top)];
+}"""
+
+
+def test_a_focused_combo_box_multiple_in_a_row_grows_over_the_rows_below_and_stays_in_line(rows_page, items):
+    rows_page.open(rows)
+    row = _row(rows_page, "Lamp")
+    before = row.evaluate(_TOPS_AND_HEIGHTS)
+    box = row.locator(".formwork-chips")
+    height = box.evaluate("box => box.getBoundingClientRect().height")
+
+    row.locator("[name$=-notes]").locator("..").get_by_role("combobox").press_sequentially("Toaster, Spoon, Fork,")
+
+    expect(box.locator("[data-chip]")).to_have_count(5)
+    assert box.evaluate("box => box.getBoundingClientRect().height") > height
+    after = row.evaluate(_TOPS_AND_HEIGHTS)
+    assert after == before
+    assert before[1] == before[2]
+    assert rows_page.errors == []
+
+
 def test_text_typed_into_a_date_keeps_the_width_of_its_column(rows_page, items):
     rows_page.open(rows)
     headers = rows_page.page.locator("thead th")

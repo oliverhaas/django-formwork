@@ -2071,7 +2071,7 @@ _SIZE_SPECS = [
             initial="Python,Go", widget=ComboBoxMultiple(attrs={"class": c}, suggestions=_SIZE_WORDS)
         ),
         "input",
-        ".combobox-input",
+        ".formwork-chips",
     ),
     ("date", lambda c: forms.DateField(widget=DatePicker(attrs={"class": c})), "input", ".date-picker-label"),
     (

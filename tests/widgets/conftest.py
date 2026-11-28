@@ -107,8 +107,8 @@ def open_dropdown(page, css_class: str, index: int, settle_ms: int = 150):
 
 
 def open_combo_box(page, name: str):
-    """Open a ComboBox by clicking its input; returns the input locator."""
-    inp = page.locator(f'input[name="{name}"]')
+    """Open a ComboBox by clicking its text input; returns the input locator."""
+    inp = page.locator(f"#id_{name}")
     inp.click()
     page.wait_for_timeout(150)
     return inp

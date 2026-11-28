@@ -231,9 +231,11 @@ if (typeof document !== "undefined") {
   const loading = new WeakMap();
   const stubOf = (event) => event.target.closest?.("[data-formwork-stub]");
   // The part of the full widget that stands where `el` stood in the stub.
-  const twin = (widget, el) => {
+  const twin = (widget, source, el) => {
     if (el.id) return document.getElementById(el.id);
-    return widget.querySelector(el.classList.length ? `${el.localName}.${el.classList[0]}` : el.localName);
+    const selector = el.classList.length ? `${el.localName}.${CSS.escape(el.classList[0])}` : el.localName;
+    const index = [...source.querySelectorAll(selector)].indexOf(el);
+    return widget.querySelectorAll(selector)[Math.max(index, 0)] ?? null;
   };
   const swapIn = (stub, html) => {
     const template = document.createElement("template");
@@ -249,14 +251,14 @@ if (typeof document !== "undefined") {
     Alpine.initTree(widget);
     window.htmx?.process?.(widget);
     for (const part of typed) {
-      const input = twin(widget, part);
+      const input = twin(widget, stub, part);
       if (input && part.value !== part.defaultValue) {
         input.value = part.value;
         input.dispatchEvent(new Event("input", { bubbles: true }));
       }
     }
-    if (active) twin(widget, active)?.focus();
-    if (stub._formworkPress) twin(widget, stub._formworkPress)?.click();
+    if (active) twin(widget, stub, active)?.focus();
+    if (stub._formworkPress) twin(widget, stub, stub._formworkPress)?.click();
   };
   const load = (stub) => {
     if (!loading.has(stub)) {
@@ -312,7 +314,9 @@ if (typeof document !== "undefined") {
       if (!stub) return;
       // The stub's <details> must not open empty. The full widget gets the press.
       event.preventDefault();
-      stub._formworkPress = event.target.closest('summary, input, button, [role="group"], .combobox-display');
+      stub._formworkPress = event.target.closest(
+        'summary, input, button, [role="group"], .combobox-display, .formwork-chips',
+      );
       load(stub);
     },
     true,
@@ -331,7 +335,7 @@ if (typeof document !== "undefined") {
         const active = old.contains(document.activeElement) ? document.activeElement : null;
         const fresh = root.cloneNode(true);
         old.replaceWith(fresh);
-        if (active) (twin(fresh, active) ?? fresh.querySelector('summary, input:not([type="hidden"])'))?.focus();
+        if (active) (twin(fresh, old, active) ?? fresh.querySelector('summary, input:not([type="hidden"])'))?.focus();
       }
     }
   });
@@ -371,6 +375,11 @@ const baseData = () => ({
   panelUsableHeight: PANEL_USABLE_HEIGHT,
   panelMatchesTrigger: true,
   panelKeepsWidth: true,
+
+  // What the panel opens under. A combo box with chips overrides it.
+  get anchor() {
+    return this.$root;
+  },
 
   // The <details> element owns the open state; the combobox is a plain <div>
   // and overrides this.
@@ -438,7 +447,7 @@ const baseData = () => ({
   // Anchor names must be unique per instance, so they are inline styles
   // rather than a stylesheet rule.
   anchorPanel() {
-    const root = this.$root;
+    const root = this.anchor;
     const panel = this.$refs.panel;
     if (!panel || !supportsPopover) return;
     const apply = () => {
@@ -483,7 +492,7 @@ const baseData = () => ({
         return;
       }
     }
-    const rect = this.$root.getBoundingClientRect();
+    const rect = this.anchor.getBoundingClientRect();
     // Width first: it decides how the options wrap, so the measured height.
     if (!supportsAnchor && this.panelMatchesTrigger) panel.style.minWidth = `${rect.width}px`;
     // An open list keeps the width it opened with, so the options that a search
@@ -523,10 +532,11 @@ const baseData = () => ({
     this.setDropDirection();
     if (supportsAnchor || this._unfollow) return;
     // Without anchor positioning the panel follows its trigger by hand, and
-    // re-measures when a swap resizes it.
+    // re-measures when a swap resizes it or the trigger grows.
     const follow = () => this.reposition();
     const resize = new ResizeObserver(follow);
     resize.observe(this.$refs.panel);
+    resize.observe(this.anchor);
     window.addEventListener("scroll", follow, true);
     window.addEventListener("resize", follow);
     this._unfollow = () => {

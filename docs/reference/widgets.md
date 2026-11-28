@@ -321,12 +321,24 @@ A picked suggestion's icon shows beside the text in the closed input.
 
 **Parent class:** `ComboBox`
 
-`ComboBox` for comma-separated free text. The suggestions apply to the segment
-that the user types.
+`ComboBox` for a list of free-text values. Each value shows as a chip in the
+box, and the field posts the values comma-separated, as `"pizza, sushi"`.
 
 ```python
 tags = forms.CharField(widget=widgets.ComboBoxMultiple(suggestions=["pizza", "pasta", "sushi"]))
 ```
+
+A picked suggestion adds its value, or removes it when the box holds it
+already. Enter, a comma, a paste and leaving the widget add the typed text. The
+box adds no value twice, in any letter case.
+
+The box keeps the height of one input. Chips that do not fit on its line hide
+behind a `+N` badge. With the focus, the box lies over the fields below it and
+shows every chip, and the fields keep their place. Each chip has a remove
+button. Backspace in the empty input takes the last value back for editing,
+and the left arrow moves into the chips, where Backspace or Delete removes one.
+
+The chips take the size of the box: `input-sm` gives `badge-sm` chips.
 
 ---
 

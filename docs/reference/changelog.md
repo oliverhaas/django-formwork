@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- `ComboBoxMultiple` shows its values as chips instead of comma-separated text
+  in the input. The box keeps the height of one input and hides the chips that
+  do not fit behind a `+N` badge; with the focus, it lies over the fields below
+  it and shows every chip. Enter, a comma, a paste and leaving the widget turn
+  the typed text into chips. The field posts the same comma-separated value as
+  before, so forms and views need no change. The value now comes from a hidden
+  input with the field's name, and the input that the user types into keeps
+  the `id` but has no name: a script or browser test that typed into
+  `input[name=...]` must use the `id`. A narrow column keeps room for a chip of
+  the longest suggestion. See [ComboBoxMultiple](widgets.md#comboboxmultiple).
+
 ### Added
 
 - `TimePicker` for a `TimeField`: a text input with lists of hours and minutes
