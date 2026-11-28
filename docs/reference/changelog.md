@@ -15,6 +15,13 @@
   [installation step 5](../getting-started/installation.md#5-htmx-and-alpinejs),
   which still work for a project that serves htmx and Alpine itself.
 
+### Fixed
+
+- A `ComboBox` that got the focus with text in it opened a list as short as
+  the rows that text matched, and kept that height when the text was cleared,
+  so the other rows scrolled in a box one row high. The list now grows back.
+  A date picker that moved to a month with one more week grew the same way.
+
 ## 0.1.0a5 (2026-11-28)
 
 ### Added

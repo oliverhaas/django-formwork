@@ -502,7 +502,9 @@ const baseData = () => ({
     const wanted = this.hasSearchUrl ? this.panelMaxHeight : Math.min(measured, this.panelMaxHeight);
     this.dropUp = below < Math.min(wanted, this.panelUsableHeight) && above > below;
     const room = this.dropUp ? above : below;
-    panel.style.maxHeight = `${Math.max(Math.min(wanted, room), 0)}px`;
+    // The cap is the room, not the list's height now: a list placed while a
+    // filter hides most of it grows back when the filter clears.
+    panel.style.maxHeight = `${Math.max(Math.min(this.panelMaxHeight, room), 0)}px`;
     if (supportsAnchor) {
       panel.style.positionArea = `${this.dropUp ? "block-start" : "block-end"} span-inline-end`;
       return;

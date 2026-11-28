@@ -1084,6 +1084,23 @@ def test_combo_box_focus_leaving_the_widget_closes_the_list(combobox_page):
 
 
 @pytest.mark.e2e
+def test_combo_box_list_grows_back_when_the_typed_text_goes(combobox_page):
+    """A list that opens filtered to one row shows every row without a scrollbar after the text is cleared."""
+    from playwright.sync_api import expect
+
+    inp = combobox_page.locator("#id_language_single")
+    panel = combobox_page.locator("#id_language_single_wrapper [x-ref=panel]")
+    inp.fill("Go")
+    combobox_page.locator("#id_language_icons").focus()
+    expect(panel).to_be_hidden()
+    inp.focus()
+    expect(panel).to_be_visible()
+    inp.fill("")
+    expect(panel.locator("button[data-value='Python']")).to_be_visible()
+    assert panel.evaluate("el => el.scrollHeight <= el.clientHeight")
+
+
+@pytest.mark.e2e
 def test_combo_box_icon_overlay_covers_the_input_while_unfocused(combobox_page):
     """With focus elsewhere the overlay lists the picks with their icons; focus brings the text back."""
     import re
