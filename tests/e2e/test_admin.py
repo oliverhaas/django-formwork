@@ -939,10 +939,12 @@ def test_a_long_list_scrolls_with_the_page_and_its_toolbar_and_header_stick_unde
     admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
     header = admin_page.locator("#changelist-table thead th", has_text="Name")
     bar = admin_page.locator(".drawer-content > header").bounding_box()
+    top_row = admin_page.locator("#changelist-table tbody tr", has_text="Kettle 39")
+    expect(top_row).to_be_in_viewport()
 
     admin_page.mouse.wheel(0, 600)
 
-    expect(admin_page.locator("#changelist-table tbody tr", has_text="Kettle 0")).not_to_be_in_viewport()
+    expect(top_row).not_to_be_in_viewport()
     assert admin_page.evaluate("window.scrollY") > 0
     strip = admin_page.locator("#changelist-toolbar")
     toolbar = strip.bounding_box()
