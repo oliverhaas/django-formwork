@@ -810,6 +810,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#breaking-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Breaking changes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#added" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -888,7 +899,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#breaking-changes" class="md-nav__link">
+  <a href="#breaking-changes_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Breaking changes
@@ -949,7 +960,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#breaking-changes_1" class="md-nav__link">
+  <a href="#breaking-changes_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Breaking changes
@@ -1152,6 +1163,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#breaking-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Breaking changes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#added" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1230,7 +1252,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#breaking-changes" class="md-nav__link">
+  <a href="#breaking-changes_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Breaking changes
@@ -1291,7 +1313,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#breaking-changes_1" class="md-nav__link">
+  <a href="#breaking-changes_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Breaking changes
@@ -1461,6 +1483,19 @@
 
 <h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<h3 id="breaking-changes">Breaking changes<a class="headerlink" href="#breaking-changes" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>ComboBoxMultiple</code> shows its values as chips instead of comma-separated text
+  in the input. The box keeps the height of one input and hides the chips that
+  do not fit behind a <code>+N</code> badge; with the focus, it lies over the fields below
+  it and shows every chip. Enter, a comma, a paste and leaving the widget turn
+  the typed text into chips. The field posts the same comma-separated value as
+  before, so forms and views need no change. The value now comes from a hidden
+  input with the field's name, and the input that the user types into keeps
+  the <code>id</code> but has no name: a script or browser test that typed into
+  <code>input[name=...]</code> must use the <code>id</code>. A narrow column keeps room for a chip of
+  the longest suggestion. See <a href="../widgets/#comboboxmultiple">ComboBoxMultiple</a>.</li>
+</ul>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>TimePicker</code> for a <code>TimeField</code>: a text input with lists of hours and minutes
@@ -1519,7 +1554,7 @@
   16px outside one. They are 16px in both.</li>
 </ul>
 <h2 id="010a4-2026-11-27">0.1.0a4 (2026-11-27)<a class="headerlink" href="#010a4-2026-11-27" title="Permanent link">&para;</a></h2>
-<h3 id="breaking-changes">Breaking changes<a class="headerlink" href="#breaking-changes" title="Permanent link">&para;</a></h3>
+<h3 id="breaking-changes_1">Breaking changes<a class="headerlink" href="#breaking-changes_1" title="Permanent link">&para;</a></h3>
 <ul>
 <li>formwork needs Django 6.1. Projects on Django 6.0 can keep <code>django-formwork==0.1.0a3</code>
   until they upgrade Django.</li>
@@ -2072,7 +2107,7 @@
   badge now sits on the line's middle.</li>
 </ul>
 <h2 id="010a3-2026-11-06">0.1.0a3 (2026-11-06)<a class="headerlink" href="#010a3-2026-11-06" title="Permanent link">&para;</a></h2>
-<h3 id="breaking-changes_1">Breaking changes<a class="headerlink" href="#breaking-changes_1" title="Permanent link">&para;</a></h3>
+<h3 id="breaking-changes_2">Breaking changes<a class="headerlink" href="#breaking-changes_2" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p><strong>Widget, search and setup rework.</strong> Every project needs code changes for this

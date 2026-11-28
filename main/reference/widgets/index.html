@@ -2415,10 +2415,19 @@ typed; the suggestions are hints.</p>
 <p>A picked suggestion's icon shows beside the text in the closed input.</p>
 <h3 id="comboboxmultiple">ComboBoxMultiple<a class="headerlink" href="#comboboxmultiple" title="Permanent link">&para;</a></h3>
 <p><strong>Parent class:</strong> <code>ComboBox</code></p>
-<p><code>ComboBox</code> for comma-separated free text. The suggestions apply to the segment
-that the user types.</p>
+<p><code>ComboBox</code> for a list of free-text values. Each value shows as a chip in the
+box, and the field posts the values comma-separated, as <code>"pizza, sushi"</code>.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">tags</span> <span class="o">=</span> <span class="n">forms</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">widget</span><span class="o">=</span><span class="n">widgets</span><span class="o">.</span><span class="n">ComboBoxMultiple</span><span class="p">(</span><span class="n">suggestions</span><span class="o">=</span><span class="p">[</span><span class="s2">"pizza"</span><span class="p">,</span> <span class="s2">"pasta"</span><span class="p">,</span> <span class="s2">"sushi"</span><span class="p">]))</span>
 </span></code></pre></div>
+<p>A picked suggestion adds its value, or removes it when the box holds it
+already. Enter, a comma, a paste and leaving the widget add the typed text. The
+box adds no value twice, in any letter case.</p>
+<p>The box keeps the height of one input. Chips that do not fit on its line hide
+behind a <code>+N</code> badge. With the focus, the box lies over the fields below it and
+shows every chip, and the fields keep their place. Each chip has a remove
+button. Backspace in the empty input takes the last value back for editing,
+and the left arrow moves into the chips, where Backspace or Delete removes one.</p>
+<p>The chips take the size of the box: <code>input-sm</code> gives <code>badge-sm</code> chips.</p>
 <hr />
 <h2 id="text">Text<a class="headerlink" href="#text" title="Permanent link">&para;</a></h2>
 <h3 id="textinput">TextInput<a class="headerlink" href="#textinput" title="Permanent link">&para;</a></h3>
