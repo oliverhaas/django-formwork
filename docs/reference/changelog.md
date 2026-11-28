@@ -41,6 +41,10 @@
 - In a form with `data-formwork-dirty`, a changed `ComboBox` kept its grey
   border while the other changed fields took the accent color. It now takes
   the accent color too.
+- A `Display` with `badges` showed a neutral item, a plain string or a
+  `ChoiceLabel` without a `color`, as a soft neutral badge, whose text was
+  nearly invisible in a dark theme. It now shows it as a ghost badge, as
+  `Select` and the admin list do.
 
 ## 0.1.0a5 (2026-11-28)
 

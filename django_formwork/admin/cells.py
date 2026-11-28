@@ -15,6 +15,8 @@ from django.utils.html import conditional_escape, format_html
 from django.utils.safestring import SafeData, SafeString, mark_safe
 from django.utils.translation import gettext
 
+from django_formwork.widgets.select import badge_variant
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
@@ -197,7 +199,7 @@ def list_html(cell: Cell) -> SafeString:
                 gettext("No"),
             )
         case "badge":
-            color = "badge-ghost" if cell["color"] == "neutral" else f"badge-soft badge-{cell['color']}"
+            color = badge_variant(cell["color"])
             return format_html('<span class="badge badge-sm whitespace-nowrap {}">{}</span>', color, text)
         case "number":
             return format_html('<span class="tabular-nums">{}</span>', text)
@@ -225,7 +227,7 @@ def html(cell: Cell) -> str:
         case "boolean":
             return list_html(cell)
         case "badge":
-            color = "badge-ghost" if cell["color"] == "neutral" else f"badge-soft badge-{cell['color']}"
+            color = badge_variant(cell["color"])
             return format_html('<span class="badge {}">{}</span>', color, cell["text"])
         case _:
             return str(conditional_escape(cell["text"]))

@@ -44,12 +44,15 @@ def test_display_posts_nothing():
 
 @pytest.mark.unit
 def test_display_badges_take_the_label_color():
-    """With ``badges`` each item is a soft badge in its ChoiceLabel colour."""
-    items = [ChoiceLabel("Open", color="success"), ChoiceLabel("Late", color="error")]
+    """With ``badges`` each item is a soft badge in its ChoiceLabel colour, and a neutral item a ghost badge."""
+    items = [ChoiceLabel("Open", color="success"), ChoiceLabel("Late", color="error"), "Draft"]
     soup = render_widget(Display(badges=True), name="state", value=items)
     badges = soup.select("span.badge")
-    assert [b["class"][-1] for b in badges] == ["badge-success", "badge-error"]
-    assert all("badge-soft" in b["class"] for b in badges)
+    assert [b["class"][-2:] for b in badges] == [
+        ["badge-soft", "badge-success"],
+        ["badge-soft", "badge-error"],
+        ["badge", "badge-ghost"],
+    ]
 
 
 @pytest.mark.unit

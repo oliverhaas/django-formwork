@@ -359,6 +359,11 @@ def _trigger_context(widget: dict[str, Any]) -> None:
 BadgeColor = Literal["neutral", "primary", "secondary", "accent", "info", "success", "warning", "error"]
 
 
+def badge_variant(color: str) -> str:
+    """DaisyUI's classes for a badge in ``color``; a soft neutral badge is unreadable in a dark theme."""
+    return "badge-ghost" if color == "neutral" else f"badge-soft badge-{color}"
+
+
 class ChoiceLabel:
     """Choice label whose ``__str__`` is its text; the extras are presentation only.
 
@@ -387,6 +392,10 @@ class ChoiceLabel:
 
     def __str__(self) -> str:
         return self.label
+
+    @property
+    def badge_variant(self) -> str:
+        return badge_variant(self.color)
 
     def __repr__(self) -> str:
         extras = ("icon", "description", "label_html", "selected_toggle_class")
@@ -421,8 +430,7 @@ def label_extras(label: object, *, badges: bool = False) -> dict[str, str]:
     """
     label_html = getattr(label, "label_html", "")
     if badges and not label_html:
-        color = getattr(label, "color", "neutral")
-        variant = "badge-ghost" if color == "neutral" else f"badge-soft badge-{color}"
+        variant = badge_variant(getattr(label, "color", "neutral"))
         label_html = format_html('<span class="badge badge-sm align-top {}">{}</span>', variant, str(label))
     return {
         "icon": getattr(label, "icon", ""),
