@@ -121,16 +121,18 @@ def test_the_parts_around_a_widget_box_follow_its_size(sizes_page):
 
 
 @pytest.mark.e2e
-def test_a_combo_box_multiple_shrunk_to_its_suggestions_shows_a_chip_of_the_longest_in_full(sizes_page):
-    """At every size, a ComboBoxMultiple as narrow as its content still fits a chip of its longest suggestion."""
+def test_a_combo_box_shrunk_to_its_suggestions_shows_the_longest_in_full(sizes_page):
+    """At every size, a ComboBox, and a chip of a ComboBoxMultiple, as narrow as its content shows its longest suggestion in full."""
     chips = sizes_page.locator("[data-widget=combobox_multiple] [data-chip]")
     for _ in range(5):
         sizes_page.locator("[data-widget=combobox_multiple] [data-chip=Go] [data-remove]").first.click()
     expect(chips).to_have_count(5)
-    sizes_page.locator("[data-widget=combobox_multiple] .formwork-combobox").evaluate_all(
+    sizes_page.locator("[data-widget=combobox] .combobox-input").evaluate_all(
+        "inputs => inputs.forEach(input => { input.value = 'Python'; })"
+    )
+    sizes_page.locator("[data-widget^=combobox] .formwork-combobox").evaluate_all(
         "roots => roots.forEach(root => Object.assign(root.style, {width: 'min-content', minWidth: '0'}))"
     )
-    hidden = chips.locator("[data-text]").evaluate_all(
-        "texts => texts.map(text => text.scrollWidth - text.clientWidth)"
-    )
-    assert hidden == [0] * 5
+    texts = sizes_page.locator("[data-widget=combobox] .combobox-input, [data-widget=combobox_multiple] [data-text]")
+    hidden = texts.evaluate_all("texts => texts.map(text => text.scrollWidth - text.clientWidth)")
+    assert hidden == [0] * 10

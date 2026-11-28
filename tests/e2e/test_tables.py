@@ -162,16 +162,17 @@ def test_an_open_list_keeps_its_width_when_its_search_hides_the_widest_option(ro
     assert rows_page.errors == []
 
 
-_TOPS_AND_HEIGHTS = """row => {
+_ROW_LAYOUT = """row => {
   const { top, height } = row.getBoundingClientRect();
-  return [height, ...[".formwork-chips", ".date-picker-label"].map(box => row.querySelector(box).getBoundingClientRect().top - top)];
+  const boxes = row.querySelectorAll(".combobox-input, summary, .date-picker-label, .date-range-field, .formwork-chips");
+  return { height, tops: [...boxes].map(box => box.getBoundingClientRect().top - top) };
 }"""
 
 
-def test_a_focused_combo_box_multiple_in_a_row_grows_over_the_rows_below_and_stays_in_line(rows_page, items):
+def test_the_boxes_of_a_row_line_up_also_while_a_combo_box_multiple_grows_over_the_rows_below(rows_page, items):
     rows_page.open(rows)
     row = _row(rows_page, "Lamp")
-    before = row.evaluate(_TOPS_AND_HEIGHTS)
+    before = row.evaluate(_ROW_LAYOUT)
     box = row.locator(".formwork-chips")
     height = box.evaluate("box => box.getBoundingClientRect().height")
 
@@ -179,9 +180,9 @@ def test_a_focused_combo_box_multiple_in_a_row_grows_over_the_rows_below_and_sta
 
     expect(box.locator("[data-chip]")).to_have_count(5)
     assert box.evaluate("box => box.getBoundingClientRect().height") > height
-    after = row.evaluate(_TOPS_AND_HEIGHTS)
-    assert after == before
-    assert before[1] == before[2]
+    assert len(before["tops"]) == 6
+    assert set(before["tops"]) == {before["tops"][0]}
+    assert row.evaluate(_ROW_LAYOUT) == before
     assert rows_page.errors == []
 
 

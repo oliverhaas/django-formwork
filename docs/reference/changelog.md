@@ -34,6 +34,10 @@
   the rows that text matched, and kept that height when the text was cleared,
   so the other rows scrolled in a box one row high. The list now grows back.
   A date picker that moved to a month with one more week grew the same way.
+- A `ComboBox` in a table row sat a few pixels higher than the fields beside
+  it and made the row taller. It now lines up with them. A `ComboBox` as narrow
+  as its suggestions, as in a table column, cut off the end of the longest one,
+  and more of it at the larger sizes. It now shows it in full.
 
 ## 0.1.0a5 (2026-11-28)
 

@@ -633,34 +633,47 @@ details.formwork-select[open] > summary.formwork-placeholder {
     --btn-p: calc(0.5em / 0.6875);
 }
 
+/* ComboBox and ComboBoxMultiple: a grid root.  An inline-block root, as
+   DaisyUI's .dropdown makes it, ends in the zero-height copy of the
+   suggestions, whose overflow hides its line, so the root's baseline was its
+   bottom edge: on a line, such as in a table cell, the input sat higher than
+   the fields beside it and made the line taller.  A grid root takes its
+   baseline from its first item, the input or the first line of chips.  The
+   column keeps the copy's min-content, which a grid's auto column drops for
+   an item with overflow hidden.  The copy has the padding and borders of the
+   input box, so a root as narrow as its content shows the longest suggestion
+   in full.  Unlayered, to beat DaisyUI's .dropdown display. */
+.dropdown.formwork-combobox {
+    display: inline-grid;
+    grid-template-columns: minmax(min-content, 1fr);
+}
+
+.dropdown.formwork-combobox > .formwork-autowidth {
+    padding-inline: calc(0.75rem + var(--border));
+}
+
 /* ComboBoxMultiple: chips in the input box.  Without the focus the box
    shows one line of chips, and the chips that wrap hide behind a "+N"
    badge; combo_box.js marks them data-folded.  With the focus the box lies
    over the fields below it and shows every chip and the typed text, while
    the box overflows the root's first grid row, which keeps the one-line
-   height, so nothing below it moves.  A grid root takes its baseline from
-   the first line of chips, which stays where it is while the box grows, so
-   on a line, such as in a table cell, the box lines up with the fields
-   beside it in both states.  The padding centers a line of chips as DaisyUI
-   centers an input's text: a badge-md in an input-md, a badge-sm in an
-   input-sm.  width 0 keeps the chips out of the root's fit-content width,
-   as with .combobox-input; the copy of the suggestions measures it instead.
-   The copy has the chips' badge size class, so it has their font, and its
-   padding makes room for one chip of the longest suggestion: the box's
-   padding and borders, the badge's padding and borders, and the remove
-   button with its gap.  The column keeps the copy's min-content,
-   which a grid's auto column drops for an item with overflow hidden.
-   Unlayered, to beat DaisyUI's .dropdown and .input display and height and
-   the width and height of an input inside it. */
+   height, so nothing below it moves.  The first line of chips, the root's
+   baseline, stays where it is while the box grows.  The padding centers a
+   line of chips as DaisyUI centers an input's text: a badge-md in an
+   input-md, a badge-sm in an input-sm.  width 0 keeps the chips out of the
+   root's fit-content width, as with .combobox-input; the copy of the
+   suggestions measures it instead.  The copy has the chips' badge size
+   class, so it has their font, and its end padding makes room for one chip
+   of the longest suggestion: the badge's padding and borders, and the
+   remove button with its gap.  Unlayered, to beat DaisyUI's .input display
+   and height and the width and height of an input inside it. */
 .dropdown.formwork-combobox:has(> .formwork-chips) {
     --formwork-chip-size: calc(var(--size-selector, 0.25rem) * (var(--in-size-mul, 10) / 2 + 1));
-    display: inline-grid;
     grid-template-rows: calc(var(--size-field, 0.25rem) * var(--in-size-mul, 10));
-    grid-template-columns: minmax(min-content, 1fr);
 }
 
 .dropdown.formwork-combobox:has(> .formwork-chips) > .formwork-autowidth {
-    padding-inline-end: calc(var(--formwork-chip-size) / 2 + 3 * var(--border) + 2rem + 1em);
+    padding-inline-end: calc(var(--formwork-chip-size) / 2 + 2 * var(--border) + 1.25rem + 1em);
 }
 
 .formwork-chips {

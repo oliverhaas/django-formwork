@@ -3,5 +3,5 @@
   <input type="hidden" name="{{ widget.name }}" value="{{ widget.value if widget.value is not none else '' }}"{% if widget.attrs.disabled %} disabled{% endif %}>
   {% else %}{% if widget.display_parts %}<div class="combobox-display formwork-field-font absolute inset-0 flex items-center cursor-text z-1 overflow-hidden">{% with part = widget.display_parts[0] %}<span class="shrink-0 mr-1">{{ part.icon }}</span><span>{{ part.text }}</span>{% endwith %}</div>{% endif %}
   {{ text_input() }}{% endif %}
-  <span class="formwork-autowidth{% if widget.multiple %} {{ widget.attrs.class|size_classes("badge") or "badge-md" }}{% endif %}" aria-hidden="true">{{ widget.suggestion_labels|join("\n") }}</span>
+  <span class="formwork-autowidth {% if widget.multiple %}{{ widget.attrs.class|size_classes("badge") or "badge-md" }}{% else %}formwork-field-font{% endif %}" aria-hidden="true">{{ widget.suggestion_labels|join("\n") }}</span>
 </div>
