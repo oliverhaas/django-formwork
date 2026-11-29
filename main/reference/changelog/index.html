@@ -1571,6 +1571,15 @@
   <code>ChoiceLabel</code> without a <code>color</code>, as a soft neutral badge, whose text was
   nearly invisible in a dark theme. It now shows it as a ghost badge, as
   <code>Select</code> and the admin list do.</li>
+<li>A save of an admin list with <code>list_editable</code>, or of a table from
+  <code>formset.as_rows()</code> in a form with <code>data-formwork-dirty</code>, wrote every row
+  whose stored values differed from the page, so it reverted the changes that
+  someone else saved after the page loaded and logged them as this user's
+  changes. A row with an invalid stored value blocked the save even when the
+  user did not touch it. A saved row now posts only its changed cells and
+  names the others as unchanged: they keep their stored values, and a row with
+  no changed cell is neither validated nor saved. A field that is not a model
+  field, and every field of a new row, still posts and validates its value.</li>
 </ul>
 <h2 id="010a5-2026-11-28">0.1.0a5 (2026-11-28)<a class="headerlink" href="#010a5-2026-11-28" title="Permanent link">&para;</a></h2>
 <h3 id="added_1">Added<a class="headerlink" href="#added_1" title="Permanent link">&para;</a></h3>
