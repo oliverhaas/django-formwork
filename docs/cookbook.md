@@ -47,6 +47,7 @@ freely in one form.
 
 ```python
 # forms.py
+from django.contrib.auth.decorators import login_required
 from django.utils.html import format_html
 
 from django_formwork import ChoiceLabel, FormworkForm, widgets
@@ -70,7 +71,7 @@ class TicketWidgetsForm(FormworkForm):
     title = forms.CharField(max_length=200)
     assignee = PersonChoiceField(
         queryset=Person.objects.all(),
-        widget=widgets.Select(search_queryset=people, search_fields=["name", "email"], search_decorator=None),
+        widget=widgets.Select(search_queryset=people, search_fields=["name", "email"], search_decorator=login_required),
         required=False,
     )
     priority = forms.ChoiceField(choices=PRIORITY_CHOICES)
@@ -88,8 +89,8 @@ urlpatterns = [
 ![A searchable assignee dropdown with initials and emails](img/cookbook/step-2.png)
 
 `search_queryset` returns the rows to search; the endpoint calls it with the
-request. `search_decorator` is required. Pass an auth decorator such as
-`login_required` to protect the endpoint, or `None` for a public one. The
+request. `search_decorator` is required. The results show people's emails, so
+`login_required` protects the endpoint; pass `None` only for a public one. The
 `ChoiceLabel` icon is safe HTML; keep its attributes single-quoted so they nest
 inside the widget's markup.
 
@@ -167,7 +168,7 @@ from django_formwork import FormworkModelForm
 class TicketCreateForm(FormworkModelForm):
     assignee = PersonChoiceField(
         queryset=Person.objects.all(),
-        widget=widgets.Select(search_queryset=people, search_fields=["name", "email"], search_decorator=None),
+        widget=widgets.Select(search_queryset=people, search_fields=["name", "email"], search_decorator=login_required),
         required=False,
     )
 
