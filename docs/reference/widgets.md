@@ -334,7 +334,8 @@ box adds no value twice, in any letter case.
 
 The box keeps the height of one input. Chips that do not fit on its line hide
 behind a `+N` badge. With the focus, the box lies over the fields below it and
-shows every chip, and the fields keep their place. Each chip has a remove
+shows every chip, and the fields keep their place. An error message moves down
+with the bottom of the box. Each chip has a remove
 button. Backspace in the empty input takes the last value back for editing,
 and the left arrow moves into the chips, where Backspace or Delete removes one.
 

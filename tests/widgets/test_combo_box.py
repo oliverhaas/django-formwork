@@ -983,6 +983,29 @@ def test_a_changed_combo_box_takes_the_accent_border_of_a_changed_field(combobox
     expect(combobox_page.locator(f"{_TOPPINGS} .formwork-chips")).to_have_css("border-top-color", accent)
 
 
+@pytest.mark.e2e
+def test_a_grown_combo_box_multiple_shows_its_error_under_the_box(combobox_page):
+    """With its list closed, the focused box lies over the fields below, and its error message moves down with it."""
+    from playwright.sync_api import expect
+
+    box = combobox_page.locator(f"{_TOPPINGS} .formwork-chips")
+    typing = combobox_page.locator("#id_toppings_multi")
+    typing.press_sequentially("Pineapple, Mushrooms, Artichokes, Anchovies, Mozzarella, Jalapenos,")
+    combobox_page.locator("#id_language_single").focus()
+    submit(combobox_page)
+    error = combobox_page.locator("#id_toppings_multi_error")
+    expect(error).to_contain_text("three")
+    folded = box.bounding_box()
+
+    box.click(position={"x": 8, "y": 8})
+    combobox_page.keyboard.press("Escape")
+
+    expect(combobox_page.locator("#id_toppings_multi_listbox")).to_be_hidden()
+    grown = box.bounding_box()
+    assert grown["height"] > folded["height"]
+    assert error.bounding_box()["y"] > grown["y"] + grown["height"]
+
+
 # ─── Level 5b: E2e, grouped ComboBox ─────────────────────────────────────
 #
 # food_grouped is the 8th ComboBox on the page (nth(7)).

@@ -932,6 +932,12 @@ class ComboBoxForm(FormworkForm):
         super().__init__(*args, **kwargs)
         _ensure_search_options()
 
+    def clean_toppings_multi(self):
+        toppings = self.cleaned_data["toppings_multi"]
+        if len([topping for topping in toppings.split(",") if topping.strip()]) > 3:
+            raise forms.ValidationError("Pick at most three toppings.")
+        return toppings
+
 
 class DropdownForm(FormworkForm):
     """A short static menu, and server-searched lists whose selection lies past the first page."""

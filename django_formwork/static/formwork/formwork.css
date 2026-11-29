@@ -727,8 +727,7 @@ details.formwork-select[open] > summary.formwork-placeholder {
 
 /* The first shadow, a copy of the box 4px lower and 2px wider, fills the band
    between the box and its focus ring, which lies over the field below; the
-   rest is shadow-lg. The box also lies over its own error tooltip (z-index 2),
-   as the open list of a ComboBox does. */
+   rest is shadow-lg. */
 .formwork-chips:focus-within {
     box-shadow:
         0 4px 0 2px var(--color-base-100),
@@ -739,6 +738,28 @@ details.formwork-select[open] > summary.formwork-placeholder {
     height: auto;
     min-height: var(--size);
     overflow: visible;
+}
+
+/* DaisyUI's tooltip puts the error message under the root, where the grown
+   box would cover it.  The message follows the bottom of the box instead,
+   with DaisyUI's offsets.  The box's own anchor name belongs to its dropdown
+   panel, an inline style, so a pseudo-element over its border box carries
+   this one.  Without anchor positioning the box covers the message, as the
+   open list does. */
+@supports (anchor-name: --a) {
+    .tooltip:has(> .dropdown > .formwork-chips) {
+        anchor-scope: --formwork-chips;
+        --tt-off: calc(anchor(--formwork-chips bottom, 100%) + 0.5rem);
+        --tt-tail: calc(anchor(--formwork-chips bottom, 100%) + var(--tt-overlap) + 0.25rem);
+    }
+
+    .tooltip > .dropdown > .formwork-chips::after {
+        content: "";
+        position: absolute;
+        inset: calc(var(--border) * -1);
+        pointer-events: none;
+        anchor-name: --formwork-chips;
+    }
 }
 
 .formwork-chips:has(> input[aria-invalid="true"]) {
