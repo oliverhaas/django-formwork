@@ -62,6 +62,7 @@ nav:
       - Formsets: reference/formsets.md
       - Widgets: reference/widgets.md
       - Themes and Layout: reference/theming.md
+      - Page Layout: reference/layout.md
       - Views: reference/views.md
       - Admin: reference/admin.md
       - Browser Support: reference/browser-support.md

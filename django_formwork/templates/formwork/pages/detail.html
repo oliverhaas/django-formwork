@@ -1,0 +1,11 @@
+{% extends "formwork/base_site.html" %}
+{% comment %} A DetailView's page: the main column and a narrower one beside it, below it on a phone.
+
+   {% block main %}<div class="card ...">...</div>{% endblock %}
+   {% block aside %}...{% endblock %} {% endcomment %}
+{% block content %}
+<div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:has-[>aside:empty]:grid-cols-1">
+  <div class="flex min-w-0 flex-col gap-6">{% block main %}{% endblock %}</div>
+  <aside class="flex min-w-0 flex-col gap-6 empty:hidden">{% block aside %}{% endblock %}</aside>
+</div>
+{% endblock %}

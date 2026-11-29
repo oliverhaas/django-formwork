@@ -6,7 +6,6 @@
  */
 
 const THEME_KEY = "formwork-admin-theme";
-const TOAST_DELAY = 6000;
 const SEARCH_DELAY = 300;
 // How long the pointer rests on a page link before the page loads, and how long a page link waits
 // for its page before it shows the page's skeleton.
@@ -190,27 +189,6 @@ document.addEventListener("alpine:init", () => {
     open() {
       const item = [...this.$root.querySelectorAll("[data-name]")].find((el) => this.matches(el));
       item?.querySelector("a")?.click();
-    },
-  }));
-
-  Alpine.data("formworkToast", () => ({
-    open: true,
-    timer: null,
-
-    init() {
-      this.resume();
-    },
-
-    pause() {
-      clearTimeout(this.timer);
-    },
-
-    resume() {
-      if (!this.$root.dataset.sticky) this.timer = setTimeout(() => this.close(), TOAST_DELAY);
-    },
-
-    close() {
-      this.open = false;
     },
   }));
 

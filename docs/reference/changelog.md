@@ -14,9 +14,18 @@
   the `id` but has no name: a script or browser test that typed into
   `input[name=...]` must use the `id`. A narrow column keeps room for a chip of
   the longest suggestion. See [ComboBoxMultiple](widgets.md#comboboxmultiple).
+- `page_links` and `PageLink` moved from `django_formwork.admin.paginator` to
+  `django_formwork.pagination`, as the page layout's pager uses them too.
 
 ### Added
 
+- A page layout for the pages of an app: `formwork/base.html` has a sidebar, a
+  top bar with the breadcrumbs, a theme menu and the user's menu, and shows
+  Django's messages as toasts. A project puts its name and links in its own
+  `formwork/base_site.html` with the new `{% brand %}`, `{% nav_link %}` and
+  `{% nav_title %}` tags. Page shells for a list, a form, a detail page and a
+  dashboard extend it; the list shell shows a filter form and the new
+  `{% pagination %}` tag. See [Page Layout](layout.md).
 - `ColorField` and its `ColorPicker`: a hex color typed into the input, or
   picked from a row of swatches, an area of saturation and brightness, a hue
   bar, or the screen through the browser's eyedropper where it has one. The

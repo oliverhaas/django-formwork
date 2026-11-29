@@ -53,9 +53,10 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
-TEMPLATES = sorted((PACKAGE / "jinja2").rglob("*.html"))
+TEMPLATES = sorted([*(PACKAGE / "jinja2").rglob("*.html"), *(PACKAGE / "templates").rglob("*.html")])
 
 _TEMPLATE_TAG = re.compile(r"\{%.*?%\}|\{\{.*?\}\}|\{#.*?#\}", re.DOTALL)
+_DTL_BLOCK = re.compile(r"\{%\s*(blocktranslate|comment)\b.*?\{%\s*end\1\s*%\}", re.DOTALL)
 _MACRO = re.compile(r"\{%-?\s*macro\s+(\w+)\(.*?\)\s*-?%\}(.*?)\{%-?\s*endmacro\s*-?%\}", re.DOTALL)
 _MACRO_CALL = re.compile(r"\{\{-?\s*(\w+)\(.*?\)\s*-?\}\}")
 _PSEUDO = re.compile(r"⟦[^⟧]*⟧")
@@ -139,14 +140,14 @@ def _expand_macros(html: str) -> str:
 def _english(html: str, allowed: frozenset[str] = frozenset()) -> list[str]:
     """The texts ``html`` shows with a word that is not ``allowed``, a hex color, a template tag or a pseudo-translation."""
     parser = _VisibleText()
-    parser.feed(_PSEUDO.sub("", _TEMPLATE_TAG.sub("", _expand_macros(html))))
+    parser.feed(_PSEUDO.sub("", _TEMPLATE_TAG.sub("", _DTL_BLOCK.sub("", _expand_macros(html)))))
     parser.close()
     texts = (_HEX_COLOR.sub("", text).strip() for text in parser.texts)
     return [text for text in texts if _WORD.search(_NAME.sub(lambda m: "" if m[0] in allowed else m[0], text))]
 
 
 def _template_id(path: Path) -> str:
-    return str(path.relative_to(PACKAGE / "jinja2"))
+    return str(path.relative_to(PACKAGE))
 
 
 @pytest.mark.unit
@@ -181,6 +182,8 @@ def test_untranslated_text_is_found(source):
         "<script>const label = 'Close';</script>",
         '<div data-forms="{&quot;other&quot;: &quot;⟦files⟧&quot;}" data-selected="[]"></div>',
         '<div data-file-icons="{&quot;file-text&quot;: &quot;pdf&quot;}"></div>',
+        "<p>{% blocktranslate trimmed with n=total %}{{ n }} items{% endblocktranslate %}</p>",
+        "{% comment %} A note on the <b>page</b> {% endcomment %}",
     ],
 )
 def test_translated_text_and_values_pass(source):

@@ -37,9 +37,10 @@ from django.utils.translation import gettext as _
 
 from django_formwork.admin.cells import annotate_rows, display_annotations, display_attr, list_field
 from django_formwork.admin.filters import SEARCH_VAR
-from django_formwork.admin.paginator import EstimatedCountPaginator, PageLink, page_links
+from django_formwork.admin.paginator import EstimatedCountPaginator
 from django_formwork.admin.widgets import IS_POPUP_VAR, TO_FIELD_VAR
 from django_formwork.fields import DisplayField
+from django_formwork.pagination import PageLink, page_links
 from django_formwork.widgets import Select
 from django_formwork.widgets.select import cache_cells, column_options
 

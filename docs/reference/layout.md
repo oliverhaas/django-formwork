@@ -1,0 +1,169 @@
+# Page Layout
+
+Formwork ships a layout for the pages of an app, made of Django templates. It
+has:
+
+- a sidebar with the site's name and its links;
+- a top bar with the breadcrumbs, a theme menu and the user's menu;
+- the page's title and its buttons;
+- Django's messages as toasts.
+
+Page shells for a list, a form, a detail page and a dashboard extend it.
+
+![A list of projects in the layout, with a filter above the table](../img/layout/list.webp)
+
+The templates are in `django_formwork/templates/formwork/`, where `APP_DIRS`
+finds them. `formwork.css` registers them with `@source`, so the
+[Tailwind build](../getting-started/installation.md#4-build-the-css) includes
+their classes.
+
+## Set up the site
+
+Put the site's name and links in your own `formwork/base_site.html`. Your
+templates directory must be in `DIRS`, so that Django finds this file before
+the one in the package:
+
+```html
+{# templates/formwork/base_site.html #}
+{% extends "formwork/base.html" %}
+{% load formwork %}
+
+{% block brand %}{% brand "Acme" icon="leaf" tagline="Project planning" %}{% endblock %}
+
+{% block nav %}
+{% nav_link "home" "Overview" icon="layout-dashboard" %}
+{% nav_title "Work" %}
+{% nav_link "project-list" "Projects" icon="folder" %}
+{% nav_link "/tasks/" "Tasks" icon="list-checks" %}
+{% endblock %}
+```
+
+| Tag | Shows |
+|---|---|
+| `{% brand name icon="box" href="/" tagline="" %}` | The site's name and icon at the top of the sidebar. |
+| `{% nav_link target label icon="" %}` | A link in the sidebar. |
+| `{% nav_title label %}` | A heading above the links that follow it. |
+| `{% pagination page_obj %}` | The page links of a list. |
+
+`href` and `target` take a URL or a URL name. Icons are
+[Lucide](https://lucide.dev/icons/) names, as everywhere in formwork.
+
+A link is current on its own page and on the pages below its URL: `/projects/`
+is current on `/projects/7/edit/`. The root, `/`, is current on itself only.
+The tag reads the path from `request`, so the `request` context processor must
+be on.
+
+The layout links the stylesheet `dist.css` from your static files. To link
+another file, fill the `formwork_head` block:
+
+```html
+{% block formwork_head %}{% formwork_head "css/app.css" %}{% endblock %}
+```
+
+## A page
+
+A page extends `formwork/base_site.html` or one of the page shells, and the
+view passes its `title`. The title goes in `<title>`, in the breadcrumbs and in
+the page's heading. An optional `subtitle` goes under the heading.
+
+```html
+{% extends "formwork/base_site.html" %}
+
+{% block breadcrumbs %}
+<li><a href="{% url "project-list" %}">Projects</a></li>
+<li class="font-medium">{{ title }}</li>
+{% endblock %}
+
+{% block actions %}
+<a href="{% url "project-edit" project.pk %}" class="btn btn-primary">Edit</a>
+{% endblock %}
+
+{% block content %}
+...
+{% endblock %}
+```
+
+| Block | Holds |
+|---|---|
+| `content` | The page. |
+| `actions` | The buttons next to the heading. |
+| `breadcrumbs` | The crumbs, each an `<li>`. Without the block, the page's title. |
+| `head` | More tags in `<head>`. |
+| `topbar` | The theme menu and the user's menu. |
+| `sidebar_footer` | The end of the sidebar. |
+| `page_header` | The heading, the subtitle and the actions. |
+| `footer` | The end of the page. |
+
+## Page shells
+
+### List
+
+`formwork/pages/list.html` is the page of a `ListView`. Fill the header cells
+and the cells of a row. The row has the object as `object`:
+
+```html
+{% extends "formwork/pages/list.html" %}
+
+{% block columns %}<th>Name</th><th class="text-right">Tasks</th>{% endblock %}
+{% block row %}
+<td><a class="link" href="{{ object.get_absolute_url }}">{{ object }}</a></td>
+<td class="text-right tabular-nums">{{ object.task_count }}</td>
+{% endblock %}
+```
+
+A `filter_form` in the context shows above the table as a GET form, so the
+filters go in the URL. Clear shows while a filter has a value. With
+`paginate_by`, the count and the page links show below the table, and the
+links keep the filters. A list without rows shows "Nothing here yet"; the
+`empty` block changes that.
+
+### Form
+
+`formwork/pages/form.html` is the page of a `CreateView` or an `UpdateView`. It
+shows the form in a card, with Save and Cancel below it. Cancel goes to
+`cancel_url` from the context, or else to the view's `success_url`. The `form`
+block changes what the card holds, and `form_actions` changes the buttons.
+
+### Detail
+
+`formwork/pages/detail.html` has a wide column, the `main` block, and a column
+at its side, the `aside` block. On a narrow screen the side column goes below.
+Without it, the main column takes the full width.
+
+### Dashboard
+
+`formwork/pages/dashboard.html` has a row of figures, the `stats` block, and
+panels in two columns below it, the `panels` block:
+
+```html
+{% block stats %}
+{% include "formwork/components.html#stat" with label="Open projects" value=open_count icon="folder" href=projects_url %}
+{% endblock %}
+```
+
+## Pieces
+
+Include a piece as `"formwork/components.html#<name>"`:
+
+| Name | Shows | Takes |
+|---|---|---|
+| `stat` | A figure on a dashboard. | `label`, `value`, and optionally `icon`, `note`, `href` |
+| `empty_state` | What is missing and the next step. | `title`, and optionally `text`, `icon`, `action_url`, `action_label`, `action_icon` |
+| `skeleton` | A stand-in for a section that loads after the page, such as one with `hx-trigger="load"`. | |
+
+## Messages
+
+The layout shows Django's messages as toasts at the top right. A success or an
+info message goes after six seconds, but stays while the pointer or the focus
+is on it. An error or a warning stays until the user closes it. The `messages`
+context processor must be on.
+
+## Theme and user menus
+
+The theme menu offers System, Light and Dark. The browser keeps the choice and
+applies it before the page shows, so the page does not flash in the other
+theme. System follows the browser's color scheme.
+
+A signed-in user sees a menu with their name and email. It has a Log out
+button when the project has a URL named `logout`, as
+`django.contrib.auth.urls` does.

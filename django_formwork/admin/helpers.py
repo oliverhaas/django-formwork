@@ -34,8 +34,8 @@ from django_formwork.admin.cells import (
     list_cell,
     list_html,
 )
-from django_formwork.admin.paginator import page_links
 from django_formwork.fields import DisplayField, _DisplayBoundField
+from django_formwork.pagination import page_links
 from django_formwork.widgets.display import clamp
 
 if TYPE_CHECKING:
@@ -47,7 +47,7 @@ if TYPE_CHECKING:
     from django.http import HttpRequest
     from django_stubs_ext import StrPromise
 
-    from django_formwork.admin.paginator import PageLink
+    from django_formwork.pagination import PageLink
 
 __all__ = [
     "AdminField",

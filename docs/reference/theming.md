@@ -44,6 +44,9 @@ a theme, the page follows the browser's color scheme:
 The [admin](admin.md#the-site) has a theme menu of its own, with the themes in
 the site's `themes`.
 
+The [page layout](layout.md#theme-and-user-menus) has a theme menu that the
+browser remembers.
+
 ## Your own theme
 
 DaisyUI's `daisyui/theme` plugin adds a theme or changes one. Write it after the

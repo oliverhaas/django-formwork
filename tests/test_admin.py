@@ -41,10 +41,10 @@ from django_formwork.admin.contenttypes import GenericStackedInline
 from django_formwork.admin.helpers import FIRST_OBJECTS
 from django_formwork.admin.info import describe_fields, describe_search, describe_table
 from django_formwork.admin.models import HistoryEntry
-from django_formwork.admin.paginator import page_links
 from django_formwork.admin.widgets import RELATION_SEARCH_KEY, AdminDateWidget
 from django_formwork.forms import FormworkModelForm
 from django_formwork.formsets import FormworkBaseInlineFormSet, FormworkBaseModelFormSet
+from django_formwork.pagination import page_links
 from django_formwork.search import SEARCH_PAGE_SIZE
 from django_formwork.widgets import Select, SelectMultiple, Textarea, TextInput
 

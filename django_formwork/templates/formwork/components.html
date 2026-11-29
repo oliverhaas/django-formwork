@@ -1,0 +1,145 @@
+{% load formwork i18n %}
+{% comment %} The pieces of formwork/base.html and the page shells, each a partial: include one as
+   "formwork/components.html#<name>". The tags of the formwork library render several of them. {% endcomment %}
+
+{% partialdef brand %}
+<a href="{{ href }}" class="flex min-w-0 flex-1 items-center gap-3 rounded-field px-3 py-1.5">
+  <span class="grid size-8 shrink-0 place-items-center rounded-field bg-primary bg-linear-to-b from-white/20 to-transparent text-primary-content shadow-md inset-shadow-2xs shadow-primary/30 inset-shadow-white/25"><i class="icon icon-{{ icon }} size-4.5" aria-hidden="true"></i></span>
+  <span class="min-w-0">
+    <span class="block truncate text-sm font-semibold leading-tight">{{ name }}</span>
+    {% if tagline %}<span class="block truncate text-xs leading-tight text-base-content/50">{{ tagline }}</span>{% endif %}
+  </span>
+</a>
+{% endpartialdef %}
+
+{% partialdef nav_link %}
+<li>
+  <a href="{{ href }}" class="group gap-3 shadow-none aria-[current=page]:font-medium"{% if current %} aria-current="page"{% endif %}>
+    {% if icon %}<i class="icon icon-{{ icon }} size-4 opacity-60 group-aria-[current=page]:opacity-100" aria-hidden="true"></i>{% endif %}
+    <span class="flex-1 truncate">{{ label }}</span>
+  </a>
+</li>
+{% endpartialdef %}
+
+{% partialdef nav_title %}
+<li class="menu-title mt-3 text-xs font-semibold tracking-wide text-base-content/60 uppercase first:mt-0">{{ label }}</li>
+{% endpartialdef %}
+
+{# The page follows the browser's color scheme until the user picks a theme. #}
+{% partialdef theme_menu %}
+<div class="dropdown dropdown-end" x-data="formworkTheme">
+  <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" aria-label="{% translate "Theme" %}" title="{% translate "Theme" %}">
+    <i class="icon icon-monitor size-4" aria-hidden="true" x-show="isTheme('')"></i>
+    <i class="icon icon-sun size-4" aria-hidden="true" x-show="isTheme('light')" x-cloak></i>
+    <i class="icon icon-moon size-4" aria-hidden="true" x-show="isTheme('dark')" x-cloak></i>
+  </div>
+  <ul tabindex="-1" class="dropdown-content menu z-30 mt-2 w-40 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
+    <li><button type="button" class="aria-pressed:bg-primary/10 aria-pressed:text-primary" :aria-pressed="isTheme('')" @click="setTheme('')"><i class="icon icon-monitor size-4" aria-hidden="true"></i> {% translate "System" %}</button></li>
+    <li><button type="button" class="aria-pressed:bg-primary/10 aria-pressed:text-primary" :aria-pressed="isTheme('light')" @click="setTheme('light')"><i class="icon icon-sun size-4" aria-hidden="true"></i> {% translate "Light" %}</button></li>
+    <li><button type="button" class="aria-pressed:bg-primary/10 aria-pressed:text-primary" :aria-pressed="isTheme('dark')" @click="setTheme('dark')"><i class="icon icon-moon size-4" aria-hidden="true"></i> {% translate "Dark" %}</button></li>
+  </ul>
+</div>
+{% endpartialdef %}
+
+{# The signed-in user, with a logout button when the project has a URL named "logout". #}
+{% partialdef user_menu %}
+{% url "logout" as logout_url %}
+<div class="dropdown dropdown-end">
+  <div tabindex="0" role="button" class="btn btn-ghost btn-sm gap-2 pl-1" aria-label="{% translate "Account" %}">
+    <span class="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold uppercase text-primary-content" aria-hidden="true">{{ request.user.get_username|first }}</span>
+    <span class="hidden max-w-32 truncate md:inline">{{ request.user.get_short_name|default:request.user.get_username }}</span>
+    <i class="icon icon-chevron-down size-3.5 opacity-50" aria-hidden="true"></i>
+  </div>
+  <div tabindex="-1" class="dropdown-content z-30 mt-2 w-60 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
+    <div class="px-3 pt-2 pb-2.5">
+      <p class="truncate text-sm font-medium">{{ request.user.get_full_name|default:request.user.get_username }}</p>
+      {% if request.user.email %}<p class="truncate text-xs text-base-content/60">{{ request.user.email }}</p>{% endif %}
+    </div>
+    {% if logout_url %}
+    <form method="post" action="{{ logout_url }}" class="border-t border-base-200 pt-1">
+      {% csrf_token %}
+      <ul class="menu w-full p-0"><li><button type="submit"><i class="icon icon-log-out size-4" aria-hidden="true"></i> {% translate "Log out" %}</button></li></ul>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endpartialdef %}
+
+{# Errors and warnings stay until the user dismisses them; the others go after a few seconds. #}
+{% partialdef toasts %}
+<div id="formwork-toasts" class="toast toast-end toast-top top-18 z-50 max-w-[calc(100vw-2rem)] sm:max-w-md" aria-live="polite">
+  {% for message in messages %}
+  <div role="{% if message.level_tag == "error" or message.level_tag == "warning" %}alert{% else %}status{% endif %}"
+       class="alert {% if message.level_tag == "error" %}alert-error{% elif message.level_tag == "warning" %}alert-warning{% elif message.level_tag == "success" %}alert-success{% else %}alert-info{% endif %} alert-soft border border-current/15 shadow-lg"
+       x-data="formworkToast"{% if message.level_tag == "error" or message.level_tag == "warning" %} data-sticky="1"{% endif %}
+       @mouseenter="pause()" @mouseleave="resume()" @focusin="pause()" @focusout="resume()" x-show="open" x-transition.opacity.duration.200ms>
+    <i class="icon icon-{% if message.level_tag == "error" %}circle-x{% elif message.level_tag == "warning" %}triangle-exclamation-point{% elif message.level_tag == "success" %}circle-check{% else %}info{% endif %} size-5" aria-hidden="true"></i>
+    <span class="text-sm [&_a]:link">{{ message.message }}</span>
+    <button type="button" class="btn btn-ghost btn-xs btn-square" @click="close()" aria-label="{% translate "Dismiss" %}" title="{% translate "Dismiss" %}"><i class="icon icon-x size-4" aria-hidden="true"></i></button>
+  </div>
+  {% endfor %}
+</div>
+{% endpartialdef %}
+
+{% comment %} What is missing, a hint, and the next step. Include it with icon, title, text, and optionally
+   action_url and action_label. {% endcomment %}
+{% partialdef empty_state %}
+<div class="flex flex-col items-center gap-3 px-4 py-16 text-center">
+  <span class="grid size-12 place-items-center rounded-full bg-base-200 text-base-content/40"><i class="icon icon-{{ icon|default:"inbox" }} size-6" aria-hidden="true"></i></span>
+  <div>
+    <p class="text-base font-medium">{{ title }}</p>
+    {% if text %}<p class="mt-1 text-sm text-pretty text-base-content/60">{{ text }}</p>{% endif %}
+  </div>
+  {% if action_url %}<a href="{{ action_url }}" class="btn btn-primary btn-sm"><i class="icon icon-{{ action_icon|default:"plus" }} size-4" aria-hidden="true"></i> {{ action_label }}</a>{% endif %}
+</div>
+{% endpartialdef %}
+
+{# The pages of a list. The links keep the rest of the query string, so a filter stays on. #}
+{% partialdef pagination %}
+{% if links %}
+<nav class="join" aria-label="{% translate "Pages" %}">
+  {% if page.has_previous %}
+  <a class="join-item btn btn-sm btn-square" href="{% querystring page=page.previous_page_number %}" rel="prev" aria-label="{% translate "Previous page" %}"><i class="icon icon-chevron-left size-4" aria-hidden="true"></i></a>
+  {% else %}
+  <span class="join-item btn btn-sm btn-square btn-disabled" aria-hidden="true"><i class="icon icon-chevron-left size-4" aria-hidden="true"></i></span>
+  {% endif %}
+  {% for link in links %}
+  {% if link.page is None %}
+  <span class="join-item btn btn-sm btn-disabled pointer-events-none{% if not link.narrow %} max-sm:hidden{% elif not link.wide %} sm:hidden{% endif %}">&hellip;</span>
+  {% elif link.page == page.number %}
+  <span class="join-item btn btn-sm btn-primary tabular-nums" aria-current="page">{{ link.page }}</span>
+  {% else %}
+  <a class="join-item btn btn-sm tabular-nums{% if not link.narrow %} max-sm:hidden{% endif %}" href="{% querystring page=link.page %}">{{ link.page }}</a>
+  {% endif %}
+  {% endfor %}
+  {% if page.has_next %}
+  <a class="join-item btn btn-sm btn-square" href="{% querystring page=page.next_page_number %}" rel="next" aria-label="{% translate "Next page" %}"><i class="icon icon-chevron-right size-4" aria-hidden="true"></i></a>
+  {% else %}
+  <span class="join-item btn btn-sm btn-square btn-disabled" aria-hidden="true"><i class="icon icon-chevron-right size-4" aria-hidden="true"></i></span>
+  {% endif %}
+</nav>
+{% endif %}
+{% endpartialdef %}
+
+{# A figure on a dashboard: include it with label, value, and optionally icon, note and href. #}
+{% partialdef stat %}
+<{% if href %}a href="{{ href }}"{% else %}div{% endif %} class="card border border-base-300 bg-base-100 shadow-sm{% if href %} transition-colors hover:border-primary/40{% endif %}">
+  <div class="card-body flex-row items-start justify-between gap-4 p-5">
+    <div class="min-w-0">
+      <p class="truncate text-sm text-base-content/60">{{ label }}</p>
+      <p class="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{{ value }}</p>
+      {% if note %}<p class="mt-1 truncate text-xs text-base-content/60">{{ note }}</p>{% endif %}
+    </div>
+    {% if icon %}<span class="grid size-9 shrink-0 place-items-center rounded-field bg-primary/10 text-primary"><i class="icon icon-{{ icon }} size-4.5" aria-hidden="true"></i></span>{% endif %}
+  </div>
+</{% if href %}a{% else %}div{% endif %}>
+{% endpartialdef %}
+
+{# A stand-in for a section that loads after the page, such as one with hx-trigger="load". #}
+{% partialdef skeleton %}
+<div class="flex flex-col gap-3 py-2" role="status" aria-label="{% translate "Loading" %}">
+  <span class="skeleton h-4 w-2/3"></span>
+  <span class="skeleton h-4 w-full"></span>
+  <span class="skeleton h-4 w-5/6"></span>
+</div>
+{% endpartialdef %}

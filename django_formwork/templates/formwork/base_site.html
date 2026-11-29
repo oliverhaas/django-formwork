@@ -1,0 +1,15 @@
+{% extends "formwork/base.html" %}
+{% load formwork %}
+{% comment %} A project overrides this template to put its name and its links in the sidebar:
+
+   {% extends "formwork/base.html" %}
+   {% load formwork %}
+   {% block brand %}{% brand "Acme" icon="leaf" %}{% endblock %}
+   {% block nav %}
+     {% nav_link "home" "Home" icon="house" %}
+     {% nav_title "Projects" %}
+     {% nav_link "project-list" "All projects" icon="folder" %}
+   {% endblock %}
+
+   The page shells in formwork/pages/ extend this template. {% endcomment %}
+{% block brand %}{% brand "Django" icon="box" %}{% endblock %}

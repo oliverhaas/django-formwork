@@ -2,8 +2,8 @@
  * formwork.js: the formwork bundle.
  *
  * Aggregator that imports the page-global core (morph, dirty-tracking,
- * native-validation disabling) plus each widget's Alpine.data
- * component module.  Load via {% formwork_js %} or import directly
+ * native-validation disabling), the components of formwork/base.html
+ * (layout.js) and each widget's Alpine.data component module.  Load via {% formwork_js %} or import directly
  * from a JS bundler entry (vite, esbuild, webpack, etc.).
  *
  * Three loading paths:
@@ -36,6 +36,7 @@
  */
 
 import "./formwork-core.js";
+import "./layout.js";
 import "./tables.js";
 import "./widgets/select.js";
 import "./widgets/select_multiple.js";

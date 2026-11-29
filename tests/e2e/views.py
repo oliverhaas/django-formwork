@@ -2152,3 +2152,19 @@ def sizes_view(request: HttpRequest) -> HttpResponse:
         rows.append(f'<div class="grid grid-cols-5 gap-4 items-start">{"".join(cells)}</div>')
     body = f'<form class="card-body grid gap-6">{"".join(rows)}</form>'
     return HttpResponse(_page_html("Sizes", body, width="max-w-7xl"))
+
+
+_LAYOUT_HTML = """{% extends "formwork/base_site.html" %}
+{% block formwork_head %}
+<link rel="stylesheet" href="/static/formwork/formwork-dist.css">
+<script src="/static/htmx/htmx.min.js"></script>
+<script src="/static/htmx/ext/hx-alpine-compat.min.js"></script>
+<script type="module" src="/static/formwork/formwork.js"></script>
+<script defer src="/static/alpinejs/cdn.min.js"></script>
+{% endblock %}
+{% block content %}<p>Layout</p>{% endblock %}"""
+
+
+def layout_view(request: HttpRequest) -> HttpResponse:
+    """A page of the starter layout, with the scripts served locally."""
+    return HttpResponse(engines["django"].from_string(_LAYOUT_HTML).render({"title": "Layout"}, request))
