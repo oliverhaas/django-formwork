@@ -1,4 +1,4 @@
-"""Form fields that clean several inputs into one value, and a field that only shows one."""
+"""Form fields that clean several inputs into one value, a hex color field, and a field that only shows one."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from django.utils.html import format_html_join
 from django.utils.translation import gettext_lazy as _
 
 from django_formwork.boundfield import FormworkBoundField
+from django_formwork.widgets.color_picker import ColorPicker, normalize_color
 from django_formwork.widgets.date_range_picker import DateRangePicker, DateTimeRangePicker
 from django_formwork.widgets.display import Display, check_max_lines, clamp
 from django_formwork.widgets.file_dropzone import FileDropzoneInput
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
     from django.core.files.uploadedfile import UploadedFile
 
 __all__ = [
+    "ColorField",
     "DateRange",
     "DateRangeField",
     "DateTimeRange",
@@ -108,6 +110,38 @@ class DateTimeRangeField(_RangeField):
         "start_after_end": _("Start must be before end"),
         "max_span": _("The time range is too long."),
     }
+
+
+class ColorField(forms.CharField):
+    """Cleans a hex color to lowercase ``#rrggbb``, the default of a ``ColorPicker``.
+
+    ``alpha`` also takes a color that is not opaque, cleaned to ``#rrggbbaa``, and gives the picker its
+    opacity bar. ``#rgb`` and digits without ``#`` count too, and so does a stored color in capitals.
+    """
+
+    default_error_messages = {  # noqa: RUF012 (Django merges it up the MRO)
+        "invalid": _("Enter a color as a hex code, such as #3b82f6."),
+    }
+
+    def __init__(self, *, alpha: bool = False, **kwargs: Any) -> None:
+        self.alpha = alpha
+        kwargs["widget"] = kwargs.get("widget") or ColorPicker
+        super().__init__(**kwargs)
+        if isinstance(self.widget, ColorPicker):
+            self.widget.alpha = alpha
+
+    def to_python(self, value: Any) -> str | None:  # noqa: ANN401 (widget data)
+        text = super().to_python(value)
+        if text in self.empty_values:
+            return text
+        color = normalize_color(text, alpha=self.alpha)
+        if color is None:
+            raise forms.ValidationError(self.error_messages["invalid"], code="invalid")
+        return color
+
+    def has_changed(self, initial: Any, data: Any) -> bool:  # noqa: ANN401 (stored and posted values)
+        # Django compares the initial value as stored, and the posted one as cleaned.
+        return super().has_changed(normalize_color(initial, alpha=self.alpha) or initial, data)
 
 
 class MultipleFileField(forms.FileField):

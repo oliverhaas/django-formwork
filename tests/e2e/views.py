@@ -13,6 +13,7 @@ from e2e.models import AutoSaveFormData, BasicFormData, City, Region, SearchOpti
 
 from django_formwork import (
     ChoiceLabel,
+    ColorField,
     DateRange,
     DateRangeField,
     DateTimeRange,
@@ -23,6 +24,7 @@ from django_formwork.forms import FormworkForm, FormworkModelForm
 from django_formwork.views import FormworkValidateView
 from django_formwork.widgets import (
     ClearableFileInput,
+    ColorPicker,
     ComboBox,
     ComboBoxMultiple,
     DataList,
@@ -1117,7 +1119,7 @@ class TextareaForm(FormworkForm):
 
 
 class NewWidgetsForm(FormworkForm):
-    """DatePicker, DateTimePicker, TimePicker, the range pickers, StepperNumberInput, OTPInput, InputMask, and a Select with flag icons."""
+    """DatePicker, DateTimePicker, TimePicker, the range pickers, ColorPicker, StepperNumberInput, OTPInput, InputMask, and a Select with flag icons."""
 
     due_date = forms.DateField(
         widget=DatePicker,
@@ -1154,6 +1156,21 @@ class NewWidgetsForm(FormworkForm):
         widget=TimePicker(format="H:i", minute_step=15),
         required=False,
         help_text='TimePicker with format="H:i" and minute_step=15.',
+    )
+    color = ColorField(
+        required=False,
+        help_text="ColorPicker: a hex color, typed or picked from swatches, an area and a hue bar.",
+    )
+    tint = ColorField(
+        alpha=True,
+        required=False,
+        initial="#3b82f680",
+        help_text="ColorField with alpha=True adds an opacity bar.",
+    )
+    label_color = forms.CharField(
+        widget=ColorPicker(swatches=["#000000", "#ffffff"]),
+        required=False,
+        help_text="ColorPicker with its own swatches.",
     )
     quantity = forms.IntegerField(
         widget=StepperNumberInput(attrs={"min": "1", "max": "99", "step": "1"}),

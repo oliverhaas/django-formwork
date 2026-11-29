@@ -21,6 +21,7 @@ from django.utils.html import format_html
 from e2e.models import City, Region, UniqueCode
 
 from django_formwork import (
+    ColorField,
     DateRange,
     DateRangeField,
     DisplayField,
@@ -929,6 +930,45 @@ def test_the_time_picker_stubs_of_as_rows_post_the_times_of_their_rows():
     stubs = _opens(cell_url="/cells/").select("input[name]")
 
     formset = OpensFormSet(
+        {stub["name"]: stub.get("value", "") for stub in stubs}, queryset=Item.objects.order_by("pk")
+    )
+
+    assert formset.is_valid()
+    assert not formset.has_changed()
+
+
+class PaintRowForm(FormworkModelForm):
+    color = ColorField(required=False)
+
+    class Meta:
+        model = Item
+        fields = ["name"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.initial["color"] = {"Lamp": "#3B82F6"}.get(self.instance.name)
+
+
+PaintFormSet = formwork_modelformset_factory(Item, form=PaintRowForm, extra=0)
+
+
+def _paints(*, cell_url=""):
+    return BeautifulSoup(PaintFormSet(queryset=Item.objects.order_by("pk")).as_rows(cell_url=cell_url), "html.parser")
+
+
+@pytest.mark.usefixtures("opening")
+def test_the_color_picker_stubs_of_as_rows_show_the_closed_boxes_of_the_full_pickers():
+    stubs = _paints(cell_url="/cells/")
+
+    assert len(stubs.select("[data-formwork-stub].date-picker")) == 2
+    assert _closed(stubs, ".date-picker-label") == _closed(_paints(), ".date-picker-label")
+
+
+@pytest.mark.usefixtures("opening")
+def test_the_color_picker_stubs_of_as_rows_leave_a_color_stored_in_capitals_unchanged():
+    stubs = _paints(cell_url="/cells/").select("input[name]")
+
+    formset = PaintFormSet(
         {stub["name"]: stub.get("value", "") for stub in stubs}, queryset=Item.objects.order_by("pk")
     )
 

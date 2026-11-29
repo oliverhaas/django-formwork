@@ -1,0 +1,9 @@
+{% set sizes = widget.extra_class|size_classes %}<div class="date-picker{% if sizes %} {{ sizes }}{% endif %}"{% if widget.attrs.id %} id="{{ widget.attrs.id }}_colorpicker"{% endif %} data-formwork-stub="{{ widget.stub_url }}">
+  <div class="date-picker-label formwork-input">
+    <svg class="color-picker-swatch size-[1.125em] shrink-0 rounded-sm border border-base-content/15" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><rect width="1" height="1" fill="{{ widget.color or 'none' }}"/></svg>
+    <span class="date-picker-part"><span class="date-picker-sizer" aria-hidden="true">{% for text in widget.sizing_texts %}<span>{{ text }}</span>{% endfor %}</span><input type="{{ widget.type }}" name="{{ widget.name }}" value="{{ widget.value|default('', true) }}"{% include "django/forms/widgets/attrs.html" %} aria-haspopup="dialog" autocomplete="off" spellcheck="false" class="date-picker-input{% if widget.extra_class %} {{ widget.extra_class }}{% endif %}"></span>
+    <button type="button" class="date-picker-toggle" aria-label="{{ _('Choose color') }}"{% if widget.attrs.disabled %} disabled{% endif %}>
+      <i class="icon icon-palette size-[calc(1em/0.875)]" aria-hidden="true"></i>
+    </button>
+  </div>
+</div>

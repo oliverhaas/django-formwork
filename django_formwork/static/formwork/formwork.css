@@ -1032,6 +1032,72 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="h
     @apply mt-2 flex flex-wrap gap-1 border-t border-base-200 pt-2;
 }
 
+/* ColorPicker: a color that is not opaque shows over a checkerboard. The
+   panel sets the color as --color-picker-hue (degrees), -rgb ("r g b") and
+   -alpha (0 to 1), and the thumb of the area at -x and -y. */
+.color-picker-swatch,
+.color-picker-opacity {
+    --color-picker-checker: repeating-conic-gradient(var(--color-base-300) 0 25%, var(--color-base-100) 0 50%) 50% / 0.5rem 0.5rem;
+}
+
+.color-picker-swatch {
+    background: var(--color-picker-checker);
+}
+
+/* An empty field shows the slash that stands for no color. */
+.color-picker-swatch:has(> rect[fill="none"]) {
+    background: linear-gradient(
+        to bottom right,
+        transparent calc(50% - 0.75px),
+        color-mix(in oklab, var(--color-base-content) 45%, transparent) calc(50% - 0.75px) calc(50% + 0.75px),
+        transparent calc(50% + 0.75px)
+    );
+}
+
+/* The gradients run under the border too, which tints them. */
+.color-picker-area {
+    background:
+        linear-gradient(to top, #000, transparent) border-box,
+        linear-gradient(to right, #fff, hsl(var(--color-picker-hue) 100% 50%)) border-box;
+}
+
+/* The bars draw their own track, and a thumb like the area's. The input is
+   as high as the thumb with its ring, so it does not cut the thumb off. */
+.color-picker-bar {
+    @apply h-5 w-full cursor-pointer appearance-none rounded-full bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-base-content;
+}
+
+.color-picker-bar::-webkit-slider-runnable-track {
+    @apply h-3 rounded-full inset-ring inset-ring-base-content/10;
+    background: var(--color-picker-track);
+}
+
+.color-picker-bar::-moz-range-track {
+    @apply h-3 rounded-full inset-ring inset-ring-base-content/10;
+    background: var(--color-picker-track);
+}
+
+/* WebKit puts the thumb at the top of the track. */
+.color-picker-bar::-webkit-slider-thumb {
+    @apply -mt-0.5 size-4 appearance-none rounded-full border-2 border-white shadow ring-1 ring-black/20;
+    background: var(--color-picker-thumb);
+}
+
+.color-picker-bar::-moz-range-thumb {
+    @apply size-4 rounded-full border-2 border-white shadow ring-1 ring-black/20;
+    background: var(--color-picker-thumb);
+}
+
+.color-picker-hue {
+    --color-picker-thumb: hsl(var(--color-picker-hue) 100% 50%);
+    --color-picker-track: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+
+.color-picker-opacity {
+    --color-picker-thumb: linear-gradient(rgb(var(--color-picker-rgb) / var(--color-picker-alpha)) 0 0), var(--color-picker-checker);
+    --color-picker-track: linear-gradient(to right, transparent, rgb(var(--color-picker-rgb))), var(--color-picker-checker);
+}
+
 /* StepperNumberInput: minus and plus buttons sit inside the input's
    padding.  The trailing-buttons variant resets the padding with utilities. */
 .input-stepper {

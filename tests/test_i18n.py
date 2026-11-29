@@ -15,7 +15,7 @@ from django.utils import translation
 from django.utils.dates import MONTHS, MONTHS_3, MONTHS_ALT, MONTHS_AP, WEEKDAYS, WEEKDAYS_ABBR
 from jinja2.ext import extract_from_ast
 
-from django_formwork.fields import DateRangeField, DateTimeRangeField
+from django_formwork.fields import ColorField, DateRangeField, DateTimeRangeField
 from django_formwork.forms import FormworkForm
 from django_formwork.widgets import (
     CardCheckboxSelectMultiple,
@@ -59,6 +59,7 @@ _TEMPLATE_TAG = re.compile(r"\{%.*?%\}|\{\{.*?\}\}|\{#.*?#\}", re.DOTALL)
 _MACRO = re.compile(r"\{%-?\s*macro\s+(\w+)\(.*?\)\s*-?%\}(.*?)\{%-?\s*endmacro\s*-?%\}", re.DOTALL)
 _MACRO_CALL = re.compile(r"\{\{-?\s*(\w+)\(.*?\)\s*-?\}\}")
 _PSEUDO = re.compile(r"⟦[^⟧]*⟧")
+_HEX_COLOR = re.compile(r"#[\da-f]{3,8}\b", re.IGNORECASE)
 _WORD = re.compile(r"[A-Za-z]{2,}")
 _NAME = re.compile(r"[^\W\d_]+\.?")
 _JS_STRING = re.compile(r"'([^']*)'|\"([^\"]*)\"|`([^`]*)`")
@@ -136,11 +137,11 @@ def _expand_macros(html: str) -> str:
 
 
 def _english(html: str, allowed: frozenset[str] = frozenset()) -> list[str]:
-    """The texts ``html`` shows with a word that is not ``allowed`` and neither a template tag nor a pseudo-translation."""
+    """The texts ``html`` shows with a word that is not ``allowed``, a hex color, a template tag or a pseudo-translation."""
     parser = _VisibleText()
     parser.feed(_PSEUDO.sub("", _TEMPLATE_TAG.sub("", _expand_macros(html))))
     parser.close()
-    texts = (text.strip() for text in parser.texts)
+    texts = (_HEX_COLOR.sub("", text).strip() for text in parser.texts)
     return [text for text in texts if _WORD.search(_NAME.sub(lambda m: "" if m[0] in allowed else m[0], text))]
 
 
@@ -262,6 +263,7 @@ class _EveryWidgetForm(FormworkForm):
     f30 = forms.FileField(
         widget=ClearableFileInput(attrs={"accept": "image/*"}, max_size=1536), required=False, initial=_StoredFile()
     )
+    f31 = ColorField(alpha=True, required=False)
 
 
 @pytest.mark.unit

@@ -17,6 +17,12 @@
 
 ### Added
 
+- `ColorField` and its `ColorPicker`: a hex color typed into the input, or
+  picked from a row of swatches, an area of saturation and brightness, a hue
+  bar, or the screen through the browser's eyedropper where it has one. The
+  field cleans the color to lowercase `#rrggbb`. `alpha=True` adds an opacity
+  bar and takes `#rrggbbaa`. `swatches` sets the row. See
+  [ColorPicker and ColorField](widgets.md#colorpicker-and-colorfield).
 - `TimePicker` for a `TimeField`: a text input with lists of hours and minutes
   under it, plus a list of a.m. and p.m. for a 12-hour format. It shows the
   time in `TIME_FORMAT` or its own `format`, reads typed text, and posts

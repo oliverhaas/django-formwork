@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from django_formwork.async_forms import AsyncFormMixin, AsyncModelFormMixin
     from django_formwork.boundfield import FormworkBoundField
     from django_formwork.fields import (
+        ColorField,
         DateRange,
         DateRangeField,
         DateTimeRange,
@@ -50,6 +51,7 @@ _EXPORTS = {
     "AsyncFormMixin": "django_formwork.async_forms",
     "AsyncModelFormMixin": "django_formwork.async_forms",
     "ChoiceLabel": "django_formwork.widgets.select",
+    "ColorField": "django_formwork.fields",
     "DateRange": "django_formwork.fields",
     "DateRangeField": "django_formwork.fields",
     "DateTimeRange": "django_formwork.fields",
@@ -77,6 +79,7 @@ __all__ = [
     "AsyncFormMixin",
     "AsyncModelFormMixin",
     "ChoiceLabel",
+    "ColorField",
     "DateRange",
     "DateRangeField",
     "DateTimeRange",

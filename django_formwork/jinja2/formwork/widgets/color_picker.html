@@ -1,0 +1,26 @@
+{% set sizes = widget.extra_class|size_classes %}<div class="date-picker{% if sizes %} {{ sizes }}{% endif %}" :data-open="open"{% if widget.attrs.id %} id="{{ widget.attrs.id }}_colorpicker"{% endif %} x-data="formworkColorPicker" data-formwork-lazy data-value="{{ widget.color }}"{% if widget.alpha %} data-alpha{% endif %} data-area-text="{{ widget.area_text }}" @click.outside="close()" @keydown.escape="onEscape($event)" @focusout="onFocusOut($event)" @mousedown="keepInputFocus($event)">
+  <div class="date-picker-label formwork-input" @click="focusInput($event)">
+    <svg class="color-picker-swatch size-[1.125em] shrink-0 rounded-sm border border-base-content/15" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><rect width="1" height="1" fill="{{ widget.color or 'none' }}" :fill="swatchFill"/></svg>
+    <span class="date-picker-part"><span class="date-picker-sizer" aria-hidden="true">{% for text in widget.sizing_texts %}<span>{{ text }}</span>{% endfor %}</span><input x-ref="input" type="{{ widget.type }}" name="{{ widget.name }}" value="{{ widget.value|default('', true) }}"{% include "django/forms/widgets/attrs.html" %} aria-haspopup="dialog" autocomplete="off" spellcheck="false" @focus="onInputFocus()" @input="onType()" @change="onTypeDone()" @keydown.down="onInputDown($event)" @keydown.enter="onEnter($event)" class="date-picker-input{% if widget.extra_class %} {{ widget.extra_class }}{% endif %}"></span>
+    <button type="button" class="date-picker-toggle" @click="toggle()" aria-label="{{ _('Choose color') }}" :aria-expanded="open"{% if widget.attrs.id %} aria-controls="{{ widget.attrs.id }}_palette"{% endif %}{% if widget.attrs.disabled %} disabled{% endif %}>
+      <i class="icon icon-palette size-[calc(1em/0.875)]" aria-hidden="true"></i>
+    </button>
+  </div>
+  <div x-ref="panel" popover="manual" x-show="open" x-cloak{% if widget.attrs.id %} id="{{ widget.attrs.id }}_palette"{% endif %} role="dialog" aria-label="{{ _('Color') }}" class="dropdown-content calendar-panel bg-base-100 rounded-box shadow-lg border border-base-300">
+    <div class="grid w-64 gap-3" :style="paint">{% if widget.swatches %}
+      <div role="group" aria-label="{{ _('Swatches') }}" class="grid grid-cols-10 gap-1.5" @keydown="onSwatchKey($event)">{% for swatch in widget.swatches %}
+        <button type="button" data-value="{{ swatch.value }}" aria-label="{{ swatch.label }}" :aria-pressed="isPressed($el)" :tabindex="swatchTabindex($el)" @click="pickSwatch($el)" class="aspect-square cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-base-content aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-primary"><svg class="color-picker-swatch block size-full rounded-sm border border-base-content/15" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><rect width="1" height="1" fill="{{ swatch.value }}"/></svg></button>{% endfor %}
+      </div>{% endif %}
+      <div role="slider" tabindex="0" aria-label="{{ _('Saturation and brightness') }}" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="saturationPercent" :aria-valuetext="areaText" @pointerdown="dragArea($event)" @keydown="onAreaKey($event)" class="color-picker-area relative h-36 cursor-crosshair touch-none rounded-field border border-base-content/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-base-content">
+        <span class="pointer-events-none absolute top-(--color-picker-y) left-(--color-picker-x) size-4 -translate-1/2 rounded-full border-2 border-white bg-[rgb(var(--color-picker-rgb))] shadow ring-1 ring-black/20"></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" x-show="canDrop" x-cloak class="btn btn-ghost btn-sm btn-square -ms-1" aria-label="{{ _('Pick a color from the screen') }}" @click="dropper()"><i class="icon icon-pipette size-4" aria-hidden="true"></i></button>
+        <div class="grid grow gap-1">
+          <input type="range" min="0" max="360" class="color-picker-bar color-picker-hue" aria-label="{{ _('Hue') }}" :value="hueDegrees" @input.stop="setHue($event)" @change.stop="commit()">{% if widget.alpha %}
+          <input type="range" min="0" max="100" class="color-picker-bar color-picker-opacity" aria-label="{{ _('Opacity') }}" :value="opacityPercent" :aria-valuetext="opacityText" @input.stop="setOpacity($event)" @change.stop="commit()">{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

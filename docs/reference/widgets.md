@@ -86,7 +86,7 @@ city = forms.ChoiceField(choices=CITIES, widget=widgets.Select(attrs={"class": "
 
 | Size class | Widgets |
 |---|---|
-| `input-*` | `TextInput` and the other text inputs, `PasswordInput`, `SearchInput`, `DataList`, `ComboBox`, `ComboBoxMultiple`, `InputMask`, `StepperNumberInput`, `SuffixNumberInput`, `DatePicker`, `DateTimePicker`, `TimePicker`, `DateRangePicker` |
+| `input-*` | `TextInput` and the other text inputs, `PasswordInput`, `SearchInput`, `DataList`, `ComboBox`, `ComboBoxMultiple`, `InputMask`, `StepperNumberInput`, `SuffixNumberInput`, `DatePicker`, `DateTimePicker`, `TimePicker`, `DateRangePicker`, `ColorPicker` |
 | `select-*` | `Select`, `SelectMultiple` |
 | `textarea-*` | `Textarea`, `ValidatedTextarea` |
 | `otp-*` | `OTPInput` |
@@ -725,6 +725,43 @@ A hidden input posts `HH:MM`, which `TimeField` reads without extra
 `input_formats`. A stored value with seconds posts them back while its minute
 stays the same. `data-*` and `hx-*` attrs go on the hidden input, which fires
 `change`. The other attrs go on the text input.
+
+---
+
+## Colors
+
+### ColorPicker and ColorField
+
+**Parent class:** `forms.TextInput`
+
+A color as hex text, with a swatch of it at the start of the input and a panel
+under it. Use it through `ColorField`, which cleans the color:
+
+```python
+color = ColorField()
+tint = ColorField(alpha=True)
+label_color = ColorField(widget=widgets.ColorPicker(swatches=["#000000", ("#ffffff", _("Paper"))]))
+```
+
+The panel offers a row of swatches, an area of saturation and brightness, and
+a hue bar. In Chrome and Edge, a pipette button picks a color anywhere on the
+screen through the browser's EyeDropper; other browsers do not show it. A pick
+in the panel writes the color into the input, and the panel stays open until
+Escape, Enter or leaving the widget. Down moves from the input into the
+swatches, where the arrow keys move between them. The arrow keys move the
+point in the area by 1%, or 10% with Shift.
+
+`ColorField` cleans `#3B82F6`, `3b82f6` and `#38f` to lowercase `#rrggbb`, and
+reads a stored color in capitals as unchanged. `alpha=True` adds an opacity bar
+to the panel and takes a color that is not opaque as `#rrggbbaa`; an opaque one
+stays `#rrggbb`. Without `alpha`, eight digits are no color. Text that names no
+color posts as typed, and the field reports it. A `ColorPicker` passed as
+`widget=` gets the field's `alpha`.
+
+`swatches` lists the colors the panel offers first, as hex strings or
+`(hex, label)` pairs; the label names the swatch for a screen reader. The
+default is a row of ten Tailwind colors, and an empty list leaves the row out.
+An empty field shows a slashed swatch.
 
 ---
 
