@@ -1498,6 +1498,12 @@
 </ul>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
+<li><code>ColorField</code> and its <code>ColorPicker</code>: a hex color typed into the input, or
+  picked from a row of swatches, an area of saturation and brightness, a hue
+  bar, or the screen through the browser's eyedropper where it has one. The
+  field cleans the color to lowercase <code>#rrggbb</code>. <code>alpha=True</code> adds an opacity
+  bar and takes <code>#rrggbbaa</code>. <code>swatches</code> sets the row. See
+  <a href="../widgets/#colorpicker-and-colorfield">ColorPicker and ColorField</a>.</li>
 <li><code>TimePicker</code> for a <code>TimeField</code>: a text input with lists of hours and minutes
   under it, plus a list of a.m. and p.m. for a 12-hour format. It shows the
   time in <code>TIME_FORMAT</code> or its own <code>format</code>, reads typed text, and posts
