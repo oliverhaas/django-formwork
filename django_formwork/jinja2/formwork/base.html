@@ -2,7 +2,7 @@
 <!DOCTYPE html>
 {#- The page a project's pages extend through formwork/base_site.html: a top bar with the site's name, its links and
     the menus, the page's heading, the content, and the messages as toasts. On a narrow screen the links go into a
-    menu under the bar. The root color fills the scrollbar gutter. The macros of formwork/components.html are
+    menu under the bar, which a followed link closes. The root color fills the scrollbar gutter. The macros of formwork/components.html are
     imported here, so the blocks of a page that extends this template call them without an import. #}
 <html lang="{{ get_language() or "en" }}" class="[scrollbar-gutter:stable] [--root-bg:var(--color-base-200)]">
 <head>
@@ -26,7 +26,7 @@
 <header class="sticky top-0 z-30 border-b border-base-300 bg-base-100" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
   <div class="mx-auto flex h-16 w-full max-w-7xl items-center gap-x-6 px-4 lg:px-8">
     {% block brand %}{% endblock %}
-    <nav id="formwork-nav" class="max-lg:absolute max-lg:inset-x-0 max-lg:top-full max-lg:hidden max-lg:border-b max-lg:border-base-300 max-lg:bg-base-100 max-lg:p-2 max-lg:shadow-lg max-lg:data-open:block" :data-open="open" aria-label="{{ _('Main') }}">
+    <nav id="formwork-nav" class="max-lg:absolute max-lg:inset-x-0 max-lg:top-full max-lg:hidden max-lg:border-b max-lg:border-base-300 max-lg:bg-base-100 max-lg:p-2 max-lg:shadow-lg max-lg:data-open:block" :data-open="open" @click="$event.target.closest('a') && (open = false)" aria-label="{{ _('Main') }}">
       <ul class="menu w-full gap-1 p-0 lg:menu-horizontal lg:w-auto [--menu-active-bg:color-mix(in_oklab,var(--color-primary)_10%,transparent)] [--menu-active-fg:var(--color-primary)]">
         {% block nav %}{% endblock %}
       </ul>

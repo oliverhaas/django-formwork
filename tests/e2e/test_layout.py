@@ -26,13 +26,18 @@ def test_theme_menu_keeps_the_picked_theme_on_the_next_page(page, live_server, c
 
 
 @pytest.mark.e2e
-def test_menu_button_shows_the_links_on_a_narrow_screen(page, live_server):
-    """On a phone the links hide behind the menu button, which opens them and Escape closes."""
+@pytest.mark.parametrize(
+    "close",
+    [lambda page: page.keyboard.press("Escape"), lambda page: page.get_by_role("link", name="End").click()],
+    ids=["escape", "followed-link"],
+)
+def test_menu_button_shows_the_links_on_a_narrow_screen(page, live_server, close):
+    """On a phone the links hide behind the menu button, which opens them. Escape or a followed link closes them."""
     page.set_viewport_size({"width": 390, "height": 844})
     _navigate(page, live_server, "/layout/")
     link = page.get_by_role("link", name="Layout")
     expect(link).to_be_hidden()
     page.get_by_role("button", name="Menu").click()
     expect(link).to_be_visible()
-    page.keyboard.press("Escape")
+    close(page)
     expect(link).to_be_hidden()

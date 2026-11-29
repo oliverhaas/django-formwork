@@ -2155,7 +2155,7 @@ def sizes_view(request: HttpRequest) -> HttpResponse:
 
 
 _LAYOUT_HTML = """{% extends "formwork/base_site.html" %}
-{% block nav %}{{ nav_link("/layout/", "Layout") }}{% endblock %}
+{% block nav %}{{ nav_link("/layout/", "Layout") }}{{ nav_link("/layout/#end", "End") }}{% endblock %}
 {% block formwork_head %}
 <link rel="stylesheet" href="/static/formwork/formwork-dist.css">
 <script src="/static/htmx/htmx.min.js"></script>
