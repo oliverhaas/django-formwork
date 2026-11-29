@@ -55,9 +55,9 @@ TEMPLATES = [
             "context_processors": ["taskmanager.context_processors.profile"],
         },
     },
+    # The admin's own templates.
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [

@@ -1,6 +1,6 @@
 """What the admin's slots share: number formats, the tiles of a card and the colors of a chart.
 
-templates/charts/ has the templates: stats.html for a list, figures.html for a change page.
+jinja2/charts/ has the templates: stats.html for a list, figures.html for a change page.
 """
 
 from datetime import timedelta

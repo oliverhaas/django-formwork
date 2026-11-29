@@ -61,7 +61,7 @@ The figures and charts over the lists of deals, invoices, tickets and events are
 `list_top` slots. They load after the page and follow the list's search and filters.
 The cards over a change form are `change_top` slots. Each app computes its numbers
 in `stats.py`, `taskmanager/figures.py` has the helpers they share, and
-`templates/charts/` has the templates. The charts are [Chart.js](https://www.chartjs.org/)
+`jinja2/charts/` has the templates. The charts are [Chart.js](https://www.chartjs.org/)
 with the theme's colors (`taskmanager/static/taskmanager/charts.js`).
 
 ## PostgreSQL and pghistory

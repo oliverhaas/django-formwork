@@ -1,0 +1,25 @@
+{#- The pieces of the admin's cards. taskmanager/figures.py builds what they take. #}
+
+{#- A Chart.js chart (taskmanager/charts.js): the config as JSON, a name for a screen reader, and classes that give it a height. #}
+{% macro chart(config, label, classes="h-48") -%}
+<div x-data="chart" data-chart="{{ config }}" role="img" aria-label="{{ label }}" class="relative {{ classes }}"></div>
+{%- endmacro %}
+
+{#- A tile of a card: a figure(). #}
+{% macro figure(item) -%}
+<dt class="truncate text-sm text-base-content/60">{{ item.label }}</dt>
+<dd class="mt-1 truncate text-3xl font-semibold tracking-tight tabular-nums">{{ item.value }}{% if item.of %}<span class="text-lg font-medium text-base-content/50"> / {{ item.of }}</span>{% endif %}</dd>
+{% if item.bar %}<dd class="mt-1.5"><progress class="progress {{ item.bar.class }} block h-1.5" value="{{ item.bar.share }}" max="100" aria-label="{{ item.label }}"></progress></dd>{% endif %}
+<dd class="{% if item.bar %}mt-1.5{% else %}mt-1{% endif %} truncate text-sm text-base-content/60" title="{{ item.note }}">{{ item.note }}</dd>
+{%- endmacro %}
+
+{#- The legend of a chart: a legend(). A chart of one series has none. #}
+{% macro legend(entries) -%}
+{% if entries %}
+<ul class="flex h-5 shrink-0 items-center gap-4 text-xs text-base-content/60" aria-hidden="true">
+  {% for entry in entries %}
+  <li class="flex items-center gap-1.5"><span class="{% if entry.line %}h-0.5 w-3 rounded-full{% else %}size-2.5 rounded-xs{% endif %}" style="background: {{ entry.css }}"></span>{{ entry.label }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+{%- endmacro %}

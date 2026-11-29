@@ -1,5 +1,6 @@
-{% comment %}The figures over the event list (EventAdmin.list_top). stats_skeleton.html has the same boxes, and
-the lines under the figures truncate, so the card keeps its height when it loads.{% endcomment %}
+{# The figures over the event list (EventAdmin.list_top). stats_skeleton.html has the same boxes, and
+the lines under the figures truncate, so the card keeps its height when it loads. #}
+{% import "charts/macros.html" as charts %}
 <div class="card border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/5">
   <div class="grid xl:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
     <dl class="grid grid-cols-2 border-base-300 max-xl:border-b md:max-xl:grid-cols-4 xl:border-e">
@@ -15,14 +16,14 @@ the lines under the figures truncate, so the card keeps its height when it loads
       </div>
       <div class="border-e border-base-300 p-4 sm:p-5">
         <dt class="truncate text-sm text-base-content/60">Upcoming seats</dt>
-        <dd class="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{% if filled is None %}&#8211;{% else %}{{ filled }}%{% endif %}</dd>
-        <dd class="mt-1.5"><progress class="progress progress-primary block h-1.5" value="{{ filled|default_if_none:0 }}" max="100" aria-label="Upcoming seats taken"></progress></dd>
-        <dd class="mt-1.5 truncate text-sm text-base-content/60">{% if filled is None %}No seat limits{% else %}{{ seats_taken }} of {{ seats }}{% endif %}</dd>
+        <dd class="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{% if filled is none %}&#8211;{% else %}{{ filled }}%{% endif %}</dd>
+        <dd class="mt-1.5"><progress class="progress progress-primary block h-1.5" value="{{ filled or 0 }}" max="100" aria-label="Upcoming seats taken"></progress></dd>
+        <dd class="mt-1.5 truncate text-sm text-base-content/60">{% if filled is none %}No seat limits{% else %}{{ seats_taken }} of {{ seats }}{% endif %}</dd>
       </div>
       <div class="p-4 sm:p-5">
         <dt class="truncate text-sm text-base-content/60">Attendance</dt>
-        <dd class="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{% if attendance is None %}&#8211;{% else %}{{ attendance }}%{% endif %}</dd>
-        <dd class="mt-1.5"><progress class="progress progress-primary block h-1.5" value="{{ attendance|default_if_none:0 }}" max="100" aria-label="Attendance"></progress></dd>
+        <dd class="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{% if attendance is none %}&#8211;{% else %}{{ attendance }}%{% endif %}</dd>
+        <dd class="mt-1.5"><progress class="progress progress-primary block h-1.5" value="{{ attendance or 0 }}" max="100" aria-label="Attendance"></progress></dd>
         <dd class="mt-1.5 truncate text-sm text-base-content/60">{{ no_show }} no-shows</dd>
       </div>
     </dl>
@@ -36,7 +37,7 @@ the lines under the figures truncate, so the card keeps its height when it loads
       </div>
       {% if chart %}
       {# Chart.js draws the columns (taskmanager/charts.js); the table under the chart reads the figures out. #}
-      {% include "charts/chart.html" with label="Registrations by event month" class="mt-4 h-[12.375rem]" %}
+      {{ charts.chart(chart, "Registrations by event month", "mt-4 h-[12.375rem]") }}
       <table class="sr-only">
         <thead><tr><th>Month</th><th>Registrations</th><th>Events</th></tr></thead>
         <tbody>

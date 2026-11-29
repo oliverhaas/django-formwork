@@ -1,5 +1,6 @@
-{% comment %}The card over the fields of a change page: four figures, under the steps of a pipeline when
-the object has one (taskmanager/figures.py).{% endcomment %}
+{# The card over the fields of a change page: four figures, under the steps of a pipeline when
+the object has one (taskmanager/figures.py). #}
+{% import "charts/macros.html" as charts %}
 <div class="card border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/5">
   {% if steps %}
   <div class="overflow-x-auto border-b border-base-300 px-2 py-4">
@@ -9,9 +10,9 @@ the object has one (taskmanager/figures.py).{% endcomment %}
   </div>
   {% endif %}
   <dl class="grid grid-cols-2 md:grid-cols-4">
-    {% for figure in figures %}
-    <div class="{% cycle 'border-e border-b border-base-300 md:border-b-0' 'border-b border-base-300 md:border-e md:border-b-0' 'border-e border-base-300' '' %} p-4 sm:p-5">
-      {% include "charts/figure.html" %}
+    {% for item in figures %}
+    <div class="{{ loop.cycle('border-e border-b border-base-300 md:border-b-0', 'border-b border-base-300 md:border-e md:border-b-0', 'border-e border-base-300', '') }} p-4 sm:p-5">
+      {{ charts.figure(item) }}
     </div>
     {% endfor %}
   </dl>
