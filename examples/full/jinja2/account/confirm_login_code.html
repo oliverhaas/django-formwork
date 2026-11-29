@@ -1,0 +1,29 @@
+{% extends "account/form.html" %}
+{% set title = "Log in" %}
+{% set heading = "Enter your sign-in code" %}
+{% set action = url("account_confirm_login_code") %}
+{% set submit = "Log in" %}
+
+{% block intro %}We sent a code to <strong class="font-medium text-base-content">{{ email or phone }}</strong>. It expires in a few minutes.{% endblock %}
+
+{% block after %}
+<div class="mt-3 flex justify-center gap-2">
+  {% if can_resend %}
+  <form method="post" action="{{ action }}">
+    {{ csrf_input }}
+    <input type="hidden" name="action" value="resend">
+    {{ redirect_field or "" }}
+    <button type="submit" class="btn btn-ghost btn-sm">Send a new code</button>
+  </form>
+  {% endif %}
+  {% if cancel_url %}
+  <a href="{{ cancel_url }}" class="btn btn-ghost btn-sm">Cancel</a>
+  {% else %}
+  <form method="post" action="{{ url('account_logout') }}">
+    {{ csrf_input }}
+    <input type="hidden" name="next" value="{{ url('account_login') }}">
+    <button type="submit" class="btn btn-ghost btn-sm">Cancel</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

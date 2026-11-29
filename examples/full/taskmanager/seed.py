@@ -5,7 +5,7 @@ from datetime import datetime, time, timedelta
 
 from django.utils import timezone
 
-from .models import Activity, Member, Profile, Tag, Task
+from .models import Activity, Member, Tag, Task
 
 MEMBERS = ["Devon Vega", "Mira Chen", "Sasha Petrov", "Iris Okafor", "Kai Tanaka", "Robin Larsen"]
 TAGS = [
@@ -300,7 +300,4 @@ def seed(rng: random.Random, scale: float) -> str:  # noqa: ARG001
         history(rng, task, created, list(members.values()))
         last = task.activity.order_by("-created_at").values_list("created_at", flat=True).first()
         Task.objects.filter(pk=task.pk).update(created_at=created, updated_at=last or created)
-    profile = Profile.load()
-    profile.member = members["Devon"]
-    profile.save()
     return f"{len(TASKS)} tasks, {len(tags)} tags, {len(members)} members"

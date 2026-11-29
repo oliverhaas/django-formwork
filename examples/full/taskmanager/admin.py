@@ -77,11 +77,9 @@ class TagAdmin(admin.ModelAdmin):
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
     icon = "user-round"
-    list_display = ["full_name", "email", "country"]
+    list_display = ["user", "country", "favourite_food"]
+    list_select_related = ["user"]
 
-    # The example keeps exactly one profile row.
+    # A user's profile appears on their first visit to the settings page.
     def has_add_permission(self, request):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
         return False

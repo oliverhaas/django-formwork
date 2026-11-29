@@ -1,0 +1,18 @@
+{% extends "account/form.html" %}
+{% from "account/macros.html" import notice %}
+{% set title = "Confirm your email" %}
+{% set action = url("account_confirm_email", confirmation.key) if confirmation else "" %}
+{% set submit = "Confirm" %}
+
+{% block intro %}Confirm that <strong class="font-medium text-base-content">{{ email }}</strong> is your address.{% endblock %}
+{% block fields %}{% endblock %}
+
+{% block card %}
+{% if not confirmation %}
+{% call notice("link-2-off", "Link expired", url("account_email"), "Email addresses") %}This confirmation link is too old or was already used. Send a new one from your email addresses.{% endcall %}
+{% elif not can_confirm %}
+{% call notice("mail-x", "Address in use") %}{{ email }} is already confirmed by a different account.{% endcall %}
+{% else %}
+{{ super() }}
+{% endif %}
+{% endblock %}

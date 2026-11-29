@@ -8,7 +8,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from taskmanager.models import Activity, Member, Profile, Task
+from taskmanager.models import Activity, Member, Task
 from taskmanager.views import DONE_ON_BOARD
 
 
@@ -16,14 +16,11 @@ def _member(name="Mira Chen", email="mira@example.com"):
     return Member.objects.create(name=name, email=email)
 
 
-@pytest.fixture
-def me(db):
-    """The member the profile names, as Settings sets it."""
-    member = _member(name="Devon Vega", email="devon@example.com")
-    profile = Profile.load()
-    profile.member = member
-    profile.save()
-    return member
+@pytest.mark.parametrize("name", ["dashboard", "board", "task_create", "wizard", "settings"])
+def test_app_pages_send_a_visitor_to_log_in(client, db, name):
+    response = client.get(reverse(name))
+    assert response.status_code == 302
+    assert response["Location"].startswith(reverse("account_login"))
 
 
 def test_member_initials_from_full_and_single_names(db):
@@ -31,7 +28,7 @@ def test_member_initials_from_full_and_single_names(db):
     assert _member(name="Robin", email="robin@example.com").initials == "RO"
 
 
-def test_task_create_assigns_a_member(client, db):
+def test_task_create_assigns_a_member(client, me):
     member = _member()
     response = client.post(
         reverse("task_create"),
@@ -91,7 +88,7 @@ def test_board_puts_my_tasks_first_in_a_column(client, me):
     assert content.index("My task") < content.index("Their task")
 
 
-def test_board_filter_narrows_the_columns(client, db):
+def test_board_filter_narrows_the_columns(client, me):
     Task.objects.create(title="Urgent thing", priority=Task.Priority.CRITICAL)
     Task.objects.create(title="Minor thing", priority=Task.Priority.LOW)
     content = client.get(reverse("board"), {"priority": Task.Priority.CRITICAL}).content.decode()
@@ -99,7 +96,7 @@ def test_board_filter_narrows_the_columns(client, db):
     assert "Minor thing" not in content
 
 
-def test_board_leaves_older_done_tasks_to_the_admin(client, db):
+def test_board_leaves_older_done_tasks_to_the_admin(client, me):
     tasks = [Task.objects.create(title=f"Finished {i:02d}", status=Task.Status.DONE) for i in range(DONE_ON_BOARD + 1)]
     content = client.get(reverse("board")).content.decode()
     assert tasks[-1].title in content

@@ -1,0 +1,7 @@
+{% extends "account/form.html" %}
+{% set title = "Sign up" %}
+{% set heading = "Create your Taskwork account" %}
+{% set action = url("account_signup") %}
+{% set submit = "Create account" %}
+
+{% block intro %}Already have an account? <a href="{{ login_url }}">Log in</a>{% endblock %}

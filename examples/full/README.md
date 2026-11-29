@@ -11,16 +11,17 @@ framework changes show up immediately, no reinstall needed.
 ```bash
 npm install                                          # once, from the repo root: Tailwind + DaisyUI
 cd examples/full
-uv sync                                              # Python deps: Django, django-formwork (editable), Pillow
+uv sync                                              # Python deps: Django, django-formwork (editable), django-allauth, Pillow
 uv run manage.py formwork install                    # icons: SVGs + static/iconx/icons.css
 npx @tailwindcss/cli -i app.css -o static/dist.css   # compile CSS (resolves Tailwind/DaisyUI from the repo root)
 uv run manage.py migrate
-uv run manage.py seed                                # sample data for every app, plus an admin/admin login
+uv run manage.py seed                                # sample data for every app, plus the logins below
 uv run manage.py runserver
 ```
 
-Open http://localhost:8000/ for the app and http://localhost:8000/admin/ for the
-admin (user `admin`, password `admin`).
+Open http://localhost:8000/ and log in as `devon@example.com` with the password
+`taskwork`. Every member of the team has a login with their email and the same
+password. The admin at http://localhost:8000/admin/ takes `admin`, password `admin`.
 
 `seed` deletes the sample rows and writes them again. `--scale 0.1` writes a
 tenth of the rows, `--seed 2` gives a different but repeatable data set.
@@ -34,12 +35,29 @@ tenth of the rows, `--seed 2` gives a different but repeatable data set.
 | `/tasks/<id>/` | The task page: description, comments and changes on the left. Status, assignee, due date, priority and tags on the right save each change by themselves. |
 | `/tasks/new/` and `/tasks/<id>/edit/` | The full task form, with every field. The template places the fields in sections with `as_field_group`. |
 | `/wizard/` | Four-step project wizard (Project → Configuration → First task → Review) with the DaisyUI `steps` component |
-| `/settings/` | Your profile, sign-in and preferences, saved on a single local `Profile` row. The member you pick here is "you" on My work and the board. Shows `PhoneInput`, `Select`, `ImageDropzoneInput`, `PasswordInput`, `OTPInput`, `ComboBox` and `Rating`. |
+| `/settings/` | Your name, your profile and preferences, and links to the pages for your email addresses and password. The name goes on your member, the rest on your `Profile`. Shows `PhoneInput`, `Select`, `ImageDropzoneInput`, `ComboBox` and `Rating`. |
+| `/accounts/…` | django-allauth's pages: log in, sign up, a sign-in code by email, password reset and change, email addresses. The Jinja2 templates in `jinja2/account/` put each one on a card under the top bar. The code page takes the six digits in `OTPInput`, and the password fields use `PasswordInput` with its show-password button. |
 
 The pages are Jinja2 templates in `jinja2/`. They extend `formwork/base_site.html`,
 which extends formwork's starter layout and fills its top bar: the name, the links,
-a theme menu and your avatar. `taskmanager/jinja.py` builds the environment from
+a theme menu and your account menu. `taskmanager/jinja.py` builds the environment from
 formwork's and adds the few Django filters the pages use.
+
+## Accounts
+
+The app pages need a login. [django-allauth](https://docs.allauth.org/) handles it,
+with the email address as the login. Emails go to the console, so the sign-in code
+and the password reset link show up in the `runserver` output.
+
+- Tasks are assigned to members, and each user has one. Sign-up asks for a name and
+  makes the member, or takes over the member a teammate already listed with that
+  email (`Member.claim`).
+- `taskmanager/account_forms.py` has the allauth forms the example changes, set in
+  `ACCOUNT_FORMS`: the name on sign-up, labels in sentence case and formwork's widgets.
+- `taskmanager/signals.py` keeps a member's email the same as the primary address
+  of their account.
+- The seed gives every member a login. The admin is a member of the support team,
+  so the helpdesk shows which ticket replies are their own.
 
 ## Admin
 
@@ -48,7 +66,7 @@ changelists and the change forms look like a real back office:
 
 | App | Models | Shows |
 |---|---|---|
-| `taskmanager` | Tasks, members, tags, profile | Status and priority badges, a reminder with its day and time in one calendar, an inline of assigned tasks, a singleton without an add page |
+| `taskmanager` | Tasks, members, tags, profiles | Status and priority badges, a reminder with its day and time in one calendar, an inline of assigned tasks, profiles without an add page |
 | `people` | Departments, employees, time off, equipment | A self-referencing manager, empty-value filters, approvals as actions |
 | `crm` | Companies, contacts, deals, activities, follow-ups | Autocomplete, related-only filters, stacked and tabular inlines, follow-ups as generic inlines on companies, contacts and deals, a website field whose widget adds an Open link to its label row (`label_links()`), the deals of each stage as a chart over the list, a deal's pipeline steps over its form |
 | `billing` | Invoices, payments | Line and payment inlines, file fields, `raw_id_fields`, each month's invoices as stacked columns over the list |
@@ -95,11 +113,11 @@ Every widget in the package gets airtime across these pages. Quick lookup:
 - **Task page side column**: `Select`, `SelectMultiple` and `DatePicker` in a form that saves on change
 - **Task form**: `Select` (assignee, backed by the `Member` model with an initials badge and email per option, server search), `SelectMultiple` (tags, server search), `DatePicker`, `DateTimePicker` (reminder), `ImageDropzoneInput`, `FileDropzoneInput`, `Rating`
 - **Wizard**: `ValidatedTextarea`, `ToggleInput`, `Range`, `RadioSelect`, `DatePicker`, `SelectMultiple`
-- **Settings**: `PhoneInput`, `Select` (country), `ImageDropzoneInput`, `PasswordInput`, `OTPInput`, `ComboBox`, `Rating`
+- **Settings**: `PhoneInput`, `Select` (country), `ImageDropzoneInput`, `ComboBox`, `Rating`
+- **Account pages**: `PasswordInput` (log in, sign-up and the password pages), `OTPInput` (the sign-in code)
 
 ## What's intentionally not here
 
-- Auth for the app pages. Only the admin needs a login. Settings are pinned to one local `Profile` row, and assignees are plain `Member` rows rather than Django users.
 - File processing — uploaded files are saved to `media/` and rendered, nothing else.
 - Real-time anything — htmx morph swaps where it makes sense, no SSE / WebSockets.
 
@@ -111,7 +129,7 @@ The example doubles as an integration test bed for the package:
 uv run pytest
 ```
 
-Covers the persisted settings flow (Profile singleton, phone validation, avatar upload), the task flows (My work, the board, the task page and its activity) and a smoke test that renders the changelist, add and change page of every model in the admin. [django-nplus1](https://github.com/oliverhaas/django-nplus1) fails a test whose page loads a relation for each row; on the dev server it logs a warning instead. With the variables from "PostgreSQL and pghistory" set, `uv run --group postgres pytest` runs them on PostgreSQL.
+Covers accounts (sign-up, the sign-in code, the account pages, the settings page with phone validation and avatar upload), the task flows (My work, the board, the task page and its activity) and a smoke test that renders the changelist, add and change page of every model in the admin. [django-nplus1](https://github.com/oliverhaas/django-nplus1) fails a test whose page loads a relation for each row; on the dev server it logs a warning instead. With the variables from "PostgreSQL and pghistory" set, `uv run --group postgres pytest` runs them on PostgreSQL.
 
 ## Themes
 

@@ -1,0 +1,7 @@
+{% extends "account/form.html" %}
+{% set title = "Log out" %}
+{% set action = url("account_logout") %}
+{% set submit = "Log out" %}
+
+{% block intro %}You are logged in as {{ request.user.email }}.{% endblock %}
+{% block fields %}{% endblock %}

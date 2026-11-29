@@ -35,6 +35,19 @@ wheels = [
 ]
 
 [[package]]
+name = "django-allauth"
+version = "65.23.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "asgiref" },
+    { name = "django" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/cd/04/ccb3b481a8e9713806f60c4ab55993dd077be16b357ecd6f0afc47285ebe/django_allauth-65.23.0.tar.gz", hash = "sha256:5e8ca636ef95bd8dc50d715f1f803b79f8121381eb96d243926e0a407c39283c", size = 2362301, upload-time = "2026-11-25T19:04:50.826Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e2/3e/7dda7f1b5e0f047421806c08586f5aa04a39d4db2f3341d3d3983828c628/django_allauth-65.23.0-py3-none-any.whl", hash = "sha256:f6459e4497cda2ef2401bc8e88a7519f7fd496e008d2895c216ef3c350260670", size = 2125414, upload-time = "2026-11-25T19:04:46.603Z" },
+]
+
+[[package]]
 name = "django-filter"
 version = "26.2"
 source = { registry = "https://pypi.org/simple" }
@@ -182,6 +195,7 @@ version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "django" },
+    { name = "django-allauth" },
     { name = "django-filter" },
     { name = "django-formwork", extra = ["admin"] },
     { name = "openpyxl" },
@@ -202,6 +216,7 @@ postgres = [
 [package.metadata]
 requires-dist = [
     { name = "django", specifier = ">=6.1,<7" },
+    { name = "django-allauth", specifier = ">=65" },
     { name = "django-filter", specifier = ">=25" },
     { name = "django-formwork", extras = ["admin"], editable = "../../" },
     { name = "openpyxl", specifier = ">=3.1" },

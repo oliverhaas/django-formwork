@@ -1,0 +1,14 @@
+{% extends "account/form.html" %}
+{% set title = "Log in" %}
+{% set heading = "Log in to Taskwork" %}
+{% set action = url("account_login") %}
+{% set submit = "Log in" %}
+
+{% block intro %}New here? <a href="{{ signup_url }}">Sign up</a>{% endblock %}
+
+{% block after %}
+{% if LOGIN_BY_CODE_ENABLED %}
+<div class="divider my-5 text-xs text-base-content/50">or</div>
+<a href="{{ request_login_code_url }}" class="btn btn-outline w-full"><i class="icon icon-mail size-4" aria-hidden="true"></i> Email me a sign-in code</a>
+{% endif %}
+{% endblock %}

@@ -5,6 +5,7 @@ description = "django-formwork full example: Taskwork, a small project-managemen
 requires-python = ">=3.14"
 dependencies = [
   "Django>=6.1,<7",
+  "django-allauth>=65",
   "django-filter>=25",
   "django-formwork[admin]",
   "openpyxl>=3.1",     # Excel exports and imports in the admin

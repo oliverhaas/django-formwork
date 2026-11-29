@@ -1,0 +1,49 @@
+{% extends "account/base.html" %}
+{% set title = "Email addresses" %}
+{% set wide = true %}
+
+{% block card %}
+<h1 class="text-xl font-bold tracking-tight">Email addresses</h1>
+<p class="mt-1 text-sm text-pretty text-base-content/60">You log in with your primary address, and Taskwork's emails go there.</p>
+{% if emailaddresses %}
+<form method="post" action="{{ url('account_email') }}" class="mt-5" x-data>
+  {{ csrf_input }}
+  <fieldset class="min-w-0">
+    <legend class="sr-only">Your addresses</legend>
+    <div class="divide-y divide-base-300 rounded-box border border-base-300">
+      {% for radio in emailaddress_radios %}
+      {% set address = radio.emailaddress %}
+      <label for="{{ radio.id }}" class="flex cursor-pointer items-center gap-3 px-4 py-3 first:rounded-t-box last:rounded-b-box has-checked:bg-primary/5">
+        <input type="radio" name="email" value="{{ address.email }}" id="{{ radio.id }}" class="radio radio-primary radio-sm"{% if radio.checked %} checked{% endif %}>
+        {#- The badges go under the address when both do not fit on one line. #}
+        <span class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <span class="min-w-0 truncate text-sm" title="{{ address.email }}">{{ address.email }}</span>
+          <span class="flex gap-1">
+            {% if address.primary %}<span class="badge badge-soft badge-primary badge-sm">Primary</span>{% endif %}
+            {% if address.verified %}<span class="badge badge-soft badge-success badge-sm">Verified</span>{% else %}<span class="badge badge-soft badge-warning badge-sm">Unverified</span>{% endif %}
+          </span>
+        </span>
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <div class="mt-3 flex flex-wrap gap-2">
+    <button type="submit" name="action_primary" class="btn btn-sm">Make primary</button>
+    <button type="submit" name="action_send" class="btn btn-ghost btn-sm">Send confirmation</button>
+    <button type="submit" name="action_remove" class="btn btn-ghost btn-sm text-error" @click="confirm('Remove the selected address?') || $event.preventDefault()">Remove</button>
+  </div>
+</form>
+{% endif %}
+{% if can_add_email %}
+<h2 class="mt-8 font-semibold">Add an address</h2>
+<form method="post" action="{{ url('account_email') }}" class="mt-3" novalidate>
+  {{ csrf_input }}
+  {{ form }}
+  <button type="submit" name="action_add" class="btn btn-primary mt-2 w-full">Add address</button>
+</form>
+{% endif %}
+{% endblock %}
+
+{% block below %}
+<a href="{{ url('settings') }}" class="btn btn-ghost btn-sm mt-3 w-full">Back to settings</a>
+{% endblock %}

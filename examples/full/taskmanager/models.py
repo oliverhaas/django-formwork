@@ -1,5 +1,6 @@
 """Models for the task manager example."""
 
+from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.urls import reverse
@@ -24,18 +25,33 @@ class Tag(models.Model):
 
 
 class Member(models.Model):
-    """A person tasks can be assigned to. Stands in for a real user model
-    so the assignee Select has actual rows to search over.
-    """
+    """A person tasks can be assigned to. A member with a user can sign in to the app."""
 
     name = models.CharField(max_length=100)
     email = models.EmailField(unique=True)
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="member",
+        help_text="The account that signs in as this member.",
+    )
 
     class Meta:
         ordering = ["name"]
 
     def __str__(self):
         return self.name
+
+    @classmethod
+    def claim(cls, user, name: str) -> Member:
+        """Name the user's member: their own, else the one with their email, else a new one."""
+        member = getattr(user, "member", None) or cls.objects.filter(email=user.email).first() or cls(email=user.email)
+        member.name = name
+        member.user = user
+        member.save()
+        return member
 
     @property
     def initials(self) -> str:
@@ -159,12 +175,7 @@ class Activity(models.Model):
 
 
 class Profile(models.Model):
-    """Account settings of the demo's single local user.
-
-    The example has no auth, so exactly one row exists, pinned to pk=1.
-    ``load()`` is the only intended way to get hold of it. The password and
-    2FA fields on the settings form are widget showcases and never stored.
-    """
+    """What a user keeps on the settings page besides their name: contact details, an avatar and preferences."""
 
     # Demo country list; real projects supply their own (or use django-countries).
     class Country(models.TextChoices):
@@ -188,16 +199,7 @@ class Profile(models.Model):
         ZA = "za", "🇿🇦 South Africa"
         NG = "ng", "🇳🇬 Nigeria"
 
-    full_name = models.CharField(max_length=100)
-    email = models.EmailField()
-    member = models.OneToOneField(
-        Member,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="+",
-        help_text="The member you are: My work lists their tasks, and your comments carry their name.",
-    )
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
     phone = models.CharField(
         max_length=30,
         blank=True,
@@ -219,20 +221,8 @@ class Profile(models.Model):
     )
 
     def __str__(self):
-        return self.full_name
-
-    def save(self, *args, **kwargs):
-        self.full_clean()
-        self.pk = 1
-        super().save(*args, **kwargs)
-
-    def clean(self):
-        self.full_name = self.full_name.strip()
+        return str(self.user)
 
     @classmethod
-    def load(cls) -> Profile:
-        obj, _ = cls.objects.get_or_create(
-            pk=1,
-            defaults={"full_name": "Devon Vega", "email": "devon@example.com"},
-        )
-        return obj
+    def for_user(cls, user) -> Profile:
+        return cls.objects.get_or_create(user=user)[0]

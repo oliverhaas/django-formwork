@@ -14,8 +14,6 @@ from django_formwork.widgets import (
     DateTimePicker,
     FileDropzoneInput,
     ImageDropzoneInput,
-    OTPInput,
-    PasswordInput,
     Range,
     Rating,
     Select,
@@ -270,34 +268,20 @@ class WizardFirstTaskForm(FormworkForm):
     )
 
 
-# --- Settings (showcase remaining widgets) ---------------------------------
+# --- Accounts and settings ------------------------------------------------
 
 
 class SettingsForm(FormworkModelForm):
-    """Account settings, persisted on the demo's single Profile row.
+    """The settings page: your name goes on your member, the rest on your profile.
 
     The template lays the fields out in sections with ``as_field_group``.
-    The password and 2FA fields show their widgets only and are never stored.
     """
 
+    name = forms.CharField(max_length=100, help_text="How the team sees you on tasks and comments.")
     country = forms.ChoiceField(
         choices=[("", ""), *Profile.Country.choices],
         widget=Select(),
         required=False,
-    )
-    new_password = forms.CharField(
-        widget=PasswordInput,
-        required=False,
-        help_text=(
-            "Leave it empty to keep your current password. Use at least 12 characters, and not a "
-            "password from another site: a few unrelated words are easy to remember and hard to guess."
-        ),
-    )
-    two_factor_code = forms.CharField(
-        label="Authenticator code",
-        widget=OTPInput(length=6),
-        required=False,
-        help_text="The six digits your authenticator app shows for Taskwork.",
     )
     satisfaction = forms.TypedChoiceField(
         label="How do you like Taskwork?",
@@ -310,15 +294,8 @@ class SettingsForm(FormworkModelForm):
 
     class Meta:
         model = Profile
-        fields = ["full_name", "email", "member", "phone", "country", "avatar", "favourite_food", "satisfaction"]
-        field_classes = {"member": MemberChoiceField}
+        fields = ["phone", "country", "avatar", "favourite_food", "satisfaction"]
         widgets = {
-            "member": Select(
-                search_fields=["name", "email"],
-                search_queryset=search_members,
-                search_decorator=None,
-                attrs={"placeholder": "Pick yourself"},
-            ),
             "phone": PhoneInput,
             "avatar": ImageDropzoneInput(max_size=2 * 1024 * 1024),
             "favourite_food": ComboBox(
@@ -332,3 +309,8 @@ class SettingsForm(FormworkModelForm):
             ),
             "favourite_food": "For the team lunch. Type to see suggestions.",
         }
+
+    def save(self, commit: bool = True) -> Profile:  # noqa: FBT001, FBT002
+        profile = super().save(commit)
+        Member.claim(profile.user, self.cleaned_data["name"])
+        return profile

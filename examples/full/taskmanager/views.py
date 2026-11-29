@@ -6,6 +6,7 @@ from datetime import timedelta
 from operator import attrgetter
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.db.models import Count, DateField, F, Q
 from django.http import QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
@@ -38,6 +39,11 @@ def with_comment_count(tasks):
     return tasks.annotate(comment_count=Count("activity", filter=~Q(activity__comment="")))
 
 
+def member_of(request) -> Member | None:
+    """The member the signed-in user is. An account made outside sign-up can have none."""
+    return getattr(request.user, "member", None)
+
+
 def set_status(task: Task, status: str, author: Member | None) -> None:
     """Move a task and note the move in its activity."""
     if task.status == status:
@@ -50,9 +56,10 @@ def set_status(task: Task, status: str, author: Member | None) -> None:
 # ─── My work ────────────────────────────────────────────────────────────
 
 
+@login_required
 def dashboard(request):
     """Your open tasks by due date, what you finished this week, and the team's latest activity."""
-    me = Profile.load().member
+    me = member_of(request)
     if request.method == "POST":
         form = QuickAddForm(request.POST)
         if form.is_valid():
@@ -92,6 +99,7 @@ def dashboard(request):
     )
 
 
+@login_required
 @require_POST
 def task_done(request, pk):
     """Tick a task off on My work, or untick it to reopen it."""
@@ -99,16 +107,17 @@ def task_done(request, pk):
     form = TaskDoneForm(request.POST, task=task)
     if form.is_valid():
         status = Task.Status.DONE if form.cleaned_data["done"] else Task.Status.TODO
-        set_status(task, status, Profile.load().member)
+        set_status(task, status, member_of(request))
     return redirect("dashboard")
 
 
 # ─── Board ──────────────────────────────────────────────────────────────
 
 
+@login_required
 def board(request):
     """Tasks in one column per status, your own first in each."""
-    me = Profile.load().member
+    me = member_of(request)
     task_filter = TaskFilter(
         request.GET, queryset=with_comment_count(Task.objects.select_related("assignee").prefetch_related("tags"))
     )
@@ -142,22 +151,24 @@ def back_to_board(request):
     return redirect(f"{reverse('board')}?{query}" if query else reverse("board"))
 
 
+@login_required
 @require_POST
 def board_add(request):
     """Add a task to a column from its title field. The task is yours."""
     form = BoardAddForm(request.POST)
     if form.is_valid():
-        form.instance.assignee = Profile.load().member
+        form.instance.assignee = member_of(request)
         form.save()
     return back_to_board(request)
 
 
+@login_required
 @require_POST
 def board_move(request):
     """Move a task that was dropped on another column."""
     form = BoardMoveForm(request.POST)
     if form.is_valid():
-        set_status(form.cleaned_data["task"], form.cleaned_data["status"], Profile.load().member)
+        set_status(form.cleaned_data["task"], form.cleaned_data["status"], member_of(request))
     return back_to_board(request)
 
 
@@ -177,6 +188,7 @@ def field_text(task: Task, name: str) -> str:
     return date_format(value, "M j, Y") if isinstance(field, DateField) else str(value)
 
 
+@login_required
 def task_detail(request, pk):
     """Read a task and its activity. The side column saves each change on its own."""
     task = get_object_or_404(Task.objects.select_related("assignee"), pk=pk)
@@ -185,7 +197,7 @@ def task_detail(request, pk):
     if details.is_bound and details.is_valid():
         changed = details.changed_data
         details.save()
-        me = Profile.load().member
+        me = member_of(request)
         Activity.objects.bulk_create(
             Activity(task=task, author=me, field=details[name].label, value=field_text(task, name)) for name in changed
         )
@@ -205,11 +217,12 @@ def task_page(request, task, *, details=None, comment_form=None):
             "details": TaskDetailsForm(instance=task) if details is None else details,
             "comment_form": CommentForm() if comment_form is None else comment_form,
             "activity": task.activity.select_related("author"),
-            "me": Profile.load().member,
+            "me": member_of(request),
         },
     )
 
 
+@login_required
 @require_POST
 def task_comment(request, pk):
     task = get_object_or_404(Task, pk=pk)
@@ -217,11 +230,12 @@ def task_comment(request, pk):
     if not form.is_valid():
         return task_page(request, task, comment_form=form)
     form.instance.task = task
-    form.instance.author = Profile.load().member
+    form.instance.author = member_of(request)
     form.save()
     return redirect(task)
 
 
+@login_required
 def task_create(request):
     """The full form, with every field of a task."""
     if request.method == "POST":
@@ -231,10 +245,11 @@ def task_create(request):
             messages.success(request, "Task created.")
             return redirect(task)
     else:
-        form = TaskEditForm(initial={"assignee": Profile.load().member})
+        form = TaskEditForm(initial={"assignee": member_of(request)})
     return render(request, "tasks/form.html", {"form": form, "task": None})
 
 
+@login_required
 def task_edit(request, pk):
     task = get_object_or_404(Task, pk=pk)
     if request.method == "POST":
@@ -248,6 +263,7 @@ def task_edit(request, pk):
     return render(request, "tasks/form.html", {"form": form, "task": task})
 
 
+@login_required
 def task_delete(request, pk):
     task = get_object_or_404(Task, pk=pk)
     if request.method == "POST":
@@ -263,6 +279,7 @@ WIZARD_FORMS = [WizardProjectForm, WizardConfigForm, WizardFirstTaskForm]
 WIZARD_TITLES = ["Project", "Configuration", "First task"]
 
 
+@login_required
 def wizard(request):
     """Multi-step project creation wizard backed by session storage."""
     step = int(request.GET.get("step", request.POST.get("step", 0)))
@@ -287,6 +304,7 @@ def wizard(request):
     return render(request, "wizard/page.html", _wizard_ctx(step, _wizard_form(step, data), data))
 
 
+@login_required
 def wizard_confirm(request):
     """Finalise the wizard: create the project task and clear session."""
     if request.method != "POST":
@@ -374,9 +392,11 @@ def _wizard_summary(data):
 # ─── Settings ───────────────────────────────────────────────────────────
 
 
+@login_required
 def settings_page(request):
-    """Account settings, persisted on the demo's single Profile row."""
-    profile = Profile.load()
+    """Your name, contact details and preferences."""
+    profile = Profile.for_user(request.user)
+    member = member_of(request)
     if request.method == "POST":
         form = SettingsForm(request.POST, request.FILES, instance=profile)
         if form.is_valid():
@@ -384,5 +404,5 @@ def settings_page(request):
             messages.success(request, "Settings saved.")
             return redirect("settings")
     else:
-        form = SettingsForm(instance=profile)
+        form = SettingsForm(instance=profile, initial={"name": member.name if member else ""})
     return render(request, "settings.html", {"form": form})

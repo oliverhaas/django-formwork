@@ -1,0 +1,7 @@
+{% extends "account/base.html" %}
+{% from "account/macros.html" import notice %}
+{% set title = "Account inactive" %}
+
+{% block card %}
+{% call notice("user-x", title) %}This account can't log in. Ask an admin to turn it on again.{% endcall %}
+{% endblock %}

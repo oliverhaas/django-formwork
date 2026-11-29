@@ -1,0 +1,11 @@
+{% extends "account/form.html" %}
+{% set title = "Log in" %}
+{% set heading = "Email me a sign-in code" %}
+{% set action = request_login_code_url %}
+{% set submit = "Send code" %}
+
+{% block intro %}We send a six-digit code to your address. You enter it on the next page, no password needed.{% endblock %}
+
+{% block after %}
+<a href="{{ login_url }}" class="btn btn-ghost btn-sm mt-3 w-full">Log in with your password</a>
+{% endblock %}

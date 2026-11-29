@@ -1,0 +1,15 @@
+{% extends "account/base.html" %}
+{#- An allauth page with one form: a heading, a line under it, the form and a full-width button. A page sets "title",
+    "action" and "submit", and "heading" when the card says more than the browser tab. The "intro" block fills the
+    line, "fields" replaces the form's fields and "after" goes under the button. #}
+{% block card %}
+<h1 class="text-xl font-bold tracking-tight text-balance">{{ heading or title }}</h1>
+<p class="mt-1 text-sm text-pretty text-base-content/60 empty:hidden [&_a]:link [&_a]:link-primary">{% block intro %}{% endblock %}</p>
+<form method="post" action="{{ action }}" class="mt-5" novalidate>
+  {{ csrf_input }}
+  {% block fields %}{{ form }}{% endblock %}
+  {{ redirect_field or "" }}
+  <button type="submit" class="btn btn-primary mt-2 w-full">{{ submit }}</button>
+</form>
+{% block after %}{% endblock %}
+{% endblock %}

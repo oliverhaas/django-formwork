@@ -1,0 +1,9 @@
+{#- A card that tells the user something and has no form: an icon, a heading, the text the call gives and a button. #}
+{% macro notice(icon, title, link_url="", link_label="") -%}
+<div class="text-center">
+  <span class="mx-auto grid size-11 place-items-center rounded-full bg-primary/10 text-primary"><i class="icon icon-{{ icon }} size-5" aria-hidden="true"></i></span>
+  <h1 class="mt-4 text-xl font-bold tracking-tight text-balance">{{ title }}</h1>
+  <p class="mt-2 text-sm text-pretty text-base-content/60 [&_a]:link [&_a]:link-primary">{{ caller() }}</p>
+  {% if link_url %}<a href="{{ link_url }}" class="btn btn-primary mt-6 w-full">{{ link_label }}</a>{% endif %}
+</div>
+{%- endmacro %}
