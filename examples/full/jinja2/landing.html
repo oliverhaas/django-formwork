@@ -83,6 +83,8 @@
         </ul>
       </div>
 
+      {#- hover-3d tilts its first child toward the pointer; the eight empty cells after it are the hover zones. #}
+      <div class="hover-3d">
       <div class="mockup-browser border border-base-300 bg-base-100 shadow-xl" role="img" aria-label="Taskwork's board, with tasks in the columns To Do, In Progress and Done">
         <div class="mockup-browser-toolbar"><div class="input">taskwork.example/app/tasks/</div></div>
         <div class="grid grid-cols-2 items-start gap-3 border-t border-base-300 bg-base-200 p-3 sm:grid-cols-3 sm:p-4">
@@ -109,6 +111,8 @@
             </ul>
           </div>
         </div>
+      </div>
+      {% for _ in range(8) %}<div></div>{% endfor %}
       </div>
     </div>
   </section>
