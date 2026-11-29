@@ -428,14 +428,16 @@ class RowsPage(_ScreenPage):
         self.held = None
         page.route(re.compile(rf"^{re.escape(live_server.url)}/rows/"), self._respond)
 
-    def open(self, formset, cell_view=None, save_view=None):
+    def open(self, formset, cell_view=None, save_view=None, *, form=False):
         """Load the rows of ``formset()``, as stubs that ``cell_view`` answers if given.
 
-        With ``save_view``, each row saves its changes through that view.
+        With ``save_view``, each row saves its changes through that view. With ``form``, the rows sit in a
+        ``<form data-formwork-dirty>``.
         """
         self.formset = formset
         self.cell_view = cell_view
         self.save_view = save_view
+        self.form = form
         _navigate(self.page, self.live_server, "/rows/")
         self.page.evaluate("document.fonts.ready.then(() => true)")
 
@@ -464,6 +466,8 @@ class RowsPage(_ScreenPage):
                 "/rows/save/" if self.save_view else "",
                 cell_url="/rows/cell/" if self.cell_view else "",
             )
+            if self.form:
+                rows = f'<form method="post" novalidate data-formwork-dirty>{rows}</form>'
             body = _page_html("Rows", f'<div class="card-body">{rows}</div>', width="max-w-5xl")
         route.fulfill(content_type="text/html", body=body)
 

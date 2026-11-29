@@ -42,7 +42,7 @@ from django_formwork.admin.helpers import FIRST_OBJECTS
 from django_formwork.admin.info import describe_fields, describe_search, describe_table
 from django_formwork.admin.models import HistoryEntry
 from django_formwork.admin.widgets import RELATION_SEARCH_KEY, AdminDateWidget
-from django_formwork.forms import FormworkModelForm
+from django_formwork.forms import UNCHANGED_INPUT_NAME, FormworkModelForm
 from django_formwork.formsets import FormworkBaseInlineFormSet, FormworkBaseModelFormSet
 from django_formwork.pagination import page_links
 from django_formwork.search import SEARCH_PAGE_SIZE
@@ -1353,6 +1353,28 @@ def test_list_editable_saves_the_changed_rows(admin_client, catalog):
     assert response.status_code == 302
     assert Item.objects.get(pk=catalog.alpha.pk).quantity == 77
     assert HistoryEntry.objects.filter(action="change", object_id=str(catalog.alpha.pk)).exists()
+
+
+def test_list_editable_save_leaves_a_row_changed_elsewhere_as_it_is(admin_client, catalog):
+    """An untouched row posts its id and names its cells unchanged, as formwork-core.js posts it."""
+    page = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser")
+    first, second = (page.find("input", attrs={"name": f"form-{i}-id"})["value"] for i in range(2))
+    marker = page.find("input", attrs={"name": f"form-1-{UNCHANGED_INPUT_NAME}"})
+    Item.objects.filter(pk=second).update(quantity=9)
+    data = {
+        **management("form", 2, 2),
+        "form-0-id": first,
+        "form-0-quantity": "77",
+        "form-1-id": second,
+        marker["name"]: ["", *marker["data-formwork-unchanged"].split()],
+        "_save": "1",
+    }
+
+    response = admin_client.post(url(Item, "changelist"), data)
+
+    assert response.status_code == 302
+    assert dict(Item.objects.values_list("pk", "quantity")) == {int(first): 77, int(second): 9}
+    assert list(HistoryEntry.objects.filter(action="change").values_list("object_id", flat=True)) == [first]
 
 
 def test_list_editable_invalid_value_saves_nothing(admin_client, catalog):

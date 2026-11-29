@@ -62,6 +62,15 @@
   `ChoiceLabel` without a `color`, as a soft neutral badge, whose text was
   nearly invisible in a dark theme. It now shows it as a ghost badge, as
   `Select` and the admin list do.
+- A save of an admin list with `list_editable`, or of a table from
+  `formset.as_rows()` in a form with `data-formwork-dirty`, wrote every row
+  whose stored values differed from the page, so it reverted the changes that
+  someone else saved after the page loaded and logged them as this user's
+  changes. A row with an invalid stored value blocked the save even when the
+  user did not touch it. A saved row now posts only its changed cells and
+  names the others as unchanged: they keep their stored values, and a row with
+  no changed cell is neither validated nor saved. A field that is not a model
+  field, and every field of a new row, still posts and validates its value.
 
 ## 0.1.0a5 (2026-11-28)
 

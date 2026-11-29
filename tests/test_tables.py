@@ -32,7 +32,7 @@ from django_formwork import (
     FormworkRowSaveMixin,
     formwork_modelformset_factory,
 )
-from django_formwork.forms import PREFIX_INPUT_NAME
+from django_formwork.forms import PREFIX_INPUT_NAME, UNCHANGED_INPUT_NAME
 from django_formwork.renderers import engine
 from django_formwork.widgets import ChoiceLabel, ComboBox, ComboBoxMultiple, Select, SelectMultiple, TimePicker
 
@@ -1035,3 +1035,95 @@ def test_a_combo_box_multiple_stub_shows_its_values_as_chips_with_the_icons_of_i
     chips = [[chip.get_text() for chip in stub.select("[data-chip]")] for stub in stubs]
 
     assert chips == [[], ["\U0001f4a1Lamp", "Kettle"], ["Sink"]]
+
+
+@pytest.fixture
+def stock():
+    category = Category.objects.create(name="Kitchen", slug="kitchen")
+    return [Item.objects.create(name=name, category=category, price=4, is_featured=True) for name in ("Kettle", "Lamp")]
+
+
+class LamplessRowForm(StockRowForm):
+    def clean(self):
+        if self.instance.name == "Lamp":
+            raise forms.ValidationError("No lamps.")
+        return super().clean()
+
+
+def test_a_saved_row_that_names_every_cell_unchanged_is_neither_validated_nor_saved(stock):
+    kettle, lamp = stock
+    Item.objects.filter(pk=lamp.pk).update(price=12)
+    data = {
+        "form-TOTAL_FORMS": "2",
+        "form-INITIAL_FORMS": "2",
+        "form-0-id": kettle.pk,
+        "form-0-price": "5",
+        f"form-0-{UNCHANGED_INPUT_NAME}": ["", "name", "is_featured"],
+        "form-1-id": lamp.pk,
+        f"form-1-{UNCHANGED_INPUT_NAME}": ["", "name", "price", "is_featured"],
+    }
+    formset = formwork_modelformset_factory(Item, form=LamplessRowForm, extra=0)(data, queryset=Item.objects.all())
+
+    assert formset.is_valid(), formset.errors
+    assert formset.save() == [kettle]
+    assert list(Item.objects.order_by("pk").values_list("price", "is_featured")) == [(5, True), (12, True)]
+
+
+def test_an_edited_row_saves_the_cells_it_posts_and_keeps_the_stored_values_of_the_ones_it_names(stock):
+    kettle, _ = stock
+    Item.objects.filter(pk=kettle.pk).update(name="Kettle XL")
+    data = {
+        "form-TOTAL_FORMS": "1",
+        "form-INITIAL_FORMS": "1",
+        "form-0-id": kettle.pk,
+        "form-0-price": "5",
+        f"form-0-{UNCHANGED_INPUT_NAME}": ["", "name"],
+    }
+    formset = StockFormSet(data, queryset=Item.objects.all())
+
+    assert formset.is_valid(), formset.errors
+    formset.save()
+    kettle.refresh_from_db()
+    assert (kettle.name, kettle.price, kettle.is_featured) == ("Kettle XL", 5, False)
+    assert formset.forms[0].changed_data == ["price", "is_featured"]
+
+
+def test_a_failed_save_shows_the_stored_values_of_the_cells_a_row_names_unchanged(stock):
+    kettle, lamp = stock
+    data = {
+        "form-TOTAL_FORMS": "2",
+        "form-INITIAL_FORMS": "2",
+        "form-0-id": kettle.pk,
+        "form-0-price": "",
+        f"form-0-{UNCHANGED_INPUT_NAME}": ["", "name", "is_featured"],
+        "form-1-id": lamp.pk,
+        f"form-1-{UNCHANGED_INPUT_NAME}": ["", "name", "price", "is_featured"],
+    }
+    formset = StockFormSet(data, queryset=Item.objects.order_by("pk"))
+    assert not formset.is_valid()
+
+    soup = BeautifulSoup(formset.as_rows(), "html.parser")
+
+    assert [cell["value"] for cell in soup.select("input[name$=-name]")] == ["Kettle", "Lamp"]
+    assert [cell.has_attr("checked") for cell in soup.select("input[name$=-is_featured]")] == [True, True]
+
+
+class ReasonRowForm(StockRowForm):
+    reason = forms.CharField()
+
+
+@pytest.mark.parametrize(("initial", "omitted"), [(1, "reason"), (0, "price")])
+def test_a_post_can_leave_out_only_the_model_fields_of_a_saved_row(stock, initial, omitted):
+    cells = {"name": "Kettle", "price": "5", "reason": "Restocked"}
+    del cells[omitted]
+    data = {
+        "form-TOTAL_FORMS": "1",
+        "form-INITIAL_FORMS": str(initial),
+        "form-0-id": stock[0].pk if initial else "",
+        **{f"form-0-{name}": value for name, value in cells.items()},
+        f"form-0-{UNCHANGED_INPUT_NAME}": ["", omitted],
+    }
+    formset = formwork_modelformset_factory(Item, form=ReasonRowForm, extra=0)(data, queryset=Item.objects.all())
+
+    assert not formset.is_valid()
+    assert list(formset.errors[0]) == [omitted]

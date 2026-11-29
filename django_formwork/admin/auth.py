@@ -112,7 +112,10 @@ class AdminUserCreationForm(_PasswordFieldsMixin, auth_forms.AdminUserCreationFo
     """Django's form to add a user, with the password-based authentication switch."""
 
 
-class AdminPasswordChangeForm(_PasswordFieldsMixin, auth_forms.AdminPasswordChangeForm, FormworkForm):
+# Django's read-only changed_data property comes first and reads formwork's through super().
+class AdminPasswordChangeForm(  # ty: ignore[incompatible-property-override]
+    _PasswordFieldsMixin, auth_forms.AdminPasswordChangeForm, FormworkForm
+):
     """Django's form to set another user's password, or to turn password-based authentication off."""
 
     # Django's help text adds the warning as HTML; the warning is plain text here.

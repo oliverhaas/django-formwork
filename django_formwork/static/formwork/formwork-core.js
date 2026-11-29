@@ -200,6 +200,26 @@ const initDirtyTracking = (form) => {
   form.addEventListener("input", (e) => check(e.target));
   form.addEventListener("change", (e) => check(e.target));
 
+  // A saved table row posts only the cells that changed. Its marker lists the cells the server can keep at
+  // their stored values, and the post names each one it leaves out. The marker's wrapper holds the row's own
+  // inputs, which always post.
+  form.addEventListener("formdata", (e) => {
+    for (const marker of form.elements) {
+      if (!marker.dataset?.formworkUnchanged) continue;
+      const row = marker.closest("tbody") ?? marker.closest("tr");
+      if (!row) continue;
+      const keepable = new Set(marker.dataset.formworkUnchanged.split(" "));
+      const own = marker.parentElement;
+      for (const cell of row.querySelectorAll("td[data-field][data-formwork-field]")) {
+        if (!keepable.has(cell.dataset.field) || dirty(cell)) continue;
+        for (const control of cell.querySelectorAll("[name]")) {
+          if (control.form === form && !own.contains(control)) e.formData.delete(control.name);
+        }
+        e.formData.append(marker.name, cell.dataset.field);
+      }
+    }
+  });
+
   // Re-snapshot after a successful morph of the form (new server-rendered
   // values = new baseline), not after a dropdown search swaps rows into it.
   form.addEventListener("htmx:after:swap", (e) => {

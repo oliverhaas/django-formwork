@@ -86,16 +86,17 @@ class FormworkBoundField(forms.BoundField):
         return ", ".join(str(labels.get(str(item), item)) for item in values if item is not None)
 
     def value(self) -> object:
-        """The posted value, or the initial one for a field a dirty-only post left out.
+        """The posted value, or the initial one for a field the post left out as unchanged.
 
-        Dirty-only validation counts an omitted field as unchanged, so a
-        re-render shows what the field held instead of an empty value.
+        A re-render then shows what the field held instead of an empty value.
         """
         form = self.form
-        if (
-            form.is_bound
-            and getattr(form, "_validate_dirty_only", False)
-            and self.field.widget.value_omitted_from_data(form.data, form.files, self.html_name)
+        if form.is_bound and (
+            self.name in getattr(form, "_unchanged_fields", ())
+            or (
+                getattr(form, "_validate_dirty_only", False)
+                and self.field.widget.value_omitted_from_data(form.data, form.files, self.html_name)
+            )
         ):
             return self.field.prepare_value(self.initial)
         return super().value()

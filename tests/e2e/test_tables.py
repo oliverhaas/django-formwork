@@ -238,6 +238,33 @@ def test_a_select_multiple_of_a_full_row_posts_the_tags_picked_from_the_options_
     assert rows_page.errors == []
 
 
+def test_a_table_posts_only_its_changed_cells_and_keeps_what_changed_since_the_page_loaded(rows_page, items):
+    rows_page.open(rows, form=True)
+    category = _row(rows_page, "Lamp").locator("details:has([name$=-category])")
+    category.locator("summary").click()
+    category.get_by_role("option", name="Garden").click()
+    Item.objects.filter(name="Lamp").update(released=dt.date(2026, 5, 6))
+    Item.objects.filter(name="Toaster").update(name="Toaster XL")
+
+    posted = rows_page.page.evaluate(
+        """() => [...new FormData(document.querySelector("form"))].map(([name, value]) => [name, String(value)])"""
+    )
+    data = MultiValueDict()
+    for name, value in posted:
+        data.appendlist(name, value)
+    formset = RowFormSet(data, queryset=Item.objects.order_by("pk"))
+    assert formset.is_valid(), formset.errors
+    formset.save()
+
+    saved = {item.name: (item.category.slug, item.released) for item in Item.objects.select_related("category")}
+    assert saved == {
+        "Kettle": ("kitchen", None),
+        "Lamp": ("garden", dt.date(2026, 5, 6)),
+        "Toaster XL": ("kitchen", None),
+    }
+    assert rows_page.errors == []
+
+
 class BlurbForm(FormworkModelForm):
     blurb = DisplayField(max_lines=2, source=lambda item: " ".join([item.name] * (120 if item.name == "Lamp" else 1)))
 

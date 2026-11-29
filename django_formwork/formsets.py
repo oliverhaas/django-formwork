@@ -77,7 +77,7 @@ from django.forms.models import (
 )
 from django.utils.translation import gettext as _
 
-from django_formwork.forms import FormworkModelForm, RowRenderMixin
+from django_formwork.forms import UNCHANGED_INPUT_NAME, FormworkModelForm, RowRenderMixin
 from django_formwork.renderers import FormworkRenderer, formwork_renderer
 from django_formwork.widgets._stub import stub_formset, with_query
 from django_formwork.widgets.select import cache_cells, column_options, rows_share_choices, share_choices
@@ -782,6 +782,7 @@ class _LoadedAtOnceMixin:
 
     if TYPE_CHECKING:
         _pk_field: Any
+        is_bound: bool
         data: Any
         files: Any
         form: type[Any]
@@ -806,6 +807,13 @@ class _LoadedAtOnceMixin:
             self._many_to_many_loaded = True
             if names := initial_many_to_many(self.form):
                 prefetch_related_objects(list(self.get_queryset()), *names)
+        # A saved table row that posts only its changed cells: left untouched, it is neither validated nor saved.
+        if (
+            self.is_bound
+            and i < self.initial_form_count()
+            and f"{self.add_prefix(i)}-{UNCHANGED_INPUT_NAME}" in self.data
+        ):
+            kwargs.setdefault("empty_permitted", True)
         form = super()._construct_form(i, **kwargs)  # type: ignore[misc]
         if form.is_bound:
             # A FormworkModelForm checks its foreign keys with these; a plain ModelForm ignores them.

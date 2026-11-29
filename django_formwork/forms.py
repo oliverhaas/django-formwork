@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import inspect
 from contextlib import nullcontext
+from functools import cached_property
+from itertools import chain
 from typing import TYPE_CHECKING, Any, Self, TypeVar
 
 from asgiref.sync import sync_to_async
@@ -62,6 +64,10 @@ _ERROR_DISPLAY_CHOICES = ("auto", "inline", "tooltip")
 #: Hidden input carrying the form prefix so the save endpoint can rebind the
 #: same field namespace the row was rendered with.
 PREFIX_INPUT_NAME = "_formwork_prefix"
+
+#: Hidden input of a saved table row. formwork-core.js leaves out each cell that did not change and names its field
+#: here. Such a field keeps its stored value.
+UNCHANGED_INPUT_NAME = "_formwork_unchanged"
 
 
 def _check_meta(cls: type) -> None:
@@ -166,15 +172,21 @@ class _DirtyOnlyFormMixin:
     key's initial pk is resolved to its instance (see ``_resolves_initial``).
     Otherwise expect a pk in ``cleaned_data[<relation>]`` for a field the user
     left alone, not an instance.
+
+    Without the flag, the same path covers only the fields a saved table row's
+    post names in ``UNCHANGED_INPUT_NAME``: a model form keeps their stored
+    values (see ``_keepable_fields``).
     """
 
     if TYPE_CHECKING:
         _bound_items: Any
         cleaned_data: dict[str, Any]
         add_error: Any
+        add_prefix: Any
         data: Any
         files: Any
         fields: Any
+        is_bound: bool
 
     def __init__(self, *args: Any, validate_dirty_only: bool | None = None, **kwargs: Any) -> None:
         if validate_dirty_only is None:
@@ -183,7 +195,32 @@ class _DirtyOnlyFormMixin:
         self._validate_dirty_only: bool = validate_dirty_only
         super().__init__(*args, **kwargs)
 
+    def _keepable_fields(self) -> frozenset[str]:
+        """The fields a post can name as unchanged and leave out. A plain form has no stored values to keep."""
+        return frozenset()
+
+    @cached_property
+    def _unchanged_fields(self) -> frozenset[str]:
+        """The fields the post names as unchanged. Read on first use, after a formset added its fields."""
+        key = self.add_prefix(UNCHANGED_INPUT_NAME)
+        if not self.is_bound or key not in self.data:
+            return frozenset()
+        getlist = getattr(self.data, "getlist", None)
+        posted = getlist(key) if getlist is not None else self.data[key]
+        names = {posted} if isinstance(posted, str) else set(posted)
+        return self._keepable_fields() & names if names - {""} else frozenset()
+
+    @cached_property
+    def changed_data(self) -> list[str]:
+        """Django's ``changed_data`` without the fields the post names as unchanged: their values are not in it."""
+        unchanged = self._unchanged_fields
+        return [name for name, bf in self._bound_items() if name not in unchanged and bf._has_changed()]  # noqa: SLF001
+
     def _unchanged(self, bf: BoundField) -> bool:
+        if bf.name in self._unchanged_fields:
+            return True
+        if not self._validate_dirty_only:
+            return False
         omitted = bf.field.widget.value_omitted_from_data(self.data, self.files, bf.html_name)
         return omitted or not bf._has_changed()  # type: ignore[attr-defined]  # noqa: SLF001
 
@@ -197,7 +234,7 @@ class _DirtyOnlyFormMixin:
                 self.cleaned_data.pop(name, None)
 
     def _clean_fields(self) -> None:
-        if not self._validate_dirty_only:
+        if not self._validate_dirty_only and not self._unchanged_fields:
             super()._clean_fields()  # type: ignore[misc]
             self._drop_display_fields()
             return
@@ -221,7 +258,7 @@ class _DirtyOnlyFormMixin:
                 self.add_error(name, e)
 
     async def _aclean_fields(self) -> None:
-        if not self._validate_dirty_only:
+        if not self._validate_dirty_only and not self._unchanged_fields:
             await super()._aclean_fields()  # type: ignore[misc]
             self._drop_display_fields()
             return
@@ -294,14 +331,35 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
         surface as a database IntegrityError instead of a form error.
         """
         exclude: set[str] = super()._get_validation_exclusions()  # type: ignore[misc]
-        if not self._validate_dirty_only or self.instance._state.adding:  # noqa: SLF001
+        if self.instance._state.adding:  # noqa: SLF001
             return exclude
-        dirty = set(self.instance.get_dirty_fields(check_relationship=True))
-        keep = self._compound_check_members(dirty)
-        for f in self.instance._meta.fields:  # noqa: SLF001
-            if not f.primary_key and f.name not in dirty and f.name not in keep:
-                exclude.add(f.name)
+        if self._validate_dirty_only:
+            dirty = set(self.instance.get_dirty_fields(check_relationship=True))
+            keep = self._compound_check_members(dirty)
+            for f in self.instance._meta.fields:  # noqa: SLF001
+                if not f.primary_key and f.name not in dirty and f.name not in keep:
+                    exclude.add(f.name)
+        elif unchanged := self._unchanged_fields:
+            exclude.update(unchanged - self._compound_check_members(set(self.fields) - unchanged))
         return exclude
+
+    def _keepable_fields(self) -> frozenset[str]:
+        """The model fields the form assigns to a stored instance, which keep their stored values when unchanged.
+
+        A field of the form alone could skip its validation this way, so it always posts its value.
+        """
+        if self.instance._state.adding:  # noqa: SLF001
+            return frozenset()
+        opts = self.instance._meta  # noqa: SLF001
+        assigned = {f.name for f in chain(opts.concrete_fields, opts.many_to_many) if not f.primary_key}
+        if self._meta.fields is not None:
+            assigned.intersection_update(self._meta.fields)
+        assigned.difference_update(self._meta.exclude or ())
+        return frozenset(
+            name
+            for name, field in self.fields.items()
+            if name in assigned and not field.disabled and not field.widget.is_hidden
+        )
 
     def _compound_check_members(self, dirty: set[str]) -> set[str]:
         """Fields sharing a multi-field uniqueness check with a dirty field."""
@@ -334,14 +392,12 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
         )
 
     def _dirty_construct_exclude(self) -> set[str]:
-        """Fields ``construct_instance()`` should leave at their stored value.
+        """The unchanged fields of a stored instance, which ``construct_instance()`` leaves at their stored values.
 
-        Under ``validate_dirty_only`` on an existing instance, unchanged fields
-        keep what the DB loaded.  This stops an unchanged relation from being
-        re-assigned out of its raw pk, which the FK descriptor rejects.
+        The FK descriptor rejects the raw pk that an unchanged relation holds.
         """
         exclude: set[str] = set(self._meta.exclude or ())
-        if self._validate_dirty_only and not self.instance._state.adding:  # noqa: SLF001
+        if (self._validate_dirty_only or self._unchanged_fields) and not self.instance._state.adding:  # noqa: SLF001
             for name, bf in self._bound_items():
                 if self._unchanged(bf):
                     exclude.add(name)
@@ -465,6 +521,16 @@ class RowRenderMixin:
         ``details`` is HTML that opens under the row; ``expandable`` gives a row without any the toggle's column.
         """
         hidden = self.row_hidden_inputs if save_url else mark_safe("".join(str(bf) for bf in self.hidden_fields()))  # noqa: S308
+        keepable = self._keepable_fields() if isinstance(self, _DirtyOnlyFormMixin) and not (save_url or new) else ()
+        if keepable:
+            # formwork-core.js leaves out each of these cells that did not change and names it in the marker. The
+            # wrapper keeps the row's own inputs apart from the widget of the cell they render in.
+            marker = format_html(
+                '<input type="hidden" name="{}" value="" data-formwork-unchanged="{}">',
+                self.add_prefix(UNCHANGED_INPUT_NAME),
+                " ".join(name for name in self.fields if name in keepable),
+            )
+            hidden = format_html("<div hidden>{}{}</div>", hidden, marker)
         deletion_field = None
         if can_delete and not new and DELETION_FIELD_NAME in self.fields:
             deletion_field = self[DELETION_FIELD_NAME]
