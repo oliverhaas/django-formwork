@@ -43,6 +43,8 @@
     </div>
   </div>
 </header>
+{#- A page with full-width sections replaces the block with its own <main id="content">. #}
+{% block page %}
 <main id="content" tabindex="-1" class="mx-auto w-full max-w-7xl flex-1 px-4 py-8 outline-none lg:px-8">
   {#- The crumbs show when a page fills the block. #}
   <nav class="breadcrumbs hidden pt-0 text-sm text-base-content/60 has-[li]:block" aria-label="{{ _('Breadcrumbs') }}">
@@ -61,6 +63,7 @@
   {% endblock %}
   {% block content %}{% endblock %}
 </main>
+{% endblock %}
 {% block footer %}{% endblock %}
 {{ toasts(get_messages(request) if request else []) }}
 </body>

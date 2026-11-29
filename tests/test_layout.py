@@ -131,6 +131,13 @@ def test_user_menu_avatar_shows_the_picture_or_the_initials(rf, settings, name, 
 
 
 @pytest.mark.integration
+def test_page_with_full_width_sections_replaces_the_main_column(rf):
+    source = '{% extends "formwork/base.html" %}{% block page %}<main id="content">Hero</main>{% endblock %}'
+    html = engines["jinja2"].from_string(source).render({}, rf.get("/"))
+    assert [main.get_text(strip=True) for main in BeautifulSoup(html, "html.parser").select("main")] == ["Hero"]
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize(("objects", "cells", "empty"), [(["Oak", "Ash"], ["Oak", "Ash"], False), ([], [], True)])
 def test_list_shell_shows_a_row_per_object_or_the_empty_state(rf, objects, cells, empty):
     soup = _page("formwork/pages/list.html", {"object_list": objects}, rf.get("/projects/"))

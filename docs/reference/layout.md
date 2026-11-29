@@ -126,6 +126,7 @@ view passes its `title`. The title goes in `<title>` and in the page's heading. 
 | `head` | More tags in `<head>`. |
 | `topbar` | The theme menu and the user's menu at the end of the top bar. |
 | `page_header` | The heading, the subtitle and the actions. |
+| `page` | The `<main>` element: the crumbs, the heading and the content in a centered column. A page with full-width sections, such as a landing page, replaces it and keeps `id="content"` for the skip link. |
 | `footer` | The end of the page. |
 
 ## Page shells
