@@ -27,28 +27,9 @@
   </ul>
 </div>
 {% if request.user.is_authenticated %}
-<div class="dropdown dropdown-end">
-  <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-circle" aria-label="Account" title="{{ my_member.name if my_member else request.user.email }}">
-    {% if my_profile and my_profile.avatar %}
-    <img src="{{ my_profile.avatar.url }}" alt="" class="size-7 rounded-full object-cover">
-    {% else %}
-    <span class="grid size-7 place-items-center rounded-full bg-primary text-xs font-semibold uppercase text-primary-content">{{ my_member.initials if my_member else request.user.get_username()|first }}</span>
-    {% endif %}
-  </div>
-  <div tabindex="-1" class="dropdown-content z-30 mt-2 w-60 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
-    <div class="px-3 pt-2 pb-2.5">
-      <p class="truncate text-sm font-medium">{{ my_member.name if my_member else request.user.get_username() }}</p>
-      {% if request.user.email %}<p class="truncate text-xs text-base-content/60">{{ request.user.email }}</p>{% endif %}
-    </div>
-    <ul class="menu w-full border-t border-base-200 p-0 pt-1">
-      <li><a href="{{ url('settings') }}"><i class="icon icon-settings size-4" aria-hidden="true"></i> Settings</a></li>
-    </ul>
-    <form method="post" action="{{ url('account_logout') }}" class="border-t border-base-200 pt-1">
-      {{ csrf_input }}
-      <ul class="menu w-full p-0"><li><button type="submit"><i class="icon icon-log-out size-4" aria-hidden="true"></i> Log out</button></li></ul>
-    </form>
-  </div>
-</div>
+{% call user_menu(request.user, name=my_member.name if my_member else "", avatar_url=my_profile.avatar.url if my_profile and my_profile.avatar else "", compact=true) %}
+<li><a href="{{ url('settings') }}"><i class="icon icon-settings size-4" aria-hidden="true"></i> Settings</a></li>
+{% endcall %}
 {% else %}
 <a href="{{ url('account_login') }}" class="btn btn-ghost btn-sm">Log in</a>
 <a href="{{ url('account_signup') }}" class="btn btn-primary btn-sm">Sign up</a>
