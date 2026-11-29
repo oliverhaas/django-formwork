@@ -28,7 +28,7 @@
 </li>
 {%- endmacro %}
 
-{% block head %}<script type="module" src="{{ static('taskmanager/board.js') }}"></script>{% endblock %}
+{% block head %}{{ super() }}<script type="module" src="{{ static('taskmanager/board.js') }}"></script>{% endblock %}
 
 {% block actions %}
 <a href="{{ url('task_create') }}" class="btn btn-primary gap-2 max-sm:btn-square">

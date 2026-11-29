@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- Taskwork's mark from the top bar: Lucide's square-check-big on the primary color of DaisyUI's light and dark
+       themes, drawn at half size with a 1.5px line so it stays sharp at 16px. -->
+  <style>
+    .mark { fill: #422ad5 }
+    .check { stroke: #e0e7ff }
+    @media (prefers-color-scheme: dark) {
+      .mark { fill: #605dff }
+      .check { stroke: #edf1fe }
+    }
+  </style>
+  <rect class="mark" width="16" height="16" rx="3.5"/>
+  <g class="check" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" transform="translate(2 2) scale(.5)">
+    <path d="M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344"/>
+    <path d="m9 11 3 3L22 4"/>
+  </g>
+</svg>

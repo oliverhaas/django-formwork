@@ -1,7 +1,10 @@
 {% extends "formwork/base.html" %}
-{#- Taskwork's top bar: its name and links, a menu of DaisyUI's themes and your account menu. Signed out, it has
-    Log in and Sign up instead of the links and the menu. The landing page fills the account block with its own button. #}
+{#- Taskwork's favicon and top bar: its name and links, a menu of DaisyUI's themes and your account menu. Signed out,
+    it has Log in and Sign up instead of the links and the menu. The landing page fills the account block with its own
+    button. A page that fills the head block calls super() to keep the favicon. #}
 {% block title %}{% if title %}{{ title }} · {% endif %}Taskwork{% endblock %}
+
+{% block head %}<link rel="icon" href="{{ static('taskmanager/favicon.svg') }}">{% endblock %}
 
 {% block brand %}{{ brand("Taskwork", icon="square-check-big", href="dashboard" if request.user.is_authenticated else "landing") }}{% endblock %}
 
