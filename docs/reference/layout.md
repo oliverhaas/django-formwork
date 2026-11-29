@@ -204,3 +204,21 @@ A signed-in user sees a menu with their name and email. It has a Log out
 button when the project has a URL named `account_logout`, as django-allauth
 does, or `logout`, as `django.contrib.auth.urls` does. To post somewhere else,
 fill the `topbar` block with `{{ theme_menu() }}{{ user_menu(request.user, logout_url="/bye/") }}`.
+
+`user_menu` takes a few more arguments, and with `{% call %}` it lists your
+links above Log out:
+
+```jinja
+{% block topbar %}
+{{ theme_menu() }}
+{% call user_menu(request.user, name=profile.name, avatar_url=profile.avatar.url, compact=true) %}
+<li><a href="{{ url('settings') }}"><i class="icon icon-settings size-4" aria-hidden="true"></i> Settings</a></li>
+{% endcall %}
+{% endblock %}
+```
+
+| Argument | Does |
+|---|---|
+| `name` | Shows this name instead of the user's. The first letters of its first and last word fill the avatar. |
+| `avatar_url` | Shows this picture as the avatar. |
+| `compact` | Shows only the avatar in the top bar, with the name as its tooltip. |

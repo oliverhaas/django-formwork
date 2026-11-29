@@ -106,6 +106,30 @@ def test_user_menu_offers_a_logout_where_the_project_routes_one(rf, settings, ur
     assert [form["action"] for form in soup.select("form")] == actions
 
 
+@pytest.mark.unit
+def test_user_menu_lists_the_callers_links_above_log_out(rf, settings):
+    settings.ROOT_URLCONF = __name__
+    request = rf.get("/")
+    request.user = User(username="ada")
+    source = '{% call user_menu(request.user) %}<li><a href="/settings/">Settings</a></li>{% endcall %}'
+    soup = _render(source, {}, request)
+    assert [item.get_text(strip=True) for item in soup.select(".menu li")] == ["Settings", "Log out"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("name", "avatar_url", "avatar"),
+    [("", "", "a"), ("Ada Byron King", "", "AK"), ("Ada", "/media/ada.png", "/media/ada.png")],
+)
+def test_user_menu_avatar_shows_the_picture_or_the_initials(rf, settings, name, avatar_url, avatar):
+    settings.ROOT_URLCONF = __name__
+    request = rf.get("/")
+    request.user = User(username="ada")
+    soup = _render("{{ user_menu(request.user, name=name, avatar_url=avatar_url) }}", locals(), request)
+    button = soup.select_one("[role=button]")
+    assert (button.img["src"] if button.img else button.span.get_text(strip=True)) == avatar
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize(("objects", "cells", "empty"), [(["Oak", "Ash"], ["Oak", "Ash"], False), ([], [], True)])
 def test_list_shell_shows_a_row_per_object_or_the_empty_state(rf, objects, cells, empty):
