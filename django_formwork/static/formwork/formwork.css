@@ -31,10 +31,9 @@
   themes: all;
 }
 
-/* Formwork's templates (Jinja2 and the DTL layout), the widget classes (class strings in Python) and the
-   widget scripts.  Paths resolve against this file. */
+/* Formwork's templates, the widget classes (class strings in Python) and the widget scripts.  Paths resolve
+   against this file. */
 @source "../../jinja2/";
-@source "../../templates/";
 @source "../../widgets/";
 @source "./";
 

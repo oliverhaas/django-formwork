@@ -1,0 +1,20 @@
+{% extends "formwork/base_site.html" %}
+{#- A CreateView's or an UpdateView's page: the form in a card, Save and Cancel below it. Cancel goes to
+    "cancel_url" from the context, or back to the list when the view has a "success_url". #}
+{% block content %}
+<form method="post"{% if form.is_multipart() %} enctype="multipart/form-data"{% endif %} class="max-w-3xl">
+  {{ csrf_input|default("") }}
+  <div class="card border border-base-300 bg-base-100 shadow-sm">
+    <div class="card-body gap-4">
+      {% block form %}{{ form }}{% endblock %}
+    </div>
+    <div class="flex flex-wrap items-center justify-end gap-2 border-t border-base-300 px-6 py-4">
+      {% block form_actions %}
+      {% set cancel = cancel_url or (view.success_url if view else "") %}
+      {% if cancel %}<a href="{{ cancel }}" class="btn btn-ghost">{{ _("Cancel") }}</a>{% endif %}
+      <button type="submit" class="btn btn-primary"><i class="icon icon-check size-4" aria-hidden="true"></i> {{ _("Save") }}</button>
+      {% endblock %}
+    </div>
+  </div>
+</form>
+{% endblock %}

@@ -1,6 +1,6 @@
 # Page Layout
 
-Formwork ships a layout for the pages of an app, made of Django templates. It
+Formwork ships a layout for the pages of an app, made of Jinja2 templates. It
 has:
 
 - a top bar with the site's name, its links, a theme menu and the user's menu;
@@ -11,36 +11,73 @@ Page shells for a list, a form, a detail page and a dashboard extend it.
 
 ![A list of projects in the layout, with a filter above the table](../img/layout/list.webp)
 
-The templates are in `django_formwork/templates/formwork/`, where `APP_DIRS`
-finds them. `formwork.css` registers them with `@source`, so the
+The templates are in `django_formwork/jinja2/formwork/`. `formwork.css`
+registers them with `@source`, so the
 [Tailwind build](../getting-started/installation.md#4-build-the-css) includes
 their classes.
 
 ## Set up the site
 
-Put the site's name and links in your own `formwork/base_site.html`. Your
-templates directory must be in `DIRS`, so that Django finds this file before
-the one in the package:
+Add a Jinja2 backend with formwork's environment to `TEMPLATES`, next to the
+Django backend that the admin and other apps use:
+
+```python
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.jinja2.Jinja2",
+        "DIRS": [BASE_DIR / "jinja2"],
+        "APP_DIRS": True,
+        "OPTIONS": {"environment": "django_formwork.jinja.environment"},
+    },
+    {"BACKEND": "django.template.backends.django.DjangoTemplates", ...},
+]
+```
+
+The environment turns on the `i18n` extension, so `_()` and `{% trans %}`
+translate, and adds these globals:
+
+| Global | Gives |
+|---|---|
+| `url(name, *args, **kwargs)` | The URL of a URL name, as `{% url %}` does. |
+| `optional_url(name, *args, **kwargs)` | The same, or `""` when the project has no such URL name. |
+| `static(path)` | The URL of a static file. |
+| `querystring(**params)` | The request's query string with `params` set; `None` removes a key. |
+| `formwork_head(*stylesheets)` | The stylesheet links and formwork's scripts. |
+
+To add filters or globals of your own, wrap the environment:
+
+```python
+# myproject/jinja2.py
+from django_formwork.jinja import environment as formwork_environment
+
+
+def environment(**options):
+    env = formwork_environment(**options)
+    env.filters["money"] = money
+    return env
+```
+
+Put the site's name and links in your own `formwork/base_site.html`, in a
+directory in `DIRS`, so that Django finds it before the one in the package:
 
 ```html
-{# templates/formwork/base_site.html #}
+{# jinja2/formwork/base_site.html #}
 {% extends "formwork/base.html" %}
-{% load formwork %}
 
-{% block brand %}{% brand "Acme" icon="leaf" %}{% endblock %}
+{% block brand %}{{ brand("Acme", icon="leaf") }}{% endblock %}
 
 {% block nav %}
-{% nav_link "home" "Overview" %}
-{% nav_link "project-list" "Projects" %}
-{% nav_link "/tasks/" "Tasks" %}
+{{ nav_link("home", "Overview", exact=true) }}
+{{ nav_link("project-list", "Projects") }}
+{{ nav_link("/tasks/", "Tasks") }}
 {% endblock %}
 ```
 
-| Tag | Shows |
+| Macro | Shows |
 |---|---|
-| `{% brand name icon="box" href="/" %}` | The site's name and icon at the start of the top bar. |
-| `{% nav_link target label icon="" %}` | A link in the top bar. |
-| `{% pagination page_obj %}` | The page links of a list. |
+| `brand(name, icon="box", href="/")` | The site's name and icon at the start of the top bar. |
+| `nav_link(target, label, icon="", exact=false)` | A link in the top bar. |
+| `pagination(page_obj)` | The page links of a list. |
 
 `href` and `target` take a URL or a URL name. Icons are
 [Lucide](https://lucide.dev/icons/) names, as everywhere in formwork.
@@ -49,15 +86,14 @@ On a screen narrower than 1024px, the links go into a menu that a button in
 the top bar opens.
 
 A link is current on its own page and on the pages below its URL: `/projects/`
-is current on `/projects/7/edit/`. The root, `/`, is current on itself only.
-The tag reads the path from `request`, so the `request` context processor must
-be on.
+is current on `/projects/7/edit/`. With `exact=true`, it is current on its own
+page only. The root, `/`, is current on itself only.
 
 The layout links the stylesheet `dist.css` from your static files. To link
 another file, fill the `formwork_head` block:
 
 ```html
-{% block formwork_head %}{% formwork_head "css/app.css" %}{% endblock %}
+{% block formwork_head %}{{ formwork_head("css/app.css") }}{% endblock %}
 ```
 
 ## A page
@@ -69,12 +105,12 @@ view passes its `title`. The title goes in `<title>` and in the page's heading. 
 {% extends "formwork/base_site.html" %}
 
 {% block breadcrumbs %}
-<li><a href="{% url "project-list" %}">Projects</a></li>
+<li><a href="{{ url("project-list") }}">Projects</a></li>
 <li class="font-medium">{{ title }}</li>
 {% endblock %}
 
 {% block actions %}
-<a href="{% url "project-edit" project.pk %}" class="btn btn-primary">Edit</a>
+<a href="{{ url("project-edit", project.pk) }}" class="btn btn-primary">Edit</a>
 {% endblock %}
 
 {% block content %}
@@ -104,7 +140,7 @@ and the cells of a row. The row has the object as `object`:
 
 {% block columns %}<th>Name</th><th class="text-right">Tasks</th>{% endblock %}
 {% block row %}
-<td><a class="link" href="{{ object.get_absolute_url }}">{{ object }}</a></td>
+<td><a class="link" href="{{ object.get_absolute_url() }}">{{ object }}</a></td>
 <td class="text-right tabular-nums">{{ object.task_count }}</td>
 {% endblock %}
 ```
@@ -135,26 +171,28 @@ panels in two columns below it, the `panels` block:
 
 ```html
 {% block stats %}
-{% include "formwork/components.html#stat" with label="Open projects" value=open_count icon="folder" href=projects_url %}
+{{ stat("Open projects", open_count, icon="folder", href=url("project-list")) }}
 {% endblock %}
 ```
 
 ## Pieces
 
-Include a piece as `"formwork/components.html#<name>"`:
+The macros of `formwork/components.html` are there in every page that extends
+`formwork/base.html`. A template that does not extend it, such as an htmx
+fragment, imports them:
+`{% from "formwork/components.html" import stat with context %}`.
 
-| Name | Shows | Takes |
-|---|---|---|
-| `stat` | A figure on a dashboard. | `label`, `value`, and optionally `icon`, `note`, `href` |
-| `empty_state` | What is missing and the next step. | `title`, and optionally `text`, `icon`, `action_url`, `action_label`, `action_icon` |
-| `skeleton` | A stand-in for a section that loads after the page, such as one with `hx-trigger="load"`. | |
+| Macro | Shows |
+|---|---|
+| `stat(label, value, icon="", note="", href="")` | A figure on a dashboard. |
+| `empty_state(title, text="", icon="inbox", action_url="", action_label="", action_icon="plus")` | What is missing and the next step. |
+| `skeleton()` | A stand-in for a section that loads after the page, such as one with `hx-trigger="load"`. |
 
 ## Messages
 
 The layout shows Django's messages as toasts at the top right. A success or an
 info message goes after six seconds, but stays while the pointer or the focus
-is on it. An error or a warning stays until the user closes it. The `messages`
-context processor must be on.
+is on it. An error or a warning stays until the user closes it.
 
 ## Theme and user menus
 
@@ -163,5 +201,6 @@ applies it before the page shows, so the page does not flash in the other
 theme. System follows the browser's color scheme.
 
 A signed-in user sees a menu with their name and email. It has a Log out
-button when the project has a URL named `logout`, as
-`django.contrib.auth.urls` does.
+button when the project has a URL named `account_logout`, as django-allauth
+does, or `logout`, as `django.contrib.auth.urls` does. To post somewhere else,
+fill the `topbar` block with `{{ theme_menu() }}{{ user_menu(request.user, logout_url="/bye/") }}`.

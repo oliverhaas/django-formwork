@@ -1,4 +1,4 @@
-"""The starter layout: formwork/base.html, the tags that fill its sidebar, its partials and the page shells."""
+"""The starter layout: formwork/base.html, its macros and the page shells."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from django.core.paginator import Paginator
 from django.http import HttpResponse
 from django.template import engines
 from django.template.loader import render_to_string
+from django.test import RequestFactory
 from django.urls import path
 
 from django_formwork.forms import FormworkForm
@@ -34,7 +35,8 @@ class ProjectFilter(FormworkForm):
 
 
 def _render(source, context, request=None):
-    html = engines["django"].from_string("{% load formwork %}" + source).render(context, request)
+    imports = '{% from "formwork/components.html" import nav_link, pagination, toasts, user_menu with context %}'
+    html = engines["jinja2"].from_string(imports + source).render(context, request)
     return BeautifulSoup(html, "html.parser")
 
 
@@ -44,33 +46,37 @@ def _page(template, context, request=None):
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
-    ("target", "path", "current"),
+    ("target", "exact", "path", "current"),
     [
-        ("/projects/", "/projects/", True),
-        ("/projects/", "/projects/7/edit/", True),
-        ("/projects/", "/people/", False),
-        ("/projects", "/projects-archive/", False),
-        ("project-list", "/projects/7/", True),
-        ("/", "/", True),
-        ("/", "/projects/", False),
+        ("/projects/", False, "/projects/", True),
+        ("/projects/", False, "/projects/7/edit/", True),
+        ("/projects/", True, "/projects/", True),
+        ("/projects/", True, "/projects/7/edit/", False),
+        ("/projects/", False, "/people/", False),
+        ("/projects", False, "/projects-archive/", False),
+        ("project-list", False, "/projects/7/", True),
+        ("/", False, "/", True),
+        ("/", False, "/projects/", False),
     ],
 )
-def test_nav_link_marks_its_page_and_the_pages_below_it_as_current(rf, settings, target, path, current):
+def test_nav_link_marks_the_link_of_the_current_page(settings, target, exact, path, current):
+    """A link is current on its page and below it; an exact link only on its page, and "/" only on itself."""
     settings.ROOT_URLCONF = __name__
-    soup = _render('{% nav_link target "Projects" %}', {"target": target}, rf.get(path))
+    request = RequestFactory().get(path)
+    soup = _render('{{ nav_link(target, "Projects", exact=exact) }}', {"target": target, "exact": exact}, request)
     assert soup.a.has_attr("aria-current") is current
 
 
 @pytest.mark.unit
 def test_pagination_links_keep_the_query_string(rf):
     page = Paginator(range(100), 10).page(2)
-    soup = _render("{% pagination page %}", {"page": page}, rf.get("/projects/", {"q": "oak", "page": "2"}))
+    soup = _render("{{ pagination(page) }}", {"page": page}, rf.get("/projects/", {"q": "oak", "page": "2"}))
     assert soup.select_one("a[rel=next]")["href"] == "?q=oak&page=3"
 
 
 @pytest.mark.unit
 def test_pagination_shows_nothing_for_a_list_that_fits_one_page(rf):
-    soup = _render("{% pagination page %}", {"page": Paginator(range(5), 10).page(1)}, rf.get("/projects/"))
+    soup = _render("{{ pagination(page) }}", {"page": Paginator(range(5), 10).page(1)}, rf.get("/projects/"))
     assert soup.nav is None
 
 
@@ -85,7 +91,7 @@ def test_pagination_shows_nothing_for_a_list_that_fits_one_page(rf):
     ],
 )
 def test_toast_of_an_error_or_a_warning_stays_until_dismissed(level, role, sticky):
-    soup = _page("formwork/components.html#toasts", {"messages": [Message(level, "Saved")]})
+    soup = _render("{{ toasts(messages) }}", {"messages": [Message(level, "Saved")]})
     toast = soup.select_one("[x-data=formworkToast]")
     assert (toast["role"], toast.has_attr("data-sticky")) == (role, sticky)
 
@@ -96,22 +102,23 @@ def test_user_menu_offers_a_logout_where_the_project_routes_one(rf, settings, ur
     settings.ROOT_URLCONF = urlconf
     request = rf.get("/")
     request.user = User(username="ada")
-    soup = _page("formwork/components.html#user_menu", {}, request)
+    soup = _render("{{ user_menu(request.user) }}", {}, request)
     assert [form["action"] for form in soup.select("form")] == actions
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize(("objects", "cells", "empty"), [(["Oak", "Ash"], ["Oak", "Ash"], False), ([], [], True)])
-def test_list_shell_shows_a_row_per_object_or_the_empty_state(objects, cells, empty):
-    soup = _page("formwork/pages/list.html", {"object_list": objects})
+def test_list_shell_shows_a_row_per_object_or_the_empty_state(rf, objects, cells, empty):
+    soup = _page("formwork/pages/list.html", {"object_list": objects}, rf.get("/projects/"))
     assert [cell.get_text(strip=True) for cell in soup.select("tbody td")] == cells
     assert ("Nothing here" in soup.main.get_text()) is empty
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize(("data", "clear"), [(None, False), ({"q": ""}, False), ({"q": "oak"}, True)])
-def test_list_shell_offers_clear_while_a_filter_is_on(data, clear):
-    soup = _page("formwork/pages/list.html", {"filter_form": ProjectFilter(data), "object_list": []})
+def test_list_shell_offers_clear_while_a_filter_is_on(rf, data, clear):
+    request = rf.get("/projects/", data or {})
+    soup = _page("formwork/pages/list.html", {"filter_form": ProjectFilter(data), "object_list": []}, request)
     assert (soup.select_one("form[role=search] a") is not None) is clear
 
 

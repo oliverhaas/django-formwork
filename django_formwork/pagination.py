@@ -1,4 +1,4 @@
-"""The links of a pager, for the admin's lists and the ``{% pagination %}`` tag."""
+"""The links of a pager, for the admin's lists and the page layout's ``pagination()`` macro."""
 
 from __future__ import annotations
 

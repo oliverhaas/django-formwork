@@ -1,0 +1,12 @@
+{% extends "formwork/base.html" %}
+{#- A project overrides this template in its own jinja2 directory to put its name and its links in the top bar:
+
+    {% extends "formwork/base.html" %}
+    {% block brand %}{{ brand("Acme", icon="leaf") }}{% endblock %}
+    {% block nav %}
+      {{ nav_link("home", "Home", exact=true) }}
+      {{ nav_link("project-list", "Projects") }}
+    {% endblock %}
+
+    The page shells in formwork/pages/ extend this template. #}
+{% block brand %}{{ brand("Django") }}{% endblock %}

@@ -113,6 +113,11 @@ def _e2e_settings(settings):
                 ],
             },
         },
+        {
+            "BACKEND": "django.template.backends.jinja2.Jinja2",
+            "APP_DIRS": True,
+            "OPTIONS": {"environment": "django_formwork.jinja.environment"},
+        },
     ]
 
 

@@ -1,13 +1,15 @@
-{% load formwork i18n %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
-{% comment %} The page a project's pages extend through formwork/base_site.html: a top bar with the site's name, its
-   links and the menus, the page's heading, the content, and the messages as toasts. On a narrow screen the links
-   go into a menu under the bar. The root color fills the scrollbar gutter. {% endcomment %}
-<html lang="{{ LANGUAGE_CODE|default:"en" }}" class="[scrollbar-gutter:stable] [--root-bg:var(--color-base-200)]">
+{% from "formwork/components.html" import brand, nav_link, theme_menu, user_menu, toasts, empty_state, pagination, stat, skeleton with context -%}
+<!DOCTYPE html>
+{#- The page a project's pages extend through formwork/base_site.html: a top bar with the site's name, its links and
+    the menus, the page's heading, the content, and the messages as toasts. On a narrow screen the links go into a
+    menu under the bar. The root color fills the scrollbar gutter. The macros of formwork/components.html are
+    imported here, so the blocks of a page that extends this template call them without an import. #}
+<html lang="{{ get_language() or "en" }}" class="[scrollbar-gutter:stable] [--root-bg:var(--color-base-200)]">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}{{ title }}{% endblock %}</title>
-  {# The theme the user picked applies before the first paint. #}
+  <title>{% block title %}{{ title|default("") }}{% endblock %}</title>
+  {#- The theme the user picked applies before the first paint. #}
   <script>
     (function () {
       try {
@@ -17,24 +19,24 @@
     })();
   </script>
   {% block head %}{% endblock %}
-  {% block formwork_head %}{% formwork_head "dist.css" %}{% endblock %}
+  {% block formwork_head %}{{ formwork_head("dist.css") }}{% endblock %}
 </head>
 <body class="flex min-h-screen flex-col bg-base-200 text-base-content antialiased">
-<a href="#content" class="btn btn-primary btn-sm fixed start-3 top-3 z-50 -translate-y-16 focus:translate-y-0">{% translate "Skip to main content" %}</a>
+<a href="#content" class="btn btn-primary btn-sm fixed start-3 top-3 z-50 -translate-y-16 focus:translate-y-0">{{ _("Skip to main content") }}</a>
 <header class="sticky top-0 z-30 border-b border-base-300 bg-base-100" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
   <div class="mx-auto flex h-16 w-full max-w-7xl items-center gap-x-6 px-4 lg:px-8">
     {% block brand %}{% endblock %}
-    <nav id="formwork-nav" class="max-lg:absolute max-lg:inset-x-0 max-lg:top-full max-lg:hidden max-lg:border-b max-lg:border-base-300 max-lg:bg-base-100 max-lg:p-2 max-lg:shadow-lg max-lg:data-open:block" :data-open="open" aria-label="{% translate "Main" %}">
+    <nav id="formwork-nav" class="max-lg:absolute max-lg:inset-x-0 max-lg:top-full max-lg:hidden max-lg:border-b max-lg:border-base-300 max-lg:bg-base-100 max-lg:p-2 max-lg:shadow-lg max-lg:data-open:block" :data-open="open" aria-label="{{ _('Main') }}">
       <ul class="menu w-full gap-1 p-0 lg:menu-horizontal lg:w-auto [--menu-active-bg:color-mix(in_oklab,var(--color-primary)_10%,transparent)] [--menu-active-fg:var(--color-primary)]">
         {% block nav %}{% endblock %}
       </ul>
     </nav>
     <div class="ms-auto flex items-center gap-1">
       {% block topbar %}
-      {% include "formwork/components.html#theme_menu" %}
-      {% if request.user.is_authenticated %}{% include "formwork/components.html#user_menu" %}{% endif %}
+      {{ theme_menu() }}
+      {% if request and request.user is defined and request.user.is_authenticated %}{{ user_menu(request.user) }}{% endif %}
       {% endblock %}
-      <button type="button" class="btn btn-ghost btn-sm btn-square lg:hidden" aria-controls="formwork-nav" :aria-expanded="open" aria-expanded="false" @click="open = !open" aria-label="{% translate "Menu" %}">
+      <button type="button" class="btn btn-ghost btn-sm btn-square lg:hidden" aria-controls="formwork-nav" :aria-expanded="open" aria-expanded="false" @click="open = !open" aria-label="{{ _('Menu') }}">
         <i class="icon icon-menu size-4" aria-hidden="true" x-show="!open"></i>
         <i class="icon icon-x size-4" aria-hidden="true" x-show="open" x-cloak></i>
       </button>
@@ -42,8 +44,8 @@
   </div>
 </header>
 <main id="content" tabindex="-1" class="mx-auto w-full max-w-7xl flex-1 px-4 py-8 outline-none lg:px-8">
-  {# The crumbs show when a page fills the block. #}
-  <nav class="breadcrumbs hidden pt-0 text-sm text-base-content/60 has-[li]:block" aria-label="{% translate "Breadcrumbs" %}">
+  {#- The crumbs show when a page fills the block. #}
+  <nav class="breadcrumbs hidden pt-0 text-sm text-base-content/60 has-[li]:block" aria-label="{{ _('Breadcrumbs') }}">
     <ul>{% block breadcrumbs %}{% endblock %}</ul>
   </nav>
   {% block page_header %}
@@ -60,6 +62,6 @@
   {% block content %}{% endblock %}
 </main>
 {% block footer %}{% endblock %}
-{% include "formwork/components.html#toasts" %}
+{{ toasts(get_messages(request) if request else []) }}
 </body>
 </html>

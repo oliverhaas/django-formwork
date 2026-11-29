@@ -1,8 +1,8 @@
 {% extends "formwork/base_site.html" %}
-{% comment %} A start page: a row of figures over a grid of panels.
+{#- A start page: a row of figures over a grid of panels.
 
-   {% block stats %}{% include "formwork/components.html#stat" with label="Open" value=open icon="inbox" %}{% endblock %}
-   {% block panels %}<section class="card ...">...</section>{% endblock %} {% endcomment %}
+    {% block stats %}{{ stat("Open", open, icon="inbox") }}{% endblock %}
+    {% block panels %}<section class="card ...">...</section>{% endblock %} #}
 {% block content %}
 <div class="flex flex-col gap-6">
   <div class="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-4 empty:hidden">{% block stats %}{% endblock %}</div>

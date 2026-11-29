@@ -45,6 +45,11 @@ TEMPLATES = [
             ],
         },
     },
+    {
+        "BACKEND": "django.template.backends.jinja2.Jinja2",
+        "APP_DIRS": True,
+        "OPTIONS": {"environment": "django_formwork.jinja.environment"},
+    },
 ]
 
 DATABASES = {

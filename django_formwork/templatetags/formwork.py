@@ -1,16 +1,10 @@
 import warnings
-from typing import TYPE_CHECKING, Any
 
 from django import template
 from django.templatetags.static import static
-from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 
 from django_formwork._cdn import ALPINE_SCRIPT, HTMX_SCRIPTS
-from django_formwork.pagination import page_links
-
-if TYPE_CHECKING:
-    from django.core.paginator import Page
 
 register = template.Library()
 
@@ -96,34 +90,3 @@ def attr(attrs: dict, key: str) -> str:
     widget's attrs.
     """
     return attrs.get(key, "")
-
-
-def _href(target: str) -> str:
-    """A URL as given, or the URL of a URL name."""
-    return target if "/" in target else reverse(target)
-
-
-@register.inclusion_tag("formwork/components.html#brand")
-def brand(name: str, icon: str = "box", href: str = "/") -> dict[str, Any]:
-    """The site's name and icon at the start of the top bar, linking to ``href`` (a URL or a URL name)."""
-    return {"name": name, "icon": icon, "href": _href(href)}
-
-
-@register.inclusion_tag("formwork/components.html#nav_link", takes_context=True)
-def nav_link(context: template.Context, target: str, label: str, icon: str = "") -> dict[str, Any]:
-    """A link in the top bar to ``target``, a URL or a URL name, marked current on its page and the pages below it.
-
-    The site's root, ``/``, is current on itself only.
-    """
-    href = _href(target)
-    request = context.get("request")
-    path = request.path if request else ""
-    current = path == href or (href.endswith("/") and href != "/" and path.startswith(href))
-    return {"href": href, "label": label, "icon": icon, "current": current}
-
-
-@register.inclusion_tag("formwork/components.html#pagination")
-def pagination(page: Page[Any]) -> dict[str, Any]:
-    """The pager of a list's ``page``, nothing while the list fits one page. Its links keep the query string."""
-    links = page_links(page.paginator, page.number) if page.paginator.num_pages > 1 else []
-    return {"page": page, "links": links}

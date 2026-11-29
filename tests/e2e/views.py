@@ -2155,8 +2155,7 @@ def sizes_view(request: HttpRequest) -> HttpResponse:
 
 
 _LAYOUT_HTML = """{% extends "formwork/base_site.html" %}
-{% load formwork %}
-{% block nav %}{% nav_link "/layout/" "Layout" %}{% endblock %}
+{% block nav %}{{ nav_link("/layout/", "Layout") }}{% endblock %}
 {% block formwork_head %}
 <link rel="stylesheet" href="/static/formwork/formwork-dist.css">
 <script src="/static/htmx/htmx.min.js"></script>
@@ -2169,4 +2168,4 @@ _LAYOUT_HTML = """{% extends "formwork/base_site.html" %}
 
 def layout_view(request: HttpRequest) -> HttpResponse:
     """A page of the starter layout, with the scripts served locally."""
-    return HttpResponse(engines["django"].from_string(_LAYOUT_HTML).render({"title": "Layout"}, request))
+    return HttpResponse(engines["jinja2"].from_string(_LAYOUT_HTML).render({"title": "Layout"}, request))
