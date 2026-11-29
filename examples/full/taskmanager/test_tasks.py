@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from taskmanager.models import Activity, Member, Task
+from django_formwork.search import SEARCH_PAGE_SIZE
+from taskmanager.forms import TaskDetailsForm, TaskEditForm, WizardFirstTaskForm
+from taskmanager.models import Activity, Member, Tag, Task
 from taskmanager.views import DONE_ON_BOARD
 
 
@@ -21,6 +24,21 @@ def test_app_pages_send_a_visitor_to_log_in(client, db, name):
     response = client.get(reverse(name))
     assert response.status_code == 302
     assert response["Location"].startswith(reverse("account_login"))
+
+
+@pytest.mark.parametrize("form_class", [TaskEditForm, TaskDetailsForm, WizardFirstTaskForm])
+def test_searches_send_a_visitor_to_log_in(client, db, form_class):
+    """The dropdown searches list members and their emails, so they need a login like the pages."""
+    Member.objects.bulk_create(
+        Member(name=f"Member {i}", email=f"m{i}@example.com") for i in range(SEARCH_PAGE_SIZE + 1)
+    )
+    Tag.objects.bulk_create(Tag(name=f"tag{i}") for i in range(SEARCH_PAGE_SIZE + 1))
+    urls = set(re.findall(r"/__formwork__/search/\w+/\?widget=[\w-]+", str(form_class())))
+    assert urls
+    for url in urls:
+        response = client.get(url)
+        assert response.status_code == 302
+        assert response["Location"].startswith(reverse("account_login"))
 
 
 def test_member_initials_from_full_and_single_names(db):

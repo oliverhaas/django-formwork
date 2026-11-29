@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from django import forms
 from django.conf import settings
+from django.contrib.auth.decorators import login_required
 from django.core.mail import EmailMessage
 from django.utils.html import format_html
 
@@ -85,12 +86,12 @@ class TaskEditForm(FormworkModelForm):
         queryset=Member.objects.all(),
         required=False,
         empty_label="Unassigned",
-        widget=Select(search_fields=["name", "email"], search_queryset=search_members, search_decorator=None),
+        widget=Select(search_fields=["name", "email"], search_queryset=search_members, search_decorator=login_required),
     )
     tags = forms.ModelMultipleChoiceField(
         queryset=Tag.objects.all(),
         required=False,
-        widget=SelectMultiple(search_fields=["name"], search_queryset=search_tags, search_decorator=None),
+        widget=SelectMultiple(search_fields=["name"], search_queryset=search_tags, search_decorator=login_required),
     )
     rating = forms.TypedChoiceField(
         choices=Rating.make_choices(5),
@@ -139,12 +140,12 @@ class TaskDetailsForm(FormworkModelForm):
         queryset=Member.objects.all(),
         required=False,
         empty_label="Unassigned",
-        widget=Select(search_fields=["name", "email"], search_queryset=search_members, search_decorator=None),
+        widget=Select(search_fields=["name", "email"], search_queryset=search_members, search_decorator=login_required),
     )
     tags = forms.ModelMultipleChoiceField(
         queryset=Tag.objects.all(),
         required=False,
-        widget=SelectMultiple(search_fields=["name"], search_queryset=search_tags, search_decorator=None),
+        widget=SelectMultiple(search_fields=["name"], search_queryset=search_tags, search_decorator=login_required),
     )
 
     class Meta:
@@ -265,7 +266,7 @@ class WizardFirstTaskForm(FormworkForm):
     first_task_tags = forms.ModelMultipleChoiceField(
         queryset=Tag.objects.all(),
         required=False,
-        widget=SelectMultiple(search_fields=["name"], search_queryset=search_tags, search_decorator=None),
+        widget=SelectMultiple(search_fields=["name"], search_queryset=search_tags, search_decorator=login_required),
         label="Tags",
     )
 
