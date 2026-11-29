@@ -1125,9 +1125,8 @@
 <p>Formwork ships a layout for the pages of an app, made of Django templates. It
 has:</p>
 <ul>
-<li>a sidebar with the site's name and its links;</li>
-<li>a top bar with the breadcrumbs, a theme menu and the user's menu;</li>
-<li>the page's title and its buttons;</li>
+<li>a top bar with the site's name, its links, a theme menu and the user's menu;</li>
+<li>the breadcrumbs, the page's title and its buttons;</li>
 <li>Django's messages as toasts.</li>
 </ul>
 <p>Page shells for a list, a form, a detail page and a dashboard extend it.</p>
@@ -1144,14 +1143,13 @@ the one in the package:</p>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>{% extends "formwork/base.html" %}
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>{% load formwork %}
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>{% block brand %}{% brand "Acme" icon="leaf" tagline="Project planning" %}{% endblock %}
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>{% block brand %}{% brand "Acme" icon="leaf" %}{% endblock %}
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>{% block nav %}
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>{% nav_link "home" "Overview" icon="layout-dashboard" %}
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>{% nav_title "Work" %}
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>{% nav_link "project-list" "Projects" icon="folder" %}
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>{% nav_link "/tasks/" "Tasks" icon="list-checks" %}
-</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>{% endblock %}
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>{% nav_link "home" "Overview" %}
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>{% nav_link "project-list" "Projects" %}
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>{% nav_link "/tasks/" "Tasks" %}
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>{% endblock %}
 </span></code></pre></div>
 <table>
 <thead>
@@ -1162,16 +1160,12 @@ the one in the package:</p>
 </thead>
 <tbody>
 <tr>
-<td><code>{% brand name icon="box" href="/" tagline="" %}</code></td>
-<td>The site's name and icon at the top of the sidebar.</td>
+<td><code>{% brand name icon="box" href="/" %}</code></td>
+<td>The site's name and icon at the start of the top bar.</td>
 </tr>
 <tr>
 <td><code>{% nav_link target label icon="" %}</code></td>
-<td>A link in the sidebar.</td>
-</tr>
-<tr>
-<td><code>{% nav_title label %}</code></td>
-<td>A heading above the links that follow it.</td>
+<td>A link in the top bar.</td>
 </tr>
 <tr>
 <td><code>{% pagination page_obj %}</code></td>
@@ -1181,6 +1175,8 @@ the one in the package:</p>
 </table>
 <p><code>href</code> and <code>target</code> take a URL or a URL name. Icons are
 <a href="https://lucide.dev/icons/">Lucide</a> names, as everywhere in formwork.</p>
+<p>On a screen narrower than 1024px, the links go into a menu that a button in
+the top bar opens.</p>
 <p>A link is current on its own page and on the pages below its URL: <code>/projects/</code>
 is current on <code>/projects/7/edit/</code>. The root, <code>/</code>, is current on itself only.
 The tag reads the path from <code>request</code>, so the <code>request</code> context processor must
@@ -1191,8 +1187,7 @@ another file, fill the <code>formwork_head</code> block:</p>
 </span></code></pre></div>
 <h2 id="a-page">A page<a class="headerlink" href="#a-page" title="Permanent link">&para;</a></h2>
 <p>A page extends <code>formwork/base_site.html</code> or one of the page shells, and the
-view passes its <code>title</code>. The title goes in <code>&lt;title&gt;</code>, in the breadcrumbs and in
-the page's heading. An optional <code>subtitle</code> goes under the heading.</p>
+view passes its <code>title</code>. The title goes in <code>&lt;title&gt;</code> and in the page's heading. An optional <code>subtitle</code> goes under the heading.</p>
 <div class="language-html highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>{% extends "formwork/base_site.html" %}
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>{% block breadcrumbs %}
@@ -1226,7 +1221,7 @@ the page's heading. An optional <code>subtitle</code> goes under the heading.</p
 </tr>
 <tr>
 <td><code>breadcrumbs</code></td>
-<td>The crumbs, each an <code>&lt;li&gt;</code>. Without the block, the page's title.</td>
+<td>The crumbs above the heading, each an <code>&lt;li&gt;</code>. Without the block, the page has none.</td>
 </tr>
 <tr>
 <td><code>head</code></td>
@@ -1234,11 +1229,7 @@ the page's heading. An optional <code>subtitle</code> goes under the heading.</p
 </tr>
 <tr>
 <td><code>topbar</code></td>
-<td>The theme menu and the user's menu.</td>
-</tr>
-<tr>
-<td><code>sidebar_footer</code></td>
-<td>The end of the sidebar.</td>
+<td>The theme menu and the user's menu at the end of the top bar.</td>
 </tr>
 <tr>
 <td><code>page_header</code></td>
