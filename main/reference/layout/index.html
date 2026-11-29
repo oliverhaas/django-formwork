@@ -1364,6 +1364,37 @@ theme. System follows the browser's color scheme.</p>
 button when the project has a URL named <code>account_logout</code>, as django-allauth
 does, or <code>logout</code>, as <code>django.contrib.auth.urls</code> does. To post somewhere else,
 fill the <code>topbar</code> block with <code>{{ theme_menu() }}{{ user_menu(request.user, logout_url="/bye/") }}</code>.</p>
+<p><code>user_menu</code> takes a few more arguments, and with <code>{% call %}</code> it lists your
+links above Log out:</p>
+<div class="language-jinja highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="cp">{%</span> <span class="k">block</span> <span class="nv">topbar</span> <span class="cp">%}</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="cp">{{</span> <span class="nv">theme_menu</span><span class="o">()</span> <span class="cp">}}</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="cp">{%</span> <span class="k">call</span> <span class="nv">user_menu</span><span class="o">(</span><span class="nv">request.user</span><span class="o">,</span> <span class="nv">name</span><span class="o">=</span><span class="nv">profile.name</span><span class="o">,</span> <span class="nv">avatar_url</span><span class="o">=</span><span class="nv">profile.avatar.url</span><span class="o">,</span> <span class="nv">compact</span><span class="o">=</span><span class="kp">true</span><span class="o">)</span> <span class="cp">%}</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="x">&lt;li&gt;&lt;a href="</span><span class="cp">{{</span> <span class="nv">url</span><span class="o">(</span><span class="s1">'settings'</span><span class="o">)</span> <span class="cp">}}</span><span class="x">"&gt;&lt;i class="icon icon-settings size-4" aria-hidden="true"&gt;&lt;/i&gt; Settings&lt;/a&gt;&lt;/li&gt;</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="cp">{%</span> <span class="k">endcall</span> <span class="cp">%}</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="cp">{%</span> <span class="k">endblock</span> <span class="cp">%}</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>Shows this name instead of the user's. The first letters of its first and last word fill the avatar.</td>
+</tr>
+<tr>
+<td><code>avatar_url</code></td>
+<td>Shows this picture as the avatar.</td>
+</tr>
+<tr>
+<td><code>compact</code></td>
+<td>Shows only the avatar in the top bar, with the name as its tooltip.</td>
+</tr>
+</tbody>
+</table>
 
 
 
