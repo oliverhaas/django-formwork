@@ -654,6 +654,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../layout/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Page Layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../views/" class="md-nav__link">
         
   
@@ -1495,9 +1523,18 @@
   the <code>id</code> but has no name: a script or browser test that typed into
   <code>input[name=...]</code> must use the <code>id</code>. A narrow column keeps room for a chip of
   the longest suggestion. See <a href="../widgets/#comboboxmultiple">ComboBoxMultiple</a>.</li>
+<li><code>page_links</code> and <code>PageLink</code> moved from <code>django_formwork.admin.paginator</code> to
+  <code>django_formwork.pagination</code>, as the page layout's pager uses them too.</li>
 </ul>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
+<li>A page layout for the pages of an app: <code>formwork/base.html</code> has a sidebar, a
+  top bar with the breadcrumbs, a theme menu and the user's menu, and shows
+  Django's messages as toasts. A project puts its name and links in its own
+  <code>formwork/base_site.html</code> with the new <code>{% brand %}</code>, <code>{% nav_link %}</code> and
+  <code>{% nav_title %}</code> tags. Page shells for a list, a form, a detail page and a
+  dashboard extend it; the list shell shows a filter form and the new
+  <code>{% pagination %}</code> tag. See <a href="../layout/">Page Layout</a>.</li>
 <li><code>ColorField</code> and its <code>ColorPicker</code>: a hex color typed into the input, or
   picked from a row of swatches, an area of saturation and brightness, a hue
   bar, or the screen through the browser's eyedropper where it has one. The
