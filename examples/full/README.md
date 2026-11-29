@@ -36,6 +36,11 @@ tenth of the rows, `--seed 2` gives a different but repeatable data set.
 | `/wizard/` | Four-step project wizard (Project → Configuration → First task → Review) with the DaisyUI `steps` component |
 | `/settings/` | Your profile, sign-in and preferences, saved on a single local `Profile` row. The member you pick here is "you" on My work and the board. Shows `PhoneInput`, `Select`, `ImageDropzoneInput`, `PasswordInput`, `OTPInput`, `ComboBox` and `Rating`. |
 
+The pages are Jinja2 templates in `jinja2/`. They extend `formwork/base_site.html`,
+which extends formwork's starter layout and fills its top bar: the name, the links,
+a theme menu and your avatar. `taskmanager/jinja.py` builds the environment from
+formwork's and adds the few Django filters the pages use.
+
 ## Admin
 
 `/admin/` runs `django_formwork.admin` over eight apps, so the index, the
@@ -108,6 +113,9 @@ uv run pytest
 
 Covers the persisted settings flow (Profile singleton, phone validation, avatar upload), the task flows (My work, the board, the task page and its activity) and a smoke test that renders the changelist, add and change page of every model in the admin. [django-nplus1](https://github.com/oliverhaas/django-nplus1) fails a test whose page loads a relation for each row; on the dev server it logs a warning instead. With the variables from "PostgreSQL and pghistory" set, `uv run --group postgres pytest` runs them on PostgreSQL.
 
-## CSS theme switching
+## Themes
 
-The topbar `palette` dropdown swaps DaisyUI themes at runtime (persisted via `localStorage`). All UI colours derive from theme tokens — try `synthwave`, `night`, or `dracula` to see the same layout in different skins.
+The palette button in the top bar switches between DaisyUI's themes. System, the
+default, follows the light or dark setting of the device. The choice stays in
+`localStorage` under `formwork-theme`. Every color comes from the theme, so try
+`synthwave`, `night` or `dracula` to see the same pages in other colors.

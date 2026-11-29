@@ -44,7 +44,17 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = "taskmanager.urls"
 
+# The pages are Jinja2. It comes first, so a page of jinja2/ overrides an app's Django template of the same name.
 TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.jinja2.Jinja2",
+        "DIRS": [BASE_DIR / "jinja2"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "environment": "taskmanager.jinja.environment",
+            "context_processors": ["taskmanager.context_processors.profile"],
+        },
+    },
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
         "DIRS": [BASE_DIR / "templates"],
@@ -54,7 +64,6 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
-                "taskmanager.context_processors.nav",
             ],
         },
     },

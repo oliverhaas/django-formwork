@@ -1,0 +1,38 @@
+{% extends "formwork/base_site.html" %}
+{% set title = "Delete " ~ task.title %}
+
+{% block breadcrumbs %}
+<li><a href="{{ url('board') }}">Board</a></li>
+<li><a href="{{ task.get_absolute_url() }}">Task #{{ task.pk }}</a></li>
+<li><span aria-current="page">Delete</span></li>
+{% endblock %}
+
+{#- The card asks the question, so the page has no heading of its own. #}
+{% block page_header %}{% endblock %}
+
+{% block content %}
+{#- The admin's confirmation card: the question, what goes with the task, then the deleting button first. #}
+<form method="post" class="max-w-xl">
+  {{ csrf_input }}
+  <div class="card bg-base-100 border border-base-300">
+    <div class="card-body p-6 sm:p-8">
+      <div class="flex items-start gap-4">
+        <span class="grid size-12 shrink-0 place-items-center rounded-full bg-error/10 text-error">
+          <i class="icon icon-trash size-5"></i>
+        </span>
+        <div class="min-w-0 self-center">
+          <h1 class="text-xl font-semibold tracking-tight text-balance">Delete this task?</h1>
+          <p class="mt-1 text-sm text-pretty text-base-content/70 break-words">
+            “{{ task.title }}”{% if activity_count %} and its activity ({{ activity_count }} entr{{ activity_count|pluralize("y,ies") }}){% endif %}
+            will be deleted. This cannot be undone.
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 rounded-b-box border-t border-base-300 bg-base-200/50 px-6 py-4 sm:px-8">
+      <button type="submit" class="btn btn-error gap-2"><i class="icon icon-trash size-4"></i> Delete task</button>
+      <a href="{{ task.get_absolute_url() }}" class="btn btn-ghost">Cancel</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

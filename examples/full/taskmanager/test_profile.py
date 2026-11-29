@@ -93,7 +93,7 @@ def test_settings_post_picks_the_member(client, db):
 def test_settings_post_with_invalid_phone_shows_error_and_saves_nothing(client, db):
     response = client.post(reverse("settings"), _form_data(phone_1="not a number"))
     assert response.status_code == 200
-    assert "phone" in response.context["form"].errors
+    assert b"dial code" in response.content
     assert Profile.load().full_name == "Devon Vega"
 
 

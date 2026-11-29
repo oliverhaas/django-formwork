@@ -1,18 +1,15 @@
-{% extends "base.html" %}
-{% load formwork %}
-
-{% block title %}Settings{% endblock %}
-{% block page_title %}Settings{% endblock %}
+{% extends "formwork/base_site.html" %}
+{% set title = "Settings" %}
 
 {% block content %}
-{# One form in sections, placed with as_field_group as on the task form. #}
-<form method="post" enctype="multipart/form-data" novalidate class="max-w-3xl mx-auto" data-formwork-dirty>
-  {% csrf_token %}
+{#- One form in sections, placed with as_field_group as on the task form. #}
+<form method="post" enctype="multipart/form-data" novalidate class="max-w-3xl" data-formwork-dirty>
+  {{ csrf_input }}
 
-  {% if form.non_field_errors %}
+  {% if form.non_field_errors() %}
     <div role="alert" class="alert alert-soft alert-error mb-6">
       <i class="icon icon-circle-x size-5"></i>
-      <div>{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+      <div>{% for error in form.non_field_errors() %}<p>{{ error }}</p>{% endfor %}</div>
     </div>
   {% endif %}
 
@@ -20,28 +17,28 @@
     <section aria-labelledby="profile-heading" class="px-6 py-5 sm:px-8">
       <h2 id="profile-heading" class="font-semibold mb-1">Profile</h2>
       <div class="grid items-start gap-x-6 gap-y-2 sm:grid-cols-2">
-        {{ form.full_name.as_field_group }}
-        {{ form.email.as_field_group }}
-        <div class="sm:col-span-2">{{ form.member.as_field_group }}</div>
-        {{ form.phone.as_field_group }}
-        {{ form.country.as_field_group }}
-        <div class="sm:col-span-2">{{ form.avatar.as_field_group }}</div>
+        {{ form.full_name.as_field_group() }}
+        {{ form.email.as_field_group() }}
+        <div class="sm:col-span-2">{{ form.member.as_field_group() }}</div>
+        {{ form.phone.as_field_group() }}
+        {{ form.country.as_field_group() }}
+        <div class="sm:col-span-2">{{ form.avatar.as_field_group() }}</div>
       </div>
     </section>
 
     <section aria-labelledby="security-heading" class="border-t border-base-300 px-6 py-5 sm:px-8">
       <h2 id="security-heading" class="font-semibold mb-1">Sign-in</h2>
       <div class="grid gap-2">
-        {{ form.new_password.as_field_group }}
-        {{ form.two_factor_code.as_field_group }}
+        {{ form.new_password.as_field_group() }}
+        {{ form.two_factor_code.as_field_group() }}
       </div>
     </section>
 
     <section aria-labelledby="preferences-heading" class="border-t border-base-300 px-6 py-5 sm:px-8">
       <h2 id="preferences-heading" class="font-semibold mb-1">Preferences</h2>
       <div class="grid items-start gap-x-6 gap-y-2 sm:grid-cols-2">
-        {{ form.favourite_food.as_field_group }}
-        {{ form.satisfaction.as_field_group }}
+        {{ form.favourite_food.as_field_group() }}
+        {{ form.satisfaction.as_field_group() }}
       </div>
     </section>
 

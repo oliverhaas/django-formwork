@@ -1,8 +1,8 @@
-{% with prefix=widget.subwidgets.0 number=widget.subwidgets.1 %}<div class="join w-full relative"{% if widget.attrs.id %} id="{{ widget.attrs.id }}_phone"{% endif %} x-data="{
+{% set prefix = widget.subwidgets[0] %}{% set number = widget.subwidgets[1] %}<div class="join w-full relative"{% if widget.attrs.id %} id="{{ widget.attrs.id }}_phone"{% endif %} x-data="{
   open: false,
-  value: '{{ prefix.value|default:'' }}',
+  value: {{ (prefix.value or '')|tojson|forceescape }},
   label: '',
-  choices: [{% for val, lbl in widget.dial_code_choices %}['{{ val|escapejs }}','{{ lbl|escapejs }}']{% if not forloop.last %},{% endif %}{% endfor %}],
+  choices: {{ widget.dial_code_choices|tojson|forceescape }},
   init() {
     const match = this.choices.find(c => c[0] === this.value);
     this.label = match ? match[1] : this.value;
@@ -15,12 +15,12 @@
     this.$refs.hidden.dispatchEvent(new Event('change', {bubbles: true}));
   }
 }" @click.away="open = false">
-  <input x-ref="hidden" type="hidden" name="{{ prefix.name }}" value="{{ prefix.value|default:'' }}"{% if prefix.attrs.id %} id="{{ prefix.attrs.id }}"{% endif %}>
+  <input x-ref="hidden" type="hidden" name="{{ prefix.name }}" value="{{ prefix.value or '' }}"{% if prefix.attrs.id %} id="{{ prefix.attrs.id }}"{% endif %}>
   <button type="button" class="select w-28 shrink-0 join-item" @click="open = !open" x-text="label"></button>
   <ul x-show="open" x-cloak class="menu dropdown-content bg-base-100 rounded-box shadow-lg border border-base-300 absolute top-full left-0 mt-1 w-28 max-h-60 overflow-y-auto p-1 flex-nowrap z-10">
     <template x-for="[val, lbl] in choices" :key="val">
       <li><a class="text-sm px-2 py-1" @click.prevent="pick(val, lbl)" x-text="lbl" :class="{ 'active': val === value }"></a></li>
     </template>
   </ul>
-  {% include number.template_name with widget=number %}
-</div>{% endwith %}
+  {% with widget = number %}{% include number.template_name %}{% endwith %}
+</div>

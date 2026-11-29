@@ -1,0 +1,35 @@
+{% extends "formwork/base_site.html" %}
+{% from "wizard/steps.html" import wizard_steps %}
+{% set title = "New project" %}
+{% set subtitle = "Step %s of %s: %s"|format(step_index, total_steps, step_title) %}
+
+{% block title %}New project · {{ step_title }} · Taskwork{% endblock %}
+
+{% block actions %}<a href="{{ url('board') }}" class="btn btn-ghost">Cancel</a>{% endblock %}
+
+{% block content %}
+<div class="card bg-base-100 border border-base-300 max-w-2xl">
+  <div class="card-body p-6 lg:p-8 space-y-6">
+    {{ wizard_steps(step_titles, step) }}
+
+    <form method="post" class="grid gap-2">
+      {{ csrf_input }}
+      <input type="hidden" name="step" value="{{ step }}">
+      {{ form }}
+
+      <div class="flex justify-between pt-4">
+        {% if has_prev %}
+          <a href="?step={{ step - 1 }}" class="btn btn-ghost gap-2">
+            <i class="icon icon-arrow-left size-4"></i> Back
+          </a>
+        {% else %}
+          <span></span>
+        {% endif %}
+        <button type="submit" class="btn btn-primary gap-2">
+          Next <i class="icon icon-arrow-right size-4"></i>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

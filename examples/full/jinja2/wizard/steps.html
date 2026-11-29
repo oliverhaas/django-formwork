@@ -1,0 +1,9 @@
+{#- The steps of the wizard, up to the current one in primary. On a phone the titles do not fit side by side, and
+    the subtitle names the current step. -#}
+{% macro wizard_steps(titles, step) -%}
+<ul class="steps w-full">
+  {% for title in titles %}
+    <li class="step {% if loop.index0 <= step %}step-primary{% endif %}"{% if loop.index0 == step %} aria-current="step"{% endif %}><span class="max-sm:sr-only">{{ title }}</span></li>
+  {% endfor %}
+</ul>
+{%- endmacro %}

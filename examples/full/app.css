@@ -12,6 +12,7 @@
  * and `select-{color}` classes that `task.status_color` and the
  * selected_toggle_class values interpolate, so only the project sources
  * are listed here. */
+@source "./jinja2/";
 @source "./templates/";
 @source "./taskmanager/";
 @source "./events/";
