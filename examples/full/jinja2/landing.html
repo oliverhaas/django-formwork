@@ -30,17 +30,39 @@
 {%- endmacro %}
 
 {#- A card of the board in the hero, drawn like the real board's cards. #}
-{% macro mock_card(title, priority, color, tag, initials, due="", due_class="", mine=false) -%}
-<li class="grid gap-2 rounded-box border border-base-300 bg-base-100 p-2.5 shadow-xs">
+{% macro mock_card(title, priority, color, tags, initials, due="", due_class="", comments=0, mine=false) -%}
+<li class="grid gap-2 rounded-box border border-base-300 bg-base-100 p-3 shadow-xs">
   <p class="text-sm leading-snug font-medium">{{ title }}</p>
   <p class="flex items-center gap-2 text-xs text-base-content/60">
-    <span class="badge badge-xs badge-soft badge-{{ color }}">{{ priority }}</span> #{{ tag }}
+    <span class="badge badge-xs badge-soft badge-{{ color }}">{{ priority }}</span>
+    {%- for tag in tags.split() %} <span>#{{ tag }}</span>{% endfor %}
   </p>
-  <p class="flex min-h-6 items-center gap-2 text-xs text-base-content/60">
+  <p class="flex min-h-6 items-center gap-3 text-xs text-base-content/60">
     {% if due %}<span class="inline-flex items-center gap-1 {{ due_class }}"><i class="icon icon-calendar size-3.5"></i> {{ due }}</span>{% endif %}
+    {% if comments %}<span class="inline-flex items-center gap-1"><i class="icon icon-message-square size-3.5"></i> {{ comments }}</span>{% endif %}
     <span class="ms-auto grid size-6 place-items-center rounded-full text-xs font-semibold {{ 'bg-primary text-primary-content' if mine else 'bg-base-300 text-base-content/70' }}">{{ initials }}</span>
   </p>
 </li>
+{%- endmacro %}
+
+{#- A column of the board in the hero: its name and count, the cards and the field that adds a task. #}
+{% macro mock_column(label, badge, count) -%}
+<div class="flex flex-col rounded-box bg-base-300/50 p-2">
+  <p class="flex items-center gap-2 px-1.5 pt-1 pb-2.5"><span class="badge badge-sm {{ badge }} font-medium">{{ label }}</span><span class="text-sm text-base-content/50">{{ count }}</span></p>
+  <ul class="grid content-start gap-2">{{ caller() }}</ul>
+  <p class="input input-sm mt-2 w-full bg-base-100/60"><span class="label">Add task</span></p>
+</div>
+{%- endmacro %}
+
+{#- A filter field above the board in the hero: its label and an empty field with a hint. #}
+{% macro mock_filter(label, hint, icon, trailing=false) -%}
+<p class="grid gap-2">
+  <span class="font-semibold">{{ label }}</span>
+  <span class="input w-full text-base-content/50">
+    {%- if not trailing %}<i class="icon icon-{{ icon }} size-4"></i>{% endif %} {{ hint }}
+    {%- if trailing %}<i class="icon icon-{{ icon }} ms-auto size-4"></i>{% endif %}
+  </span>
+</p>
 {%- endmacro %}
 
 {#- A plan's list of what it has. #}
@@ -83,32 +105,51 @@
         </ul>
       </div>
 
-      {#- hover-3d tilts its first child toward the pointer; the eight empty cells after it are the hover zones. #}
+      {#- The board page drawn at desktop size and zoomed out to the column, like a screenshot. hover-3d tilts it toward
+          the pointer; the eight empty cells after it are the hover zones. #}
       <div class="hover-3d">
-      <div class="mockup-browser border border-base-300 bg-base-100 shadow-xl" role="img" aria-label="Taskwork's board, with tasks in the columns To Do, In Progress and Done">
+      <div class="mockup-browser border border-base-300 bg-base-100 shadow-xl [zoom:0.32] sm:[zoom:0.52] md:[zoom:0.64] lg:[zoom:0.44] xl:[zoom:0.55]" role="img" aria-label="Taskwork's board page, with tasks in the columns To Do, In Progress, In Review and Done">
         <div class="mockup-browser-toolbar"><div class="input">taskwork.example/app/tasks/</div></div>
-        <div class="grid grid-cols-2 items-start gap-3 border-t border-base-300 bg-base-200 p-3 sm:grid-cols-3 sm:p-4">
-          <div class="rounded-box bg-base-300/50 p-2">
-            <p class="flex items-center gap-2 px-1 pb-2"><span class="badge badge-sm badge-ghost font-medium">To Do</span><span class="text-sm text-base-content/50">3</span></p>
-            <ul class="grid gap-2">
-              {{ mock_card("Write the onboarding guide", "High", "warning", "docs", "DM", due="Friday", mine=true) }}
+        <div class="border-t border-base-300 bg-base-200">
+          <div class="flex h-16 items-center gap-x-6 border-b border-base-300 bg-base-100 px-8">
+            <span class="flex items-center gap-2.5"><span class="grid size-8 place-items-center rounded-field bg-primary text-primary-content"><i class="icon icon-square-check-big size-5"></i></span><span class="text-lg font-bold tracking-tight">Taskwork</span></span>
+            <ul class="menu menu-horizontal gap-1 p-0 font-medium">
+              <li><span>My work</span></li>
+              <li><span class="bg-primary/10 text-primary">Board</span></li>
+              <li><span>New project</span></li>
+              <li><span>Admin</span></li>
+            </ul>
+            <span class="ms-auto flex items-center gap-5"><i class="icon icon-palette size-4"></i><span class="grid size-8 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-content">DM</span></span>
+          </div>
+          <div class="px-8 pt-8 pb-6">
+            <div class="mb-8 flex items-end justify-between">
+              <p class="text-3xl font-bold tracking-tight">Board</p>
+              <span class="btn btn-primary gap-2"><i class="icon icon-plus size-4"></i> New task</span>
+            </div>
+            <div class="mb-4 grid grid-cols-[22rem_14rem_14rem] gap-x-3 text-sm">
+              {{ mock_filter("Search", "Search tasks", "search") }}
+              {{ mock_filter("Priority", "Any priority", "chevron-down", trailing=true) }}
+              {{ mock_filter("Tag", "Any tag", "chevron-down", trailing=true) }}
+            </div>
+            <div class="grid grid-cols-4 gap-3">
+              {% call mock_column("To Do", "badge-ghost", 3) %}
+              {{ mock_card("Write the onboarding guide", "High", "warning", "docs", "DM", due="Friday", comments=2, mine=true) }}
               {{ mock_card("Renew the domain", "Medium", "primary", "ops", "JS", due="Tomorrow") }}
-              {{ mock_card("Plan the team offsite", "Low", "info", "team", "AL", due="Dec 12") }}
-            </ul>
-          </div>
-          <div class="rounded-box bg-base-300/50 p-2">
-            <p class="flex items-center gap-2 px-1 pb-2"><span class="badge badge-sm badge-soft badge-primary font-medium">In Progress</span><span class="text-sm text-base-content/50">2</span></p>
-            <ul class="grid gap-2">
-              {{ mock_card("Fix the login redirect", "Critical", "error", "bug", "RK", due="Yesterday", due_class="font-medium text-error") }}
+              {{ mock_card("Plan the team offsite", "Low", "info", "team", "AL", due="Dec 12", comments=4) }}
+              {% endcall %}
+              {% call mock_column("In Progress", "badge-soft badge-primary", 2) %}
+              {{ mock_card("Fix the login redirect", "Critical", "error", "bug backend", "RK", due="Yesterday", due_class="font-medium text-error", comments=3) }}
               {{ mock_card("Redesign the settings page", "Medium", "primary", "design", "DM", due="Today", due_class="font-medium text-warning", mine=true) }}
-            </ul>
-          </div>
-          <div class="rounded-box bg-base-300/50 p-2 max-sm:hidden">
-            <p class="flex items-center gap-2 px-1 pb-2"><span class="badge badge-sm badge-soft badge-success font-medium">Done</span><span class="text-sm text-base-content/50">2</span></p>
-            <ul class="grid gap-2">
-              {{ mock_card("Move to the new server", "High", "warning", "ops", "AL") }}
+              {% endcall %}
+              {% call mock_column("In Review", "badge-soft badge-accent", 2) %}
+              {{ mock_card("Add search to the help pages", "Medium", "primary", "docs frontend", "AL", due="Monday", comments=1) }}
+              {{ mock_card("Update the privacy notice", "Low", "info", "legal", "JS") }}
+              {% endcall %}
+              {% call mock_column("Done", "badge-soft badge-success", 2) %}
+              {{ mock_card("Move to the new server", "High", "warning", "ops", "AL", comments=5) }}
               {{ mock_card("Write the release notes", "Low", "info", "docs", "JS") }}
-            </ul>
+              {% endcall %}
+            </div>
           </div>
         </div>
       </div>

@@ -30,7 +30,7 @@ tenth of the rows, `--seed 2` gives a different but repeatable data set.
 
 | URL | What it shows |
 |---|---|
-| `/` | The landing page: what Taskwork does next to a board that tilts toward the pointer (DaisyUI's `hover-3d`), its plans with a monthly or yearly price, questions and answers, and a contact form that emails the support team (to the console here). Its sections run the full width, so it fills the layout's `page` block with its own `<main>`. |
+| `/` | The landing page: what Taskwork does next to a picture of the board page that tilts toward the pointer (DaisyUI's `hover-3d`), its plans with a monthly or yearly price, questions and answers, and a contact form that emails the support team (to the console here). Its sections run the full width, so it fills the layout's `page` block with its own `<main>`. |
 | `/app/` | My work: your open tasks by due date (overdue, this week, later), what you finished this week, the team's latest activity and a quick add. A checkbox ticks a task off. |
 | `/app/tasks/` | The board: one column per status, your tasks first in each. Drag a card to another column to move it (on a touch screen, change the status on the task page), or add a task at the foot of a column. The filters live in the URL. |
 | `/app/tasks/<id>/` | The task page: description, comments and changes on the left. Status, assignee, due date, priority and tags on the right save each change by themselves. |
