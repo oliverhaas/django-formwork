@@ -88,6 +88,12 @@ def test_board_puts_my_tasks_first_in_a_column(client, me):
     assert content.index("My task") < content.index("Their task")
 
 
+def test_board_marks_only_its_own_link_in_the_top_bar_as_current(client, me):
+    """My work lives at /app/, above the board, and is current on its own page only."""
+    content = client.get(reverse("board")).content.decode()
+    assert content.count('aria-current="page"') == 1
+
+
 def test_board_filter_narrows_the_columns(client, me):
     Task.objects.create(title="Urgent thing", priority=Task.Priority.CRITICAL)
     Task.objects.create(title="Minor thing", priority=Task.Priority.LOW)

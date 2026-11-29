@@ -7,7 +7,7 @@
 
 {% block nav %}
 {% if request.user.is_authenticated %}
-{{ nav_link("dashboard", "My work") }}
+{{ nav_link("dashboard", "My work", exact=true) }}
 {{ nav_link("board", "Board") }}
 {{ nav_link("wizard", "New project") }}
 {{ nav_link("admin:index", "Admin") }}
