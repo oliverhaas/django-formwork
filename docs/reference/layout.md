@@ -3,9 +3,8 @@
 Formwork ships a layout for the pages of an app, made of Django templates. It
 has:
 
-- a sidebar with the site's name and its links;
-- a top bar with the breadcrumbs, a theme menu and the user's menu;
-- the page's title and its buttons;
+- a top bar with the site's name, its links, a theme menu and the user's menu;
+- the breadcrumbs, the page's title and its buttons;
 - Django's messages as toasts.
 
 Page shells for a list, a form, a detail page and a dashboard extend it.
@@ -28,25 +27,26 @@ the one in the package:
 {% extends "formwork/base.html" %}
 {% load formwork %}
 
-{% block brand %}{% brand "Acme" icon="leaf" tagline="Project planning" %}{% endblock %}
+{% block brand %}{% brand "Acme" icon="leaf" %}{% endblock %}
 
 {% block nav %}
-{% nav_link "home" "Overview" icon="layout-dashboard" %}
-{% nav_title "Work" %}
-{% nav_link "project-list" "Projects" icon="folder" %}
-{% nav_link "/tasks/" "Tasks" icon="list-checks" %}
+{% nav_link "home" "Overview" %}
+{% nav_link "project-list" "Projects" %}
+{% nav_link "/tasks/" "Tasks" %}
 {% endblock %}
 ```
 
 | Tag | Shows |
 |---|---|
-| `{% brand name icon="box" href="/" tagline="" %}` | The site's name and icon at the top of the sidebar. |
-| `{% nav_link target label icon="" %}` | A link in the sidebar. |
-| `{% nav_title label %}` | A heading above the links that follow it. |
+| `{% brand name icon="box" href="/" %}` | The site's name and icon at the start of the top bar. |
+| `{% nav_link target label icon="" %}` | A link in the top bar. |
 | `{% pagination page_obj %}` | The page links of a list. |
 
 `href` and `target` take a URL or a URL name. Icons are
 [Lucide](https://lucide.dev/icons/) names, as everywhere in formwork.
+
+On a screen narrower than 1024px, the links go into a menu that a button in
+the top bar opens.
 
 A link is current on its own page and on the pages below its URL: `/projects/`
 is current on `/projects/7/edit/`. The root, `/`, is current on itself only.
@@ -63,8 +63,7 @@ another file, fill the `formwork_head` block:
 ## A page
 
 A page extends `formwork/base_site.html` or one of the page shells, and the
-view passes its `title`. The title goes in `<title>`, in the breadcrumbs and in
-the page's heading. An optional `subtitle` goes under the heading.
+view passes its `title`. The title goes in `<title>` and in the page's heading. An optional `subtitle` goes under the heading.
 
 ```html
 {% extends "formwork/base_site.html" %}
@@ -87,10 +86,9 @@ the page's heading. An optional `subtitle` goes under the heading.
 |---|---|
 | `content` | The page. |
 | `actions` | The buttons next to the heading. |
-| `breadcrumbs` | The crumbs, each an `<li>`. Without the block, the page's title. |
+| `breadcrumbs` | The crumbs above the heading, each an `<li>`. Without the block, the page has none. |
 | `head` | More tags in `<head>`. |
-| `topbar` | The theme menu and the user's menu. |
-| `sidebar_footer` | The end of the sidebar. |
+| `topbar` | The theme menu and the user's menu at the end of the top bar. |
 | `page_header` | The heading, the subtitle and the actions. |
 | `footer` | The end of the page. |
 

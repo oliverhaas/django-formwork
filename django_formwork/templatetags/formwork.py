@@ -104,14 +104,14 @@ def _href(target: str) -> str:
 
 
 @register.inclusion_tag("formwork/components.html#brand")
-def brand(name: str, icon: str = "box", href: str = "/", tagline: str = "") -> dict[str, Any]:
-    """The site's name and icon at the top of the sidebar, linking to ``href`` (a URL or a URL name)."""
-    return {"name": name, "icon": icon, "href": _href(href), "tagline": tagline}
+def brand(name: str, icon: str = "box", href: str = "/") -> dict[str, Any]:
+    """The site's name and icon at the start of the top bar, linking to ``href`` (a URL or a URL name)."""
+    return {"name": name, "icon": icon, "href": _href(href)}
 
 
 @register.inclusion_tag("formwork/components.html#nav_link", takes_context=True)
 def nav_link(context: template.Context, target: str, label: str, icon: str = "") -> dict[str, Any]:
-    """A sidebar link to ``target``, a URL or a URL name, marked current on its page and the pages below it.
+    """A link in the top bar to ``target``, a URL or a URL name, marked current on its page and the pages below it.
 
     The site's root, ``/``, is current on itself only.
     """
@@ -120,12 +120,6 @@ def nav_link(context: template.Context, target: str, label: str, icon: str = "")
     path = request.path if request else ""
     current = path == href or (href.endswith("/") and href != "/" and path.startswith(href))
     return {"href": href, "label": label, "icon": icon, "current": current}
-
-
-@register.inclusion_tag("formwork/components.html#nav_title")
-def nav_title(label: str) -> dict[str, Any]:
-    """A heading over the sidebar links that follow it."""
-    return {"label": label}
 
 
 @register.inclusion_tag("formwork/components.html#pagination")

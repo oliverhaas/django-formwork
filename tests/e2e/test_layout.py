@@ -23,3 +23,16 @@ def test_theme_menu_keeps_the_picked_theme_on_the_next_page(page, live_server, c
     assert page.evaluate("document.documentElement.dataset.theme ?? null") == theme
     page.get_by_role("button", name="Theme").click()
     expect(page.get_by_role("button", name=choice)).to_have_attribute("aria-pressed", "true")
+
+
+@pytest.mark.e2e
+def test_menu_button_shows_the_links_on_a_narrow_screen(page, live_server):
+    """On a phone the links hide behind the menu button, which opens them and Escape closes."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    _navigate(page, live_server, "/layout/")
+    link = page.get_by_role("link", name="Layout")
+    expect(link).to_be_hidden()
+    page.get_by_role("button", name="Menu").click()
+    expect(link).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(link).to_be_hidden()

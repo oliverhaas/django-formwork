@@ -1,6 +1,7 @@
 {% load formwork i18n %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
-{% comment %} The page a project's pages extend through formwork/base_site.html: a sidebar drawer, a top bar with the
-   breadcrumbs, the content, and the messages as toasts. The root color fills the scrollbar gutter. {% endcomment %}
+{% comment %} The page a project's pages extend through formwork/base_site.html: a top bar with the site's name, its
+   links and the menus, the page's heading, the content, and the messages as toasts. On a narrow screen the links
+   go into a menu under the bar. The root color fills the scrollbar gutter. {% endcomment %}
 <html lang="{{ LANGUAGE_CODE|default:"en" }}" class="[scrollbar-gutter:stable] [--root-bg:var(--color-base-200)]">
 <head>
   <meta charset="utf-8">
@@ -18,63 +19,47 @@
   {% block head %}{% endblock %}
   {% block formwork_head %}{% formwork_head "dist.css" %}{% endblock %}
 </head>
-<body class="min-h-screen bg-base-200 text-base-content antialiased">
+<body class="flex min-h-screen flex-col bg-base-200 text-base-content antialiased">
 <a href="#content" class="btn btn-primary btn-sm fixed start-3 top-3 z-50 -translate-y-16 focus:translate-y-0">{% translate "Skip to main content" %}</a>
-{% comment %} The sidebar comes first, so the focus order runs from left to right. The drawer isolates its layers, so
-   the glow and the dots sit above the body's color. {% endcomment %}
-<div class="drawer isolate lg:drawer-open lg:grid-cols-[16rem_minmax(0,1fr)]">
-  {# A glow in the primary color across the top of the page. A dark theme needs a stronger glow to show. #}
-  <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-80 bg-radial-[80rem_30rem_at_60%_-12rem] from-[light-dark(color-mix(in_oklab,var(--color-primary)_10%,transparent),color-mix(in_oklab,var(--color-primary)_20%,transparent))] to-transparent to-70%"></div>
-  <input id="formwork-nav" type="checkbox" class="drawer-toggle">
-  <aside class="drawer-side z-30">
-    <label for="formwork-nav" aria-label="{% translate "Close navigation" %}" class="drawer-overlay"></label>
-    <div class="flex h-full w-64 flex-col bg-base-200 lg:bg-transparent">
-      {# As tall as the top bar. #}
-      <div class="flex h-14 shrink-0 items-center px-2">{% block brand %}{% endblock %}</div>
-      <nav class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pt-2 pb-6 [scrollbar-color:var(--color-base-300)_transparent] [scrollbar-width:thin]" aria-label="{% translate "Main" %}">
-        <ul class="menu w-full gap-0.5 [--menu-active-bg:color-mix(in_oklab,var(--color-primary)_10%,transparent)] [--menu-active-fg:var(--color-primary)]">
-          {% block nav %}{% endblock %}
-        </ul>
-      </nav>
-      {% block sidebar_footer %}{% endblock %}
-    </div>
-  </aside>
-  <div class="drawer-content relative flex min-h-screen min-w-0 flex-col">
-    {# A dot grid at the top of the page that fades out further down. The cards cover it. #}
-    <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-160 bg-[radial-gradient(currentColor_1px,transparent_1.5px)] bg-size-[20px_20px] text-base-content/12 mask-radial-[55%_100%] mask-radial-at-[55%_0%] mask-radial-from-30% mask-radial-to-100%"></div>
-    {# Frosted, so the page shows through as it scrolls under the bar; clear while the page is at the top. #}
-    <header class="sticky top-0 z-20 border-b border-base-300 bg-base-200/90 backdrop-blur supports-[backdrop-filter]:bg-base-200/70" data-top-bar>
-      <div class="flex h-14 items-center gap-2 px-4 lg:px-8">
-        <label for="formwork-nav" class="btn btn-ghost btn-sm btn-square lg:hidden" aria-label="{% translate "Open navigation" %}"><i class="icon icon-menu size-4" aria-hidden="true"></i></label>
-        <nav class="breadcrumbs min-w-0 flex-1 py-0 text-sm" aria-label="{% translate "Breadcrumbs" %}">
-          {# A crumb that does not fit ends in an ellipsis, the page's own crumb last. A phone keeps the last two. #}
-          <ul class="[&>li]:-mx-1 [&>li]:block [&>li]:min-w-0 [&>li]:truncate [&>li]:p-1 [&>li>*]:inline [&>li+li]:before:inline-block [&>li+li]:before:align-middle [&>li:last-child]:max-w-[70%] [&>li:last-child]:shrink-0 max-sm:[&>li:nth-last-child(2)]:before:hidden max-sm:[&>li:nth-last-child(n+3)]:hidden">
-            {% block breadcrumbs %}{% if title %}<li class="font-medium">{{ title }}</li>{% endif %}{% endblock %}
-          </ul>
-        </nav>
-        {% block topbar %}
-        {% include "formwork/components.html#theme_menu" %}
-        {% if request.user.is_authenticated %}{% include "formwork/components.html#user_menu" %}{% endif %}
-        {% endblock %}
-      </div>
-    </header>
-    <main id="content" tabindex="-1" class="mx-auto w-full max-w-[100rem] flex-1 px-4 pt-6 pb-6 outline-none lg:px-8">
-      {% block page_header %}
-      {% if title %}
-      <div class="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div class="min-w-0">
-          <h1 class="text-2xl font-semibold tracking-tight text-balance wrap-break-word">{{ title }}</h1>
-          {% if subtitle %}<p class="mt-0.5 text-sm text-pretty text-base-content/60">{{ subtitle }}</p>{% endif %}
-        </div>
-        <div class="flex flex-wrap items-center gap-2 empty:hidden">{% block actions %}{% endblock %}</div>
-      </div>
-      {% endif %}
+<header class="sticky top-0 z-30 border-b border-base-300 bg-base-100" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+  <div class="mx-auto flex h-16 w-full max-w-7xl items-center gap-x-6 px-4 lg:px-8">
+    {% block brand %}{% endblock %}
+    <nav id="formwork-nav" class="max-lg:absolute max-lg:inset-x-0 max-lg:top-full max-lg:hidden max-lg:border-b max-lg:border-base-300 max-lg:bg-base-100 max-lg:p-2 max-lg:shadow-lg max-lg:data-open:block" :data-open="open" aria-label="{% translate "Main" %}">
+      <ul class="menu w-full gap-1 p-0 lg:menu-horizontal lg:w-auto [--menu-active-bg:color-mix(in_oklab,var(--color-primary)_10%,transparent)] [--menu-active-fg:var(--color-primary)]">
+        {% block nav %}{% endblock %}
+      </ul>
+    </nav>
+    <div class="ms-auto flex items-center gap-1">
+      {% block topbar %}
+      {% include "formwork/components.html#theme_menu" %}
+      {% if request.user.is_authenticated %}{% include "formwork/components.html#user_menu" %}{% endif %}
       {% endblock %}
-      {% block content %}{% endblock %}
-    </main>
-    {% block footer %}{% endblock %}
+      <button type="button" class="btn btn-ghost btn-sm btn-square lg:hidden" aria-controls="formwork-nav" :aria-expanded="open" aria-expanded="false" @click="open = !open" aria-label="{% translate "Menu" %}">
+        <i class="icon icon-menu size-4" aria-hidden="true" x-show="!open"></i>
+        <i class="icon icon-x size-4" aria-hidden="true" x-show="open" x-cloak></i>
+      </button>
+    </div>
   </div>
-</div>
+</header>
+<main id="content" tabindex="-1" class="mx-auto w-full max-w-7xl flex-1 px-4 py-8 outline-none lg:px-8">
+  {# The crumbs show when a page fills the block. #}
+  <nav class="breadcrumbs hidden pt-0 text-sm text-base-content/60 has-[li]:block" aria-label="{% translate "Breadcrumbs" %}">
+    <ul>{% block breadcrumbs %}{% endblock %}</ul>
+  </nav>
+  {% block page_header %}
+  {% if title %}
+  <div class="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <div class="min-w-0">
+      <h1 class="text-2xl font-bold tracking-tight text-balance wrap-break-word sm:text-3xl">{{ title }}</h1>
+      {% if subtitle %}<p class="mt-1 text-sm text-pretty text-base-content/60">{{ subtitle }}</p>{% endif %}
+    </div>
+    <div class="flex flex-wrap items-center gap-2 empty:hidden">{% block actions %}{% endblock %}</div>
+  </div>
+  {% endif %}
+  {% endblock %}
+  {% block content %}{% endblock %}
+</main>
+{% block footer %}{% endblock %}
 {% include "formwork/components.html#toasts" %}
 </body>
 </html>

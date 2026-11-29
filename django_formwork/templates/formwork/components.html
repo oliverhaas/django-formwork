@@ -3,26 +3,19 @@
    "formwork/components.html#<name>". The tags of the formwork library render several of them. {% endcomment %}
 
 {% partialdef brand %}
-<a href="{{ href }}" class="flex min-w-0 flex-1 items-center gap-3 rounded-field px-3 py-1.5">
-  <span class="grid size-8 shrink-0 place-items-center rounded-field bg-primary bg-linear-to-b from-white/20 to-transparent text-primary-content shadow-md inset-shadow-2xs shadow-primary/30 inset-shadow-white/25"><i class="icon icon-{{ icon }} size-4.5" aria-hidden="true"></i></span>
-  <span class="min-w-0">
-    <span class="block truncate text-sm font-semibold leading-tight">{{ name }}</span>
-    {% if tagline %}<span class="block truncate text-xs leading-tight text-base-content/50">{{ tagline }}</span>{% endif %}
-  </span>
+<a href="{{ href }}" class="flex min-w-0 shrink-0 items-center gap-2.5">
+  <span class="grid size-8 shrink-0 place-items-center rounded-field bg-primary text-primary-content"><i class="icon icon-{{ icon }} size-5" aria-hidden="true"></i></span>
+  <span class="truncate text-lg font-bold tracking-tight">{{ name }}</span>
 </a>
 {% endpartialdef %}
 
 {% partialdef nav_link %}
 <li>
-  <a href="{{ href }}" class="group gap-3 shadow-none aria-[current=page]:font-medium"{% if current %} aria-current="page"{% endif %}>
+  <a href="{{ href }}" class="group gap-2 font-medium shadow-none"{% if current %} aria-current="page"{% endif %}>
     {% if icon %}<i class="icon icon-{{ icon }} size-4 opacity-60 group-aria-[current=page]:opacity-100" aria-hidden="true"></i>{% endif %}
-    <span class="flex-1 truncate">{{ label }}</span>
+    <span class="truncate">{{ label }}</span>
   </a>
 </li>
-{% endpartialdef %}
-
-{% partialdef nav_title %}
-<li class="menu-title mt-3 text-xs font-semibold tracking-wide text-base-content/60 uppercase first:mt-0">{{ label }}</li>
 {% endpartialdef %}
 
 {# The page follows the browser's color scheme until the user picks a theme. #}
@@ -67,7 +60,7 @@
 
 {# Errors and warnings stay until the user dismisses them; the others go after a few seconds. #}
 {% partialdef toasts %}
-<div id="formwork-toasts" class="toast toast-end toast-top top-18 z-50 max-w-[calc(100vw-2rem)] sm:max-w-md" aria-live="polite">
+<div id="formwork-toasts" class="toast toast-end toast-top top-20 z-50 max-w-[calc(100vw-2rem)] sm:max-w-md" aria-live="polite">
   {% for message in messages %}
   <div role="{% if message.level_tag == "error" or message.level_tag == "warning" %}alert{% else %}status{% endif %}"
        class="alert {% if message.level_tag == "error" %}alert-error{% elif message.level_tag == "warning" %}alert-warning{% elif message.level_tag == "success" %}alert-success{% else %}alert-info{% endif %} alert-soft border border-current/15 shadow-lg"
