@@ -1,9 +1,9 @@
 {% extends "formwork/base.html" %}
 {#- Taskwork's top bar: its name and links, a menu of DaisyUI's themes and your account menu. Signed out, it has
-    Log in and Sign up instead of the links and the menu. #}
+    Log in and Sign up instead of the links and the menu. The landing page fills the account block with its own button. #}
 {% block title %}{% if title %}{{ title }} · {% endif %}Taskwork{% endblock %}
 
-{% block brand %}{{ brand("Taskwork", icon="square-check-big", href="dashboard") }}{% endblock %}
+{% block brand %}{{ brand("Taskwork", icon="square-check-big", href="dashboard" if request.user.is_authenticated else "landing") }}{% endblock %}
 
 {% block nav %}
 {% if request.user.is_authenticated %}
@@ -26,6 +26,7 @@
     {% endfor %}
   </ul>
 </div>
+{% block account %}
 {% if request.user.is_authenticated %}
 {% call user_menu(request.user, name=my_member.name if my_member else "", avatar_url=my_profile.avatar.url if my_profile and my_profile.avatar else "", compact=true) %}
 <li><a href="{{ url('settings') }}"><i class="icon icon-settings size-4" aria-hidden="true"></i> Settings</a></li>
@@ -34,6 +35,7 @@
 <a href="{{ url('account_login') }}" class="btn btn-ghost btn-sm">Log in</a>
 <a href="{{ url('account_signup') }}" class="btn btn-primary btn-sm">Sign up</a>
 {% endif %}
+{% endblock %}
 {% endblock %}
 
 {% block footer %}

@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from django import forms
+from django.conf import settings
+from django.core.mail import EmailMessage
 from django.utils.html import format_html
 
 from django_formwork import ChoiceLabel, FormworkForm, FormworkModelForm
@@ -314,3 +316,32 @@ class SettingsForm(FormworkModelForm):
         profile = super().save(commit)
         Member.claim(profile.user, self.cleaned_data["name"])
         return profile
+
+
+# --- Landing page ------------------------------------------------------------
+
+
+class ContactForm(FormworkForm):
+    """The landing page's contact form. It emails the support team, who answer the sender."""
+
+    name = forms.CharField(max_length=100)
+    email = forms.EmailField(help_text="We answer to this address.")
+    topic = forms.ChoiceField(
+        choices=[
+            ("question", "A question about Taskwork"),
+            ("plans", "Plans and pricing"),
+            ("problem", "Something does not work"),
+            ("other", "Something else"),
+        ],
+        widget=Select(),
+    )
+    message = forms.CharField(max_length=2000, widget=forms.Textarea(attrs={"rows": 5}))
+
+    def send(self) -> None:
+        data = self.cleaned_data
+        EmailMessage(
+            subject=f"Contact form: {dict(self.fields['topic'].choices)[data['topic']]}",
+            body=f"{data['name']} <{data['email']}> wrote:\n\n{data['message']}",
+            to=[settings.SUPPORT_EMAIL],
+            reply_to=[data["email"]],
+        ).send()

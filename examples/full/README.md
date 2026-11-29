@@ -19,7 +19,7 @@ uv run manage.py seed                                # sample data for every app
 uv run manage.py runserver
 ```
 
-Open http://localhost:8000/ and log in as `devon@example.com` with the password
+Open http://localhost:8000/ for the landing page, and log in as `devon@example.com` with the password
 `taskwork`. Every member of the team has a login with their email and the same
 password. The admin at http://localhost:8000/admin/ takes `admin`, password `admin`.
 
@@ -30,12 +30,13 @@ tenth of the rows, `--seed 2` gives a different but repeatable data set.
 
 | URL | What it shows |
 |---|---|
-| `/` | My work: your open tasks by due date (overdue, this week, later), what you finished this week, the team's latest activity and a quick add. A checkbox ticks a task off. |
-| `/tasks/` | The board: one column per status, your tasks first in each. Drag a card to another column to move it (on a touch screen, change the status on the task page), or add a task at the foot of a column. The filters live in the URL. |
-| `/tasks/<id>/` | The task page: description, comments and changes on the left. Status, assignee, due date, priority and tags on the right save each change by themselves. |
-| `/tasks/new/` and `/tasks/<id>/edit/` | The full task form, with every field. The template places the fields in sections with `as_field_group`. |
-| `/wizard/` | Four-step project wizard (Project → Configuration → First task → Review) with the DaisyUI `steps` component |
-| `/settings/` | Your name, your profile and preferences, and links to the pages for your email addresses and password. The name goes on your member, the rest on your `Profile`. Shows `PhoneInput`, `Select`, `ImageDropzoneInput`, `ComboBox` and `Rating`. |
+| `/` | The landing page: what Taskwork does, its plans with a monthly or yearly price, questions and answers, and a contact form that emails the support team (to the console here). Its sections run the full width, so it fills the layout's `page` block with its own `<main>`. |
+| `/app/` | My work: your open tasks by due date (overdue, this week, later), what you finished this week, the team's latest activity and a quick add. A checkbox ticks a task off. |
+| `/app/tasks/` | The board: one column per status, your tasks first in each. Drag a card to another column to move it (on a touch screen, change the status on the task page), or add a task at the foot of a column. The filters live in the URL. |
+| `/app/tasks/<id>/` | The task page: description, comments and changes on the left. Status, assignee, due date, priority and tags on the right save each change by themselves. |
+| `/app/tasks/new/` and `/app/tasks/<id>/edit/` | The full task form, with every field. The template places the fields in sections with `as_field_group`. |
+| `/app/wizard/` | Four-step project wizard (Project → Configuration → First task → Review) with the DaisyUI `steps` component |
+| `/app/settings/` | Your name, your profile and preferences, and links to the pages for your email addresses and password. The name goes on your member, the rest on your `Profile`. Shows `PhoneInput`, `Select`, `ImageDropzoneInput`, `ComboBox` and `Rating`. |
 | `/accounts/…` | django-allauth's pages: log in, sign up, a sign-in code by email, password reset and change, email addresses. The Jinja2 templates in `jinja2/account/` put each one on a card under the top bar. The code page takes the six digits in `OTPInput`, and the password fields use `PasswordInput` with its show-password button. |
 
 The pages are Jinja2 templates in `jinja2/`. They extend `formwork/base_site.html`,

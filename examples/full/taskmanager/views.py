@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from operator import attrgetter
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, DateField, F, Q
@@ -20,6 +21,7 @@ from .forms import (
     BoardAddForm,
     BoardMoveForm,
     CommentForm,
+    ContactForm,
     QuickAddForm,
     SettingsForm,
     TaskDetailsForm,
@@ -51,6 +53,19 @@ def set_status(task: Task, status: str, author: Member | None) -> None:
     task.status = status
     task.save(update_fields=["status", "updated_at"])
     Activity.objects.create(task=task, author=author, field="Status", value=task.get_status_display())
+
+
+# ─── Landing page ───────────────────────────────────────────────────────
+
+
+def landing(request):
+    """Taskwork's front page for visitors, with plans, questions and a contact form."""
+    form = ContactForm(request.POST or None)
+    if form.is_valid():
+        form.send()
+        messages.success(request, "Message sent. We answer within one working day.")
+        return redirect(reverse("landing") + "#contact")
+    return render(request, "landing.html", {"form": form, "support_email": settings.SUPPORT_EMAIL})
 
 
 # ─── My work ────────────────────────────────────────────────────────────

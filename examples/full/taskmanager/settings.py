@@ -125,3 +125,5 @@ ACCOUNT_FORMS = {
 LOGIN_URL = "account_login"
 LOGIN_REDIRECT_URL = "dashboard"
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+# The landing page's contact form writes to this address.
+SUPPORT_EMAIL = "support@taskwork.example"

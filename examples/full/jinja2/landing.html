@@ -1,0 +1,292 @@
+{% extends "formwork/base_site.html" %}
+{#- Taskwork's front page: what it does, its plans, the common questions and a contact form. The sections run the
+    full width of the window, so the page fills the page block with its own <main>. #}
+{% block title %}Taskwork · Plan the work, then get it done{% endblock %}
+
+{% block brand %}{{ brand("Taskwork", icon="square-check-big", href="landing") }}{% endblock %}
+
+{% block nav %}
+{{ nav_link(url("landing") ~ "#features", "Features") }}
+{{ nav_link(url("landing") ~ "#pricing", "Pricing") }}
+{{ nav_link(url("landing") ~ "#faq", "FAQ") }}
+{{ nav_link(url("landing") ~ "#contact", "Contact") }}
+{% endblock %}
+
+{% block account %}
+{% if request.user.is_authenticated %}
+<a href="{{ url('dashboard') }}" class="btn btn-primary btn-sm">Open Taskwork</a>
+{% else %}
+{{ super() }}
+{% endif %}
+{% endblock %}
+
+{#- The heading of a section: a short label in primary, the heading and a line under it. #}
+{% macro section_heading(id, label, heading, text) -%}
+<div class="mx-auto max-w-2xl text-center">
+  <p class="text-sm font-semibold text-primary">{{ label }}</p>
+  <h2 id="{{ id }}" class="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">{{ heading }}</h2>
+  <p class="mt-4 text-lg text-pretty text-base-content/70">{{ text }}</p>
+</div>
+{%- endmacro %}
+
+{#- A card of the board in the hero, drawn like the real board's cards. #}
+{% macro mock_card(title, priority, color, tag, initials, due="", due_class="", mine=false) -%}
+<li class="grid gap-2 rounded-box border border-base-300 bg-base-100 p-2.5 shadow-xs">
+  <p class="text-sm leading-snug font-medium">{{ title }}</p>
+  <p class="flex items-center gap-2 text-xs text-base-content/60">
+    <span class="badge badge-xs badge-soft badge-{{ color }}">{{ priority }}</span> #{{ tag }}
+  </p>
+  <p class="flex min-h-6 items-center gap-2 text-xs text-base-content/60">
+    {% if due %}<span class="inline-flex items-center gap-1 {{ due_class }}"><i class="icon icon-calendar size-3.5"></i> {{ due }}</span>{% endif %}
+    <span class="ms-auto grid size-6 place-items-center rounded-full text-xs font-semibold {{ 'bg-primary text-primary-content' if mine else 'bg-base-300 text-base-content/70' }}">{{ initials }}</span>
+  </p>
+</li>
+{%- endmacro %}
+
+{#- A plan's list of what it has. #}
+{% macro plan_items(items) -%}
+<ul class="grid content-start gap-3 border-t border-base-300 pt-6 text-sm">
+  {% for item in items %}
+  <li class="flex gap-3"><i class="icon icon-check size-5 shrink-0 text-primary" aria-hidden="true"></i> {{ item }}</li>
+  {% endfor %}
+</ul>
+{%- endmacro %}
+
+{#- A question that opens to its answer. Opening one closes the others. #}
+{% macro faq_item(question, open=false) -%}
+<details name="faq" class="collapse collapse-arrow rounded-box border border-base-300 bg-base-100"{% if open %} open{% endif %}>
+  <summary class="collapse-title font-semibold">{{ question }}</summary>
+  <div class="collapse-content text-pretty text-base-content/70">{{ caller() }}</div>
+</details>
+{%- endmacro %}
+
+{% block page %}
+<main id="content" tabindex="-1" class="flex-1 outline-none">
+
+  <section aria-labelledby="hero-heading" class="overflow-hidden bg-base-100">
+    <div class="mx-auto grid w-full max-w-7xl items-center gap-x-12 gap-y-14 px-4 py-16 sm:py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:px-8 lg:py-24">
+      <div>
+        <p class="badge badge-soft badge-primary gap-1.5"><i class="icon icon-sparkles size-3.5" aria-hidden="true"></i> New: sign in with a code from your email</p>
+        <h1 id="hero-heading" class="mt-5 text-4xl font-extrabold tracking-tight text-balance sm:text-5xl xl:text-6xl">Plan the work. <span class="text-primary">Then get it done.</span></h1>
+        <p class="mt-6 max-w-xl text-lg text-pretty text-base-content/70">Taskwork keeps a small team's tasks in one place: a list of what is yours this week, a board with everyone's work and a page for each task with its comments and history.</p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          {% if request.user.is_authenticated %}
+          <a href="{{ url('dashboard') }}" class="btn btn-primary sm:btn-lg">Open Taskwork <i class="icon icon-arrow-right size-5" aria-hidden="true"></i></a>
+          {% else %}
+          <a href="{{ url('account_signup') }}" class="btn btn-primary sm:btn-lg">Start for free <i class="icon icon-arrow-right size-5" aria-hidden="true"></i></a>
+          {% endif %}
+          <a href="#pricing" class="btn btn-ghost sm:btn-lg">See the plans</a>
+        </div>
+        <ul class="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-base-content/70">
+          <li class="flex items-center gap-2"><i class="icon icon-check size-4 text-success" aria-hidden="true"></i> Free for up to 5 people</li>
+          <li class="flex items-center gap-2"><i class="icon icon-check size-4 text-success" aria-hidden="true"></i> No card needed</li>
+        </ul>
+      </div>
+
+      <div class="mockup-browser border border-base-300 bg-base-100 shadow-xl" role="img" aria-label="Taskwork's board, with tasks in the columns To Do, In Progress and Done">
+        <div class="mockup-browser-toolbar"><div class="input">taskwork.example/app/tasks/</div></div>
+        <div class="grid grid-cols-2 items-start gap-3 border-t border-base-300 bg-base-200 p-3 sm:grid-cols-3 sm:p-4">
+          <div class="rounded-box bg-base-300/50 p-2">
+            <p class="flex items-center gap-2 px-1 pb-2"><span class="badge badge-sm badge-ghost font-medium">To Do</span><span class="text-sm text-base-content/50">3</span></p>
+            <ul class="grid gap-2">
+              {{ mock_card("Write the onboarding guide", "High", "warning", "docs", "DM", due="Friday", mine=true) }}
+              {{ mock_card("Renew the domain", "Medium", "primary", "ops", "JS", due="Tomorrow") }}
+              {{ mock_card("Plan the team offsite", "Low", "info", "team", "AL", due="Dec 12") }}
+            </ul>
+          </div>
+          <div class="rounded-box bg-base-300/50 p-2">
+            <p class="flex items-center gap-2 px-1 pb-2"><span class="badge badge-sm badge-soft badge-primary font-medium">In Progress</span><span class="text-sm text-base-content/50">2</span></p>
+            <ul class="grid gap-2">
+              {{ mock_card("Fix the login redirect", "Critical", "error", "bug", "RK", due="Yesterday", due_class="font-medium text-error") }}
+              {{ mock_card("Redesign the settings page", "Medium", "primary", "design", "DM", due="Today", due_class="font-medium text-warning", mine=true) }}
+            </ul>
+          </div>
+          <div class="rounded-box bg-base-300/50 p-2 max-sm:hidden">
+            <p class="flex items-center gap-2 px-1 pb-2"><span class="badge badge-sm badge-soft badge-success font-medium">Done</span><span class="text-sm text-base-content/50">2</span></p>
+            <ul class="grid gap-2">
+              {{ mock_card("Move to the new server", "High", "warning", "ops", "AL") }}
+              {{ mock_card("Write the release notes", "Low", "info", "docs", "JS") }}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" aria-labelledby="features-heading" class="scroll-mt-16 border-y border-base-300 bg-base-200">
+    <div class="mx-auto w-full max-w-7xl px-4 py-16 sm:py-24 lg:px-8">
+      {{ section_heading("features-heading", "Features", "Everything a small team needs", "Taskwork does a few things well, so the team spends its time on the work and not on the tool.") }}
+      <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:mt-16 lg:grid-cols-3 lg:gap-6">
+        {% for icon, name, text in [
+          ("list-checks", "My work", "Your open tasks, sorted by due date. Tick one off without leaving the list."),
+          ("columns-3", "Board", "The whole team's tasks in four columns. Drag a card to move it, or add one at the top of a column."),
+          ("file-text", "A page per task", "The description, the comments and every change to the task, with who made it and when."),
+          ("alarm-clock", "Due dates and reminders", "Give a task a due date and a reminder. Late tasks turn red on the board and in your list."),
+          ("key-round", "Sign in your way", "With your password or with a code from your email. Forgot the password? Reset it yourself."),
+          ("palette", "Your colors", "Light, dark and many more themes. Taskwork follows your system until you pick one."),
+        ] %}
+        <li class="rounded-box border border-base-300 bg-base-100 p-6">
+          <span class="grid size-10 place-items-center rounded-field bg-primary/10 text-primary"><i class="icon icon-{{ icon }} size-5" aria-hidden="true"></i></span>
+          <h3 class="mt-4 font-semibold">{{ name }}</h3>
+          <p class="mt-2 text-sm text-pretty text-base-content/70">{{ text }}</p>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  <section id="pricing" aria-labelledby="pricing-heading" class="scroll-mt-16 bg-base-100" x-data="{ period: 'monthly' }">
+    <div class="mx-auto w-full max-w-7xl px-4 py-16 sm:py-24 lg:px-8">
+      {{ section_heading("pricing-heading", "Pricing", "Start free, pay when you grow", "Every plan has all of Taskwork's pages. You pay for more people and more help from us.") }}
+      <div class="mt-10 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <div role="radiogroup" aria-label="Billing period" class="tabs tabs-box col-start-2">
+          <input type="radio" name="period" value="monthly" class="tab [--tab-bg:var(--color-primary)] checked:text-primary-content" aria-label="Monthly" x-model="period" checked>
+          <input type="radio" name="period" value="yearly" class="tab [--tab-bg:var(--color-primary)] checked:text-primary-content" aria-label="Yearly" x-model="period">
+        </div>
+        <span class="badge badge-soft badge-success justify-self-start whitespace-nowrap">Save 20%</span>
+      </div>
+
+      <div class="mx-auto mt-10 grid max-w-md gap-6 lg:max-w-none lg:grid-cols-3">
+        <article aria-labelledby="plan-free" class="flex flex-col gap-6 rounded-box border border-base-300 bg-base-100 p-6 lg:row-span-4 lg:grid lg:grid-rows-subgrid lg:p-8">
+          <header>
+            <h3 id="plan-free" class="text-lg font-semibold">Free</h3>
+            <p class="mt-1 text-sm text-base-content/70">For a small team that is just starting.</p>
+          </header>
+          <div>
+            <p class="text-4xl font-bold tracking-tight">$0</p>
+            <p class="mt-1 text-sm text-base-content/60">for up to 5 people, for as long as you like</p>
+          </div>
+          <a href="{{ url('account_signup') }}" class="btn btn-outline btn-primary btn-block">Start for free</a>
+          {{ plan_items(["Up to 5 people", "My work, the board and the task pages", "Due dates and reminders", "Sign-in with a password or a code"]) }}
+        </article>
+
+        <article aria-labelledby="plan-team" class="flex flex-col gap-6 rounded-box border border-primary bg-base-100 p-6 shadow-xl ring-1 ring-primary lg:row-span-4 lg:grid lg:grid-rows-subgrid lg:p-8">
+          <header>
+            <div class="flex items-center justify-between gap-3">
+              <h3 id="plan-team" class="text-lg font-semibold text-primary">Team</h3>
+              <span class="badge badge-soft badge-primary">Most popular</span>
+            </div>
+            <p class="mt-1 text-sm text-base-content/70">For a team that has outgrown five.</p>
+          </header>
+          <div>
+            <p class="text-4xl font-bold tracking-tight tabular-nums" x-text="period === 'yearly' ? '$8' : '$10'">$10</p>
+            <p class="mt-1 text-sm text-base-content/60">per person per month, <span x-text="period === 'yearly' ? 'billed yearly' : 'billed monthly'">billed monthly</span></p>
+          </div>
+          <a href="{{ url('account_signup') }}" class="btn btn-primary btn-block">Start with Team</a>
+          {{ plan_items(["Everything in Free", "As many people as you need", "Projects, set up step by step", "Answers from us within one working day"]) }}
+        </article>
+
+        <article aria-labelledby="plan-business" class="flex flex-col gap-6 rounded-box border border-base-300 bg-base-100 p-6 lg:row-span-4 lg:grid lg:grid-rows-subgrid lg:p-8">
+          <header>
+            <h3 id="plan-business" class="text-lg font-semibold">Business</h3>
+            <p class="mt-1 text-sm text-base-content/70">For a company with its own needs.</p>
+          </header>
+          <div>
+            <p class="text-4xl font-bold tracking-tight">Custom</p>
+            <p class="mt-1 text-sm text-base-content/60">a price for the size of your company</p>
+          </div>
+          <a href="#contact" class="btn btn-outline btn-primary btn-block">Contact us</a>
+          {{ plan_items(["Everything in Team", "Helpdesk and CRM for your support team", "Single sign-on", "A contact person of your own"]) }}
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" aria-labelledby="faq-heading" class="scroll-mt-16 border-y border-base-300 bg-base-200">
+    <div class="mx-auto w-full max-w-7xl px-4 py-16 sm:py-24 lg:px-8">
+      {{ section_heading("faq-heading", "FAQ", "Questions and answers", "What people ask us before they sign up.") }}
+      <div class="mx-auto mt-12 grid max-w-3xl gap-3">
+        {% call faq_item("Is Taskwork free?", open=true) %}
+        <p>Yes, for a team of up to five people, with every page of the app. You need no card to sign up.</p>
+        {% endcall %}
+        {% call faq_item("Can I sign in without a password?") %}
+        <p>Yes. On the login page, ask for a code. We email you six digits, and you type them in to sign in.</p>
+        {% endcall %}
+        {% call faq_item("What happens when the team grows past five?") %}
+        <p>You move to the Team plan. Your tasks, comments and history stay as they are.</p>
+        {% endcall %}
+        {% call faq_item("Can I change how Taskwork looks?") %}
+        <p>Pick a theme from the palette in the top bar. Taskwork remembers it on this device. Until you pick one, it follows the light or dark mode of your system.</p>
+        {% endcall %}
+        {% call faq_item("Is Taskwork a real product?") %}
+        <p>It is the example app of <a href="https://github.com/oliverhaas/django-formwork" class="link" target="_blank" rel="noopener">django-formwork</a>, a forms-first UI framework for Django. Every form here, from the sign-up to the contact form below, is a formwork form.</p>
+        {% endcall %}
+      </div>
+    </div>
+  </section>
+
+  <section id="contact" aria-labelledby="contact-heading" class="scroll-mt-16 bg-base-100">
+    <div class="mx-auto grid w-full max-w-7xl gap-12 px-4 py-16 sm:py-24 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-16 lg:px-8">
+      <div>
+        <p class="text-sm font-semibold text-primary">Contact</p>
+        <h2 id="contact-heading" class="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Talk to us</h2>
+        <p class="mt-4 text-lg text-pretty text-base-content/70">A question about a plan, a bug or an idea for Taskwork: write to us. A person reads every message.</p>
+        <ul class="mt-10 grid gap-6 text-sm">
+          <li class="flex gap-4">
+            <span class="grid size-10 shrink-0 place-items-center rounded-field bg-primary/10 text-primary"><i class="icon icon-mail size-5" aria-hidden="true"></i></span>
+            <div><p class="font-semibold">Email</p><a href="mailto:{{ support_email }}" class="link link-hover text-base-content/70">{{ support_email }}</a></div>
+          </li>
+          <li class="flex gap-4">
+            <span class="grid size-10 shrink-0 place-items-center rounded-field bg-primary/10 text-primary"><i class="icon icon-clock size-5" aria-hidden="true"></i></span>
+            <div><p class="font-semibold">Answers</p><p class="text-base-content/70">Within one working day, Monday to Friday</p></div>
+          </li>
+          <li class="flex gap-4">
+            <span class="grid size-10 shrink-0 place-items-center rounded-field bg-primary/10 text-primary"><i class="icon icon-message-square size-5" aria-hidden="true"></i></span>
+            <div><p class="font-semibold">Business plan</p><p class="text-pretty text-base-content/70">Pick "Plans and pricing" as the topic and tell us how many people you are.</p></div>
+          </li>
+        </ul>
+      </div>
+
+      <form method="post" action="{{ url('landing') }}#contact" novalidate class="rounded-box border border-base-300 bg-base-100 p-6 shadow-sm sm:p-8">
+        {{ csrf_input }}
+        <div class="grid items-start gap-x-4 sm:grid-cols-2">
+          {{ form.name.as_field_group() }}
+          {{ form.email.as_field_group() }}
+        </div>
+        {{ form.topic.as_field_group() }}
+        {{ form.message.as_field_group() }}
+        <div class="mt-4 flex justify-end">
+          <button type="submit" class="btn btn-primary"><i class="icon icon-send size-4" aria-hidden="true"></i> Send message</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+</main>
+{% endblock %}
+
+{% block footer %}
+<footer class="border-t border-base-300">
+  <div class="mx-auto grid w-full max-w-7xl gap-10 px-4 py-12 sm:grid-cols-3 lg:grid-cols-[2fr_1fr_1fr_1fr] lg:px-8">
+    <div class="sm:col-span-3 lg:col-span-1">
+      {{ brand("Taskwork", icon="square-check-big", href="landing") }}
+      <p class="mt-4 max-w-xs text-sm text-pretty text-base-content/70">Plan the work, then get it done. The example app of django-formwork.</p>
+    </div>
+    <nav aria-labelledby="footer-product">
+      <h2 id="footer-product" class="text-sm font-semibold">Product</h2>
+      <ul class="mt-4 grid gap-3 text-sm text-base-content/70">
+        <li><a href="#features" class="link link-hover">Features</a></li>
+        <li><a href="#pricing" class="link link-hover">Pricing</a></li>
+        <li><a href="#faq" class="link link-hover">FAQ</a></li>
+        <li><a href="#contact" class="link link-hover">Contact</a></li>
+      </ul>
+    </nav>
+    <nav aria-labelledby="footer-account">
+      <h2 id="footer-account" class="text-sm font-semibold">Account</h2>
+      <ul class="mt-4 grid gap-3 text-sm text-base-content/70">
+        <li><a href="{{ url('account_login') }}" class="link link-hover">Log in</a></li>
+        <li><a href="{{ url('account_signup') }}" class="link link-hover">Sign up</a></li>
+        <li><a href="{{ url('account_reset_password') }}" class="link link-hover">Reset your password</a></li>
+      </ul>
+    </nav>
+    <nav aria-labelledby="footer-project">
+      <h2 id="footer-project" class="text-sm font-semibold">django-formwork</h2>
+      <ul class="mt-4 grid gap-3 text-sm text-base-content/70">
+        <li><a href="https://oliverhaas.github.io/django-formwork/" class="link link-hover" target="_blank" rel="noopener">Documentation</a></li>
+        <li><a href="https://github.com/oliverhaas/django-formwork" class="link link-hover" target="_blank" rel="noopener">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+  <div class="mx-auto w-full max-w-7xl border-t border-base-300 px-4 py-6 text-xs text-base-content/60 lg:px-8">django-formwork example · forms-first UI for Django</div>
+</footer>
+{% endblock %}

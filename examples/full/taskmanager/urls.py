@@ -6,7 +6,8 @@ from django_formwork.admin import site
 
 from . import views
 
-urlpatterns = [
+# The app's pages, for signed-in users.
+app_patterns = [
     path("", views.dashboard, name="dashboard"),
     path("tasks/", views.board, name="board"),
     path("tasks/add/", views.board_add, name="board_add"),
@@ -20,6 +21,11 @@ urlpatterns = [
     path("wizard/", views.wizard, name="wizard"),
     path("wizard/confirm/", views.wizard_confirm, name="wizard_confirm"),
     path("settings/", views.settings_page, name="settings"),
+]
+
+urlpatterns = [
+    path("", views.landing, name="landing"),
+    path("app/", include(app_patterns)),
     path("accounts/", include("allauth.urls")),
     path("__formwork__/", include("django_formwork.urls")),
     path("admin/", site.urls),
