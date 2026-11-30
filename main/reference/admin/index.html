@@ -2280,7 +2280,8 @@ share one line, so a row stays one field high.</p>
 <p><img alt="The event list with editable columns" src="../../img/admin/changelist-editable.webp" /></p>
 <p>A cell whose value differs from the saved one gets the accent color, and the toolbar above
 the table counts the changed cells. Save posts only the changed cells and saves their rows,
-so a row that someone else changed after the page loaded keeps that change (see
+so a row that someone else changed after the page loaded keeps that change, and a row
+without a change is not validated (see
 <a href="../formsets/#editable-tables">Editable tables</a>). Discard loads the saved values again. Neither loads the page again: the list keeps its scroll position. Both stay disabled while no cell has a change. After a failed save, every changed
 cell stays marked and counted, so Save stays enabled.</p>
 <p>A failed save counts the errors above the rows. A cell's error shows in a tooltip under
