@@ -573,7 +573,8 @@ share one line, so a row stays one field high.
 
 A cell whose value differs from the saved one gets the accent color, and the toolbar above
 the table counts the changed cells. Save posts only the changed cells and saves their rows,
-so a row that someone else changed after the page loaded keeps that change (see
+so a row that someone else changed after the page loaded keeps that change, and a row
+without a change is not validated (see
 [Editable tables](formsets.md#editable-tables)). Discard loads the saved values again. Neither loads the page again: the list keeps its scroll position. Both stay disabled while no cell has a change. After a failed save, every changed
 cell stays marked and counted, so Save stays enabled.
 

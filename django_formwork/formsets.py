@@ -787,6 +787,7 @@ class _LoadedAtOnceMixin:
         files: Any
         form: type[Any]
         model: Any
+        can_order: bool
         get_queryset: Callable[[], Any]
         initial_form_count: Callable[[], int]
         total_form_count: Callable[[], int]
@@ -807,18 +808,51 @@ class _LoadedAtOnceMixin:
             self._many_to_many_loaded = True
             if names := initial_many_to_many(self.form):
                 prefetch_related_objects(list(self.get_queryset()), *names)
+        untouched = i in self._untouched_rows
+        if untouched:
+            kwargs.setdefault("empty_permitted", True)
+            if (row := self._untouched_rows[i]) is not None:
+                kwargs.setdefault("instance", row)
         # A saved table row that posts only its changed cells: left untouched, it is neither validated nor saved.
-        if (
+        elif (
             self.is_bound
+            and not self.can_order
             and i < self.initial_form_count()
             and f"{self.add_prefix(i)}-{UNCHANGED_INPUT_NAME}" in self.data
         ):
             kwargs.setdefault("empty_permitted", True)
         form = super()._construct_form(i, **kwargs)  # type: ignore[misc]
+        if untouched:
+            # Nothing posted is changed, and a re-render shows the stored values.
+            form.__dict__["changed_data"] = []
+            form.__dict__["_unchanged_fields"] = frozenset(form.fields)
         if form.is_bound:
             # A FormworkModelForm checks its foreign keys with these; a plain ModelForm ignores them.
             form._foreign_key_checks = self._foreign_key_checks  # noqa: SLF001
         return form
+
+    @cached_property
+    def _untouched_rows(self) -> dict[int, Model | None]:
+        """The saved rows a post leaves out, by index, each with a stored row no index posts, in the queryset's order.
+
+        ``None`` after the queryset runs out of rows. An ordered formset posts every row: ``ordered_forms`` reads each.
+        """
+        if not self.is_bound or self.can_order:
+            return {}
+        pk = self.model._meta.pk  # noqa: SLF001
+        to_python = self._get_to_python(pk)
+        left_out, posted = [], set()
+        for i in range(self.initial_form_count()):
+            key = f"{self.add_prefix(i)}-{pk.name}"
+            if key not in self.data:
+                left_out.append(i)
+                continue
+            with suppress(TypeError, ValidationError):
+                posted.add(to_python(self.data[key]))
+        if not left_out:
+            return {}
+        rows = (row for row in self.get_queryset() if row.pk not in posted)
+        return {i: next(rows, None) for i in left_out}
 
     def add_fields(self, form: Any, index: int | None) -> None:  # noqa: ANN401
         name = self.model._meta.pk.name  # noqa: SLF001
@@ -936,8 +970,11 @@ class TableRenderMixin:
         can_add = not save_url and self.can_add and not getattr(self, "edit_only", False)
         can_delete = not save_url and self.can_delete
         initial = self.initial_form_count()
-        links = [self.row_url(form) for form in self.forms]
-        details = [None if save_url else self.row_details(form) for form in self.forms]
+        # A row the post left out whose stored row is gone has nothing to show.
+        untouched = getattr(self, "_untouched_rows", {})
+        forms = [(index, form) for index, form in enumerate(self.forms) if untouched.get(index, form) is not None]
+        links = [self.row_url(form) for _, form in forms]
+        details = [None if save_url else self.row_details(form) for _, form in forms]
         expandable = any(html is not None for html in details)
         new_rows = len(self.forms) > initial
         actions = not save_url and (can_add or can_delete or new_rows or any(links))
@@ -947,11 +984,11 @@ class TableRenderMixin:
                 can_delete=can_delete,
                 save_url=save_url,
                 actions=actions,
-                link=links[index],
-                details=details[index],
+                link=link,
+                details=html,
                 expandable=expandable,
             )
-            for index, form in enumerate(self.forms)
+            for (index, form), link, html in zip(forms, links, details, strict=True)
         ]
         empty_form = self.empty_form
         empty_row = empty_form.get_row_context(new=True, actions=actions, expandable=expandable) if can_add else None

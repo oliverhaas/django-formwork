@@ -1743,7 +1743,8 @@ class ModelAdmin(BaseModelAdmin):
         if cl.list_editable and self.has_change_permission(request):
             FormSet = self.get_changelist_formset(request)  # noqa: N806
             if request.method == "POST" and "_save" in request.POST:
-                pks = self._get_edited_object_pks(request, FormSet.get_default_prefix())
+                pks = {*self._get_edited_object_pks(request, FormSet.get_default_prefix())}
+                pks.update(obj.pk for obj in cl.result_list)
                 formset = FormSet(request.POST, request.FILES, queryset=cl.root_queryset.filter(pk__in=pks))
                 if formset.is_valid():
                     changed = 0

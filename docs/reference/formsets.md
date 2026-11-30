@@ -138,12 +138,15 @@ def task_edit_all(request):
 - **Changed values.** In a bound formset, a cell whose value differs from the initial
   one carries the same marks as a changed field of a form. `data-formwork-dirty` on
   the `<form>` shows them.
-- **Saving.** With `data-formwork-dirty`, a saved row posts only the cells that
-  changed and names the others as unchanged. Those keep the value stored when the
-  form saves, so a change that someone else saved after the page loaded stays, and a
-  row with no changed cell is neither validated nor saved. A field that is not a
-  model field, and every field of a new row, always posts its value. Without
-  JavaScript the table posts every value, as in Django.
+- **Saving.** With `data-formwork-dirty`, the table posts only the rows that
+  changed, and new and deleted rows. A saved row that the post leaves out is
+  neither validated nor saved. A changed row posts only its changed cells and names
+  the others as unchanged. Those keep the value stored when the form saves, so a
+  change that someone else saved after the page loaded stays. A field that is not
+  a model field, and every field of a new row, always posts its value. After a
+  failed save, the rows the post left out show their stored values. A formset
+  with `can_order` posts every row, and without JavaScript the table posts every
+  value, as in Django.
 - **Rows.** Add another appends a row from the formset's `empty_form`, and a new row
   has Remove. With `can_delete`, a saved row has a Delete toggle instead: the row
   fades and is struck through until the save deletes it. Add another hides at

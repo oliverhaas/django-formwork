@@ -18,6 +18,7 @@ from django_formwork import (
     FormworkRowSaveMixin,
     formwork_modelformset_factory,
 )
+from django_formwork.forms import UNCHANGED_INPUT_NAME
 from django_formwork.widgets import ChoiceLabel, ComboBox, ComboBoxMultiple, DatePicker, Select, SelectMultiple
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -238,7 +239,17 @@ def test_a_select_multiple_of_a_full_row_posts_the_tags_picked_from_the_options_
     assert rows_page.errors == []
 
 
-def test_a_table_posts_only_its_changed_cells_and_keeps_what_changed_since_the_page_loaded(rows_page, items):
+def _posted(rows_page):
+    """What the table's form posts, as a browser builds it."""
+    data = MultiValueDict()
+    for name, value in rows_page.page.evaluate(
+        """() => [...new FormData(document.querySelector("form"))].map(([name, value]) => [name, String(value)])"""
+    ):
+        data.appendlist(name, value)
+    return data
+
+
+def test_a_table_posts_only_its_changed_rows_and_cells_and_keeps_what_changed_since_the_page_loaded(rows_page, items):
     rows_page.open(rows, form=True)
     category = _row(rows_page, "Lamp").locator("details:has([name$=-category])")
     category.locator("summary").click()
@@ -246,16 +257,14 @@ def test_a_table_posts_only_its_changed_cells_and_keeps_what_changed_since_the_p
     Item.objects.filter(name="Lamp").update(released=dt.date(2026, 5, 6))
     Item.objects.filter(name="Toaster").update(name="Toaster XL")
 
-    posted = rows_page.page.evaluate(
-        """() => [...new FormData(document.querySelector("form"))].map(([name, value]) => [name, String(value)])"""
-    )
-    data = MultiValueDict()
-    for name, value in posted:
-        data.appendlist(name, value)
+    data = _posted(rows_page)
+
+    assert [name for name in data if name.endswith("-id")] == ["form-1-id"]
+    (unchanged,) = data.getlist(f"form-1-{UNCHANGED_INPUT_NAME}")
+    assert "released" in unchanged.split()
     formset = RowFormSet(data, queryset=Item.objects.order_by("pk"))
     assert formset.is_valid(), formset.errors
     formset.save()
-
     saved = {item.name: (item.category.slug, item.released) for item in Item.objects.select_related("category")}
     assert saved == {
         "Kettle": ("kitchen", None),
@@ -263,6 +272,40 @@ def test_a_table_posts_only_its_changed_cells_and_keeps_what_changed_since_the_p
         "Toaster XL": ("kitchen", None),
     }
     assert rows_page.errors == []
+
+
+DeletableRowFormSet = formwork_modelformset_factory(Item, form=RowForm, extra=0, can_delete=True)
+
+
+def deletable_rows():
+    return DeletableRowFormSet(queryset=Item.objects.order_by("pk").prefetch_related("tags"))
+
+
+def test_a_table_posts_a_row_marked_for_deletion(rows_page, items):
+    rows_page.open(deletable_rows, form=True)
+    _row(rows_page, "Kettle").get_by_title("Delete").click()
+
+    formset = DeletableRowFormSet(_posted(rows_page), queryset=Item.objects.order_by("pk"))
+
+    assert formset.is_valid(), formset.errors
+    formset.save()
+    assert list(Item.objects.order_by("pk").values_list("name", flat=True)) == ["Lamp", "Toaster"]
+
+
+OrderedRowFormSet = formwork_modelformset_factory(Item, form=RowForm, extra=0, can_order=True)
+
+
+def ordered_rows():
+    return OrderedRowFormSet(queryset=Item.objects.order_by("pk").prefetch_related("tags"))
+
+
+def test_an_ordered_table_posts_every_row(rows_page, items):
+    rows_page.open(ordered_rows, form=True)
+
+    formset = OrderedRowFormSet(_posted(rows_page), queryset=Item.objects.order_by("pk"))
+
+    assert formset.is_valid(), formset.errors
+    assert [form.instance.name for form in formset.ordered_forms] == ["Kettle", "Lamp", "Toaster"]
 
 
 class BlurbForm(FormworkModelForm):

@@ -207,8 +207,8 @@ class _DirtyOnlyFormMixin:
             return frozenset()
         getlist = getattr(self.data, "getlist", None)
         posted = getlist(key) if getlist is not None else self.data[key]
-        names = {posted} if isinstance(posted, str) else set(posted)
-        return self._keepable_fields() & names if names - {""} else frozenset()
+        names = {name for value in ([posted] if isinstance(posted, str) else posted) for name in value.split()}
+        return self._keepable_fields() & names if names else frozenset()
 
     @cached_property
     def changed_data(self) -> list[str]:

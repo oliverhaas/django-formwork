@@ -1043,26 +1043,39 @@ def stock():
     return [Item.objects.create(name=name, category=category, price=4, is_featured=True) for name in ("Kettle", "Lamp")]
 
 
-class LamplessRowForm(StockRowForm):
+class NoLamps:
     def clean(self):
         if self.instance.name == "Lamp":
             raise forms.ValidationError("No lamps.")
         return super().clean()
 
 
-def test_a_saved_row_that_names_every_cell_unchanged_is_neither_validated_nor_saved(stock):
+class LamplessRowForm(NoLamps, StockRowForm):
+    pass
+
+
+class PlainLamplessRowForm(NoLamps, forms.ModelForm):
+    class Meta:
+        model = Item
+        fields = ["name", "price", "is_featured"]
+
+
+@pytest.mark.parametrize(
+    ("form", "lamp_posts"), [(LamplessRowForm, False), (LamplessRowForm, True), (PlainLamplessRowForm, False)]
+)
+def test_a_saved_row_that_changes_nothing_is_neither_validated_nor_saved(stock, form, lamp_posts):
     kettle, lamp = stock
     Item.objects.filter(pk=lamp.pk).update(price=12)
     data = {
         "form-TOTAL_FORMS": "2",
         "form-INITIAL_FORMS": "2",
         "form-0-id": kettle.pk,
+        "form-0-name": "Kettle",
         "form-0-price": "5",
-        f"form-0-{UNCHANGED_INPUT_NAME}": ["", "name", "is_featured"],
-        "form-1-id": lamp.pk,
-        f"form-1-{UNCHANGED_INPUT_NAME}": ["", "name", "price", "is_featured"],
+        "form-0-is_featured": "on",
+        **({"form-1-id": lamp.pk, f"form-1-{UNCHANGED_INPUT_NAME}": "name price is_featured"} if lamp_posts else {}),
     }
-    formset = formwork_modelformset_factory(Item, form=LamplessRowForm, extra=0)(data, queryset=Item.objects.all())
+    formset = formwork_modelformset_factory(Item, form=form, extra=0)(data, queryset=Item.objects.all())
 
     assert formset.is_valid(), formset.errors
     assert formset.save() == [kettle]
@@ -1077,7 +1090,7 @@ def test_an_edited_row_saves_the_cells_it_posts_and_keeps_the_stored_values_of_t
         "form-INITIAL_FORMS": "1",
         "form-0-id": kettle.pk,
         "form-0-price": "5",
-        f"form-0-{UNCHANGED_INPUT_NAME}": ["", "name"],
+        f"form-0-{UNCHANGED_INPUT_NAME}": "name",
     }
     formset = StockFormSet(data, queryset=Item.objects.all())
 
@@ -1088,24 +1101,63 @@ def test_an_edited_row_saves_the_cells_it_posts_and_keeps_the_stored_values_of_t
     assert formset.forms[0].changed_data == ["price", "is_featured"]
 
 
-def test_a_failed_save_shows_the_stored_values_of_the_cells_a_row_names_unchanged(stock):
+def _kettle_without_price(kettle):
+    return {
+        "form-TOTAL_FORMS": "2",
+        "form-INITIAL_FORMS": "2",
+        "form-0-id": kettle.pk,
+        "form-0-price": "",
+        f"form-0-{UNCHANGED_INPUT_NAME}": "name is_featured",
+    }
+
+
+def test_a_failed_save_shows_the_stored_values_of_the_cells_and_rows_the_post_leaves_out(stock):
+    kettle, lamp = stock
+    Item.objects.filter(pk=lamp.pk).update(name="Lamp XL")
+    formset = StockFormSet(_kettle_without_price(kettle), queryset=Item.objects.order_by("pk"))
+    assert not formset.is_valid()
+
+    soup = BeautifulSoup(formset.as_rows(), "html.parser")
+
+    assert [cell["value"] for cell in soup.select("input[name$=-id]")] == [str(kettle.pk), str(lamp.pk)]
+    assert [cell["value"] for cell in soup.select("input[name$=-name]")] == ["Kettle", "Lamp XL"]
+    assert [cell.has_attr("checked") for cell in soup.select("input[name$=-is_featured]")] == [True, True]
+
+
+def test_a_failed_save_leaves_out_a_row_deleted_since_the_page_loaded(stock):
+    kettle, lamp = stock
+    lamp.delete()
+    formset = StockFormSet(_kettle_without_price(kettle), queryset=Item.objects.order_by("pk"))
+    assert not formset.is_valid()
+
+    soup = BeautifulSoup(formset.as_rows(), "html.parser")
+
+    assert [cell["value"] for cell in soup.select("input[name$=-name]")] == ["Kettle"]
+
+
+@pytest.mark.parametrize("lamp_posts", [False, True])
+def test_an_ordered_formset_reads_the_order_of_every_row(stock, lamp_posts):
     kettle, lamp = stock
     data = {
         "form-TOTAL_FORMS": "2",
         "form-INITIAL_FORMS": "2",
         "form-0-id": kettle.pk,
-        "form-0-price": "",
-        f"form-0-{UNCHANGED_INPUT_NAME}": ["", "name", "is_featured"],
-        "form-1-id": lamp.pk,
-        f"form-1-{UNCHANGED_INPUT_NAME}": ["", "name", "price", "is_featured"],
+        "form-0-price": "5",
+        "form-0-ORDER": "3",
+        f"form-0-{UNCHANGED_INPUT_NAME}": "name is_featured",
+        **(
+            {"form-1-id": lamp.pk, "form-1-ORDER": "2", f"form-1-{UNCHANGED_INPUT_NAME}": "name price is_featured"}
+            if lamp_posts
+            else {}
+        ),
     }
-    formset = StockFormSet(data, queryset=Item.objects.order_by("pk"))
-    assert not formset.is_valid()
+    formset = formwork_modelformset_factory(Item, form=StockRowForm, extra=0, can_order=True)(
+        data, queryset=Item.objects.order_by("pk")
+    )
 
-    soup = BeautifulSoup(formset.as_rows(), "html.parser")
-
-    assert [cell["value"] for cell in soup.select("input[name$=-name]")] == ["Kettle", "Lamp"]
-    assert [cell.has_attr("checked") for cell in soup.select("input[name$=-is_featured]")] == [True, True]
+    assert formset.is_valid() is lamp_posts
+    if lamp_posts:
+        assert [form.instance for form in formset.ordered_forms] == [lamp, kettle]
 
 
 class ReasonRowForm(StockRowForm):
@@ -1121,7 +1173,7 @@ def test_a_post_can_leave_out_only_the_model_fields_of_a_saved_row(stock, initia
         "form-INITIAL_FORMS": str(initial),
         "form-0-id": stock[0].pk if initial else "",
         **{f"form-0-{name}": value for name, value in cells.items()},
-        f"form-0-{UNCHANGED_INPUT_NAME}": ["", omitted],
+        f"form-0-{UNCHANGED_INPUT_NAME}": omitted,
     }
     formset = formwork_modelformset_factory(Item, form=ReasonRowForm, extra=0)(data, queryset=Item.objects.all())
 

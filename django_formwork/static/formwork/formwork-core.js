@@ -65,6 +65,8 @@ document.addEventListener("htmx:after:swap", disableNativeValidation);
 const DIRTY_CLS = "formwork-dirty";
 const OPTION_CLS = "formwork-dirty-option";
 const FIELD = "fieldset.fieldset, [data-formwork-field]";
+// The marker input of a saved table row ends in this name, after the row's prefix (forms.UNCHANGED_INPUT_NAME).
+const UNCHANGED_INPUT = "_formwork_unchanged";
 const isCheckable = (el) => el.type === "checkbox" || el.type === "radio";
 
 const getInitialOptions = (field) => {
@@ -200,23 +202,33 @@ const initDirtyTracking = (form) => {
   form.addEventListener("input", (e) => check(e.target));
   form.addEventListener("change", (e) => check(e.target));
 
-  // A saved table row posts only the cells that changed. Its marker lists the cells the server can keep at
-  // their stored values, and the post names each one it leaves out. The marker's wrapper holds the row's own
-  // inputs, which always post.
+  // A table posts only what changed. A saved row without a change posts nothing, and the server leaves it as
+  // it is. A changed row leaves out its unchanged cells and names them in its marker, whose wrapper holds the
+  // row's own inputs. A row with an order posts in full: Django reads the order of every row.
   form.addEventListener("formdata", (e) => {
     for (const marker of form.elements) {
       if (!marker.dataset?.formworkUnchanged) continue;
       const row = marker.closest("tbody") ?? marker.closest("tr");
       if (!row) continue;
+      const prefix = marker.name.slice(0, -UNCHANGED_INPUT.length);
+      if (e.formData.has(`${prefix}ORDER`)) continue;
+      if (![...row.querySelectorAll(FIELD)].some(dirty)) {
+        for (const control of row.querySelectorAll("[name]")) {
+          if (control.form === form && control.name.startsWith(prefix)) e.formData.delete(control.name);
+        }
+        continue;
+      }
       const keepable = new Set(marker.dataset.formworkUnchanged.split(" "));
       const own = marker.parentElement;
+      const unchanged = [];
       for (const cell of row.querySelectorAll("td[data-field][data-formwork-field]")) {
         if (!keepable.has(cell.dataset.field) || dirty(cell)) continue;
         for (const control of cell.querySelectorAll("[name]")) {
           if (control.form === form && !own.contains(control)) e.formData.delete(control.name);
         }
-        e.formData.append(marker.name, cell.dataset.field);
+        unchanged.push(cell.dataset.field);
       }
+      e.formData.set(marker.name, unchanged.join(" "));
     }
   });
 
