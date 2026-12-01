@@ -519,6 +519,33 @@ def test_a_cell_that_a_script_widens_before_the_page_loads_fits_the_columns_agai
     assert admin_page.errors == []
 
 
+def test_a_saved_row_that_widens_a_column_fits_the_columns_again(admin_page, live_server, kitchen):
+    """No frame after the save shows the table wider than its box."""
+    item = Item.objects.create(name="Kettle", category=kitchen, quantity=3)
+    admin_page.set_viewport_size({"width": 1280, "height": 800})
+    admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
+    released = admin_page.locator("#changelist-table thead th", has_text="Released")
+    expect(released).to_be_visible()
+    admin_page.evaluate("""() => {
+        window.overflows = [];
+        const sample = () => {
+            const box = document.getElementById("changelist-scroll");
+            window.overflows.push(box.querySelector("table").getBoundingClientRect().width > box.clientWidth + 1);
+            requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+    }""")
+    admin_page.locator("#changelist-table [data-editable] input").first.fill("4")
+    Item.objects.filter(pk=item.pk).update(name="K" * 60)
+
+    admin_page.locator("[data-save-bar]").get_by_role("button", name="Save", exact=True).click()
+
+    expect(admin_page.locator("#changelist-table > tbody a").first).to_have_text("K" * 60)
+    expect(released).to_be_hidden()
+    assert True not in admin_page.evaluate("window.overflows")
+    assert admin_page.errors == []
+
+
 def test_a_list_that_a_link_loads_shows_only_the_columns_that_fit_from_its_first_frame(
     admin_page, live_server, kitchen
 ):

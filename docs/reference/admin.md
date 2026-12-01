@@ -543,7 +543,8 @@ column outside `sortable_by` is left out of the sort.
 When the columns of `list_display` do not fit the width of the list, the list hides
 columns from the right and shows a "+N" button at the end of the header. The checkbox,
 the first column and the columns of `list_display_links` always show. The tooltip of
-the button names the hidden columns.
+the button names the hidden columns. A saved row that gets wider hides more columns at
+once; one that gets narrower shows the hidden columns after the list loads again.
 
 The button shows all columns. The table then scrolls sideways, and the checkbox and the
 first column stay in view. The browser stores the choice per model, so the list opens

@@ -104,10 +104,12 @@
     probe.replaceSync("");
     state.cells = table.querySelectorAll("th, td").length;
     state.forced = null;
-    fit();
+    fit(true);
   };
 
-  const fit = () => {
+  // A fit trusts the widths it has. A cell that a swap or a script widened after the measure can make the
+  // table wider than its box, and the fit then measures again; a table that fits keeps its widths.
+  const fit = (measured = false) => {
     const found = parts();
     if (!found || found.scroller !== state.scroller) return;
     const { scroller, table, cells } = found;
@@ -117,11 +119,14 @@
     const widths = state.widths;
     const toggle = cells.length - 1;
     const hidden = [];
+    // The pinned columns and the toggle can be wider than the box on their own.
+    let fits = true;
     if (widths.reduce((sum, width) => sum + width, 0) - widths[toggle] > space) {
       let room = space - widths[toggle];
       cells.forEach((cell, i) => {
         if (cell.hasAttribute("data-pin")) room -= widths[i];
       });
+      fits = room >= 0;
       let full = false;
       cells.forEach((cell, i) => {
         if (!cell.hasAttribute("data-col") || cell.hasAttribute("data-pin")) return;
@@ -148,6 +153,7 @@
     paint();
     if (error) reveal(error);
     edges();
+    if (!measured && fits && !open() && table.getBoundingClientRect().width > space + 1) return measure();
     label(cells);
     stick();
   };
@@ -336,10 +342,19 @@
 
   // A swap that brings in new results fits them afresh; one that fills a dialog leaves the table as it is.
   // It fits as the swap puts the results in, so a page's crossfade (a view transition) shows the fitted table.
+  // A swap inside the rows, such as the rows that a save sends back, gets the table fitted again after the
+  // swaps of its response, in the same task, so no frame shows a column that a new value widened.
+  let refit = false;
   document.addEventListener("htmx:before:settle", (event) => {
     if (event.target.contains?.(document.getElementById("changelist-scroll"))) {
       measure();
       watch();
+    } else if (!refit && event.target.closest?.(`${TABLE} > tbody`) && !event.target.closest("[data-row-details]")) {
+      refit = true;
+      queueMicrotask(() => {
+        refit = false;
+        fit();
+      });
     }
   });
   document.fonts?.addEventListener("loadingdone", () => {
