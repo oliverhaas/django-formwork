@@ -860,6 +860,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#fixed" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -949,7 +960,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed" class="md-nav__link">
+  <a href="#changed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -1021,7 +1032,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed_1" class="md-nav__link">
+  <a href="#changed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -1082,7 +1093,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed_2" class="md-nav__link">
+  <a href="#changed_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -1213,6 +1224,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#fixed" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1302,7 +1324,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed" class="md-nav__link">
+  <a href="#changed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -1374,7 +1396,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed_1" class="md-nav__link">
+  <a href="#changed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -1435,7 +1457,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#changed_2" class="md-nav__link">
+  <a href="#changed_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Changed
@@ -1553,6 +1575,18 @@
   must run, in the versions formwork's tests run. It replaces the five tags of
   <a href="../../getting-started/installation/#5-htmx-and-alpinejs">installation step 5</a>,
   which still work for a project that serves htmx and Alpine itself.</li>
+</ul>
+<h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A save of an admin list with <code>list_editable</code> loaded and rendered every row of
+  the page again, and the browser then morphed all of them. Through htmx, the
+  save now answers with the saved rows alone, and each takes its place in the
+  list; the page's other rows don't load. A saved row that no longer matches
+  the filters or the sort stays in its place until the list loads again. A
+  failed save and a save without htmx work as before. A project that overrides
+  <code>formwork_admin/change_list_results.html</code> keeps the <code>_wrap</code> and
+  <code>_expandable</code> inputs of <code>#changelist-form</code>: the saved rows read the page's
+  layout from them.</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
@@ -1885,7 +1919,7 @@
   on its way finishes on the server and leaves without asking. <code>formwork-core.js</code> does
   this on every page that loads it.</li>
 </ul>
-<h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
+<h3 id="changed_1">Changed<a class="headerlink" href="#changed_1" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Saving a model formset ran one query per row to find the row of its posted primary
   key, one per row and many-to-many field for the values the form starts from, and two
@@ -2375,7 +2409,7 @@
   <code>MAX_TEXT_LENGTH</code> (default <code>50_000</code> characters) truncates the posted text before
   validation, as <code>MAX_QUERY_LENGTH</code> does for a search query.</li>
 </ul>
-<h3 id="changed_1">Changed<a class="headerlink" href="#changed_1" title="Permanent link">&para;</a></h3>
+<h3 id="changed_2">Changed<a class="headerlink" href="#changed_2" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Targets the stable htmx 4.0.1 release.</strong> The installation guide, the full example, and
   the e2e harness load <code>htmx.org@4.0.1</code> (was <code>4.0.0-beta3</code>). If you load htmx yourself,
@@ -2555,7 +2589,7 @@
 <ul>
 <li>Documentation for six widgets that already shipped in 0.1.0a1 but were missing from the reference: <code>CountryInput</code>, <code>DatePicker</code>, <code>InputMask</code>, <code>InputNumber</code>, <code>OTPInput</code>, <code>PhoneInput</code>.</li>
 </ul>
-<h3 id="changed_2">Changed<a class="headerlink" href="#changed_2" title="Permanent link">&para;</a></h3>
+<h3 id="changed_3">Changed<a class="headerlink" href="#changed_3" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Tightened support window to Python 3.14 and Django 6.0 (was Python 3.12+ / Django 5.2+ in 0.1.0a1). Pin <code>django-formwork==0.1.0a1</code> if you need the wider range.</li>
 <li><strong><code>formwork.js</code> is now an ES module</strong> — <code>{% formwork_js %}</code> emits <code>&lt;script type="module" src="..."&gt;</code> so the file's internal imports of <code>formwork-core.js</code> and <code>widgets/*.js</code> resolve. Users who reference <code>formwork.js</code> directly (without using the template tag) must add <code>type="module"</code> to their <code>&lt;script&gt;</code> tag.</li>
