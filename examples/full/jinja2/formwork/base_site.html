@@ -6,6 +6,15 @@
 
 {% block head %}<link rel="icon" href="{{ static('taskmanager/favicon.svg') }}">{% endblock %}
 
+{#- What formwork_head("dist.css") writes, with the patched htmx from node_modules (see settings.py). #}
+{% block formwork_head %}
+<link rel="stylesheet" href="{{ static('dist.css') }}">
+<script src="{{ static('htmx/htmx.js') }}"></script>
+<script src="{{ static('htmx/ext/hx-alpine-compat.min.js') }}"></script>
+<script type="module" src="{{ static('formwork/formwork-core.js') }}"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
+{% endblock %}
+
 {% block brand %}{{ brand("Taskwork", icon="square-check-big", href="dashboard" if request.user.is_authenticated else "landing") }}{% endblock %}
 
 {% block nav %}

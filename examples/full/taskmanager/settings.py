@@ -78,7 +78,9 @@ FORM_RENDERER = "django_formwork.FormworkRenderer"
 FORMWORK_ADMIN_SITE = "taskmanager.admin_site.TaskworkAdminSite"
 
 STATIC_URL = "/static/"
-STATICFILES_DIRS = [BASE_DIR / "static"]
+# htmx comes from the repo root's node_modules, where patch-package applies the open htmx PR 4233
+# (patches/htmx.org+4.0.2.patch). Without it, every swap restyles the whole page.
+STATICFILES_DIRS = [BASE_DIR / "static", ("htmx", BASE_DIR.parent.parent / "node_modules" / "htmx.org" / "dist")]
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"

@@ -10,9 +10,12 @@ class TaskworkAdminSite(AdminSite):
     site_title = "Taskwork admin"
     site_header = "Taskwork"
     stylesheets = ("dist.css",)
-    # Chart.js draws the charts in the list and change page slots; charts.js gives them the theme's colors.
+    # htmx is the patched copy from node_modules (see settings.py). Chart.js draws the charts in the list and
+    # change page slots; charts.js gives them the theme's colors.
     scripts = (
-        *AdminSite.scripts,
+        "htmx/htmx.js",
+        "htmx/ext/hx-alpine-compat.min.js",
+        "htmx/ext/hx-preload.min.js",
         "https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js",
         "taskmanager/charts.js",
     )
