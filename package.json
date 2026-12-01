@@ -1,6 +1,7 @@
 {
   "private": true,
   "scripts": {
+    "postinstall": "patch-package",
     "css": "tailwindcss -i tests/e2e/app.css -o django_formwork/static/formwork/formwork-dist.css",
     "dev": "tailwindcss -i tests/e2e/app.css -o django_formwork/static/formwork/formwork-dist.css --watch"
   },
@@ -9,6 +10,7 @@
     "alpinejs": "3.17.5",
     "daisyui": "^5.8.3",
     "htmx.org": "4.0.2",
+    "patch-package": "^8.0.1",
     "tailwindcss": "^4.3.4"
   }
 }
