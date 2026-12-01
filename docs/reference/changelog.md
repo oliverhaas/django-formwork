@@ -45,6 +45,18 @@
   [installation step 5](../getting-started/installation.md#5-htmx-and-alpinejs),
   which still work for a project that serves htmx and Alpine itself.
 
+### Changed
+
+- A save of an admin list with `list_editable` loaded and rendered every row of
+  the page again, and the browser then morphed all of them. Through htmx, the
+  save now answers with the saved rows alone, and each takes its place in the
+  list; the page's other rows don't load. A saved row that no longer matches
+  the filters or the sort stays in its place until the list loads again. A
+  failed save and a save without htmx work as before. A project that overrides
+  `formwork_admin/change_list_results.html` keeps the `_wrap` and
+  `_expandable` inputs of `#changelist-form`: the saved rows read the page's
+  layout from them.
+
 ### Fixed
 
 - A `ComboBox` that got the focus with text in it opened a list as short as

@@ -680,11 +680,9 @@ for (const [name, busy] of [["htmx:before:request", true], ["htmx:finally:reques
   });
 }
 
-// A list save that worked comes back through a redirect. The slots that show content load it again for the
-// saved values and keep it meanwhile; one that still waits for its first load needs nothing.
-document.addEventListener("htmx:after:swap", (event) => {
-  const { ctx } = event.detail;
-  if (ctx.sourceElement?.id !== "changelist-form" || !ctx.response?.raw?.redirected) return;
+// A list save that worked answers with the saved rows and sends this event. The slots that show content load
+// it again for the saved values and keep it meanwhile; one that still waits for its first load needs nothing.
+document.addEventListener("formwork-admin:saved", () => {
   for (const slot of document.querySelectorAll("#content [data-slot][hx-get]")) {
     if (!slot.hidden && !slot.querySelector(":scope > [data-slot-skeleton]")) {
       slot.dispatchEvent(new CustomEvent("formwork-admin:reload"));

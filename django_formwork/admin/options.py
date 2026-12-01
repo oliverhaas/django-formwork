@@ -94,7 +94,7 @@ from django_formwork.formsets import (
 )
 from django_formwork.widgets import ChoiceLabel, Select
 from django_formwork.widgets._stub import formset_row, loaded_widget, stub_formset
-from django_formwork.widgets.select import share_choices
+from django_formwork.widgets.select import cache_cells, column_options, share_choices
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -1743,28 +1743,35 @@ class ModelAdmin(BaseModelAdmin):
         if cl.list_editable and self.has_change_permission(request):
             FormSet = self.get_changelist_formset(request)  # noqa: N806
             if request.method == "POST" and "_save" in request.POST:
-                pks = {*self._get_edited_object_pks(request, FormSet.get_default_prefix())}
-                pks.update(obj.pk for obj in cl.result_list)
-                formset = FormSet(request.POST, request.FILES, queryset=cl.root_queryset.filter(pk__in=pks))
+                # The post holds the changed rows alone, and the save reads no other row.
+                edited = {*self._get_edited_object_pks(request, FormSet.get_default_prefix())}
+                formset = FormSet(request.POST, request.FILES, queryset=cl.root_queryset.filter(pk__in=edited))
                 if formset.is_valid():
-                    changed = 0
+                    # The form number of each saved row, which is its place on the page.
+                    saved: dict[Any, int] = {}
                     with transaction.atomic(using=router.db_for_write(self.model)):
-                        for form in formset.forms:
+                        for number, form in enumerate(formset.forms):
                             if form.has_changed():
                                 obj = self.save_form(request, form, change=True)
                                 self.save_model(request, obj, form, change=True)
                                 self.save_related(request, form, formsets=[], change=True)
                                 self.log_change(request, obj, self.construct_change_message(request, form, []))
-                                changed += 1
-                    if changed:
-                        name = model_ngettext(self.opts, changed)
+                                saved[obj.pk] = number
+                    if saved:
+                        name = model_ngettext(self.opts, len(saved))
                         msg = ngettext(
                             "%(count)s %(name)s was changed successfully.",
                             "%(count)s %(name)s were changed successfully.",
-                            changed,
+                            len(saved),
                         )
-                        self.message_user(request, msg % {"count": changed, "name": name}, messages.SUCCESS)
+                        self.message_user(request, msg % {"count": len(saved), "name": name}, messages.SUCCESS)
+                    if request.headers.get("HX-Request") == "true":
+                        return self._saved_rows(request, cl, FormSet, saved, actions)
                     return HttpResponseRedirect(request.get_full_path())
+                # A failed save shows the page with its errors. The rows the post leaves out keep their places,
+                # so the formset reads them in the page's order.
+                rows = cl.root_queryset.filter(pk__in=edited | {obj.pk for obj in cl.result_list})
+                formset = FormSet(request.POST, request.FILES, queryset=rows.order_by(*cl.ordering))
             else:
                 formset = FormSet(queryset=cast("models.QuerySet[Any]", cl.page.object_list))
             share_choices(formset, share=self.share_choices)
@@ -1808,6 +1815,48 @@ class ModelAdmin(BaseModelAdmin):
         ):
             # The address bar shows the filters as Django's links write them, as a reload reads them.
             response["HX-Push-Url"] = f"{request.path}?{cl.encoded_params}" if cl.encoded_params else request.path
+        return response
+
+    def _saved_rows(
+        self,
+        request: HttpRequest,
+        cl: ChangeList,
+        FormSet: type[BaseModelFormSet[Any, Any]],  # noqa: N803
+        saved: dict[Any, int],
+        actions: list[dict[str, Any]],
+    ) -> HttpResponse:
+        """The answer to a list save through htmx: the saved rows, each morphing into its row of the page.
+
+        The page's other rows stay as they are, and a saved row keeps its place until the page loads again.
+        The page posts its layout, the columns that wrap and the details column, which the rows keep."""
+        queryset = self.get_changelist_queryset(request, cl.root_queryset.filter(pk__in=saved)).order_by("pk")
+        objs = cl.prepare(list(queryset))
+        formset = FormSet(queryset=queryset)
+        for form in formset.forms:
+            form.prefix = formset.add_prefix(saved[form.instance.pk])
+        share_choices(formset, share=self.share_choices)
+        if self.list_editable_stubs:
+            stub_formset(formset, self._cell_url, share=self.share_choices)
+        # The page holds the option lists of the columns, which the rows copy.
+        column_options(formset)
+        cache_cells(formset)
+        cl.formset = formset
+        cl.wrapping = set(request.POST.getlist("_wrap"))
+        cl.expandable = "_expandable" in request.POST
+        details = cl.details_of(objs) if cl.expandable else [None] * len(objs)
+        rows = [
+            cl.row(saved[obj.pk], obj, form, html) for obj, form, html in zip(objs, formset.forms, details, strict=True)
+        ]
+        context = {
+            "cl": cl,
+            "rows": rows,
+            "select": ACTION_CHECKBOX_NAME if actions else "",
+            "messages": messages.get_messages(request),
+        }
+        response = self.render(request, self._templates(None, "change_list_saved.html"), context)
+        response["HX-Reswap"] = "none"
+        if saved:
+            response["HX-Trigger"] = "formwork-admin:saved"
         return response
 
     def _get_edited_object_pks(self, request: HttpRequest, prefix: str) -> list[str]:

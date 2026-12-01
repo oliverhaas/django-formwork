@@ -575,8 +575,13 @@ A cell whose value differs from the saved one gets the accent color, and the too
 the table counts the changed cells. Save posts only the changed cells and saves their rows,
 so a row that someone else changed after the page loaded keeps that change, and a row
 without a change is not validated (see
-[Editable tables](formsets.md#editable-tables)). Discard loads the saved values again. Neither loads the page again: the list keeps its scroll position. Both stay disabled while no cell has a change. After a failed save, every changed
-cell stays marked and counted, so Save stays enabled.
+[Editable tables](formsets.md#editable-tables)). The answer holds the saved rows alone, and
+each takes its place in the list, so the other rows of the page don't load. A saved row
+that no longer matches the filters or the sort stays in its place until the list loads
+again. Discard loads the saved values again. Neither loads the page again: the list keeps
+its scroll position. Both stay disabled while no cell has a change. After a failed save,
+the list loads with the errors, and every changed cell stays marked and counted, so Save
+stays enabled.
 
 A failed save counts the errors above the rows. A cell's error shows in a tooltip under
 the cell while the pointer is over the cell or the focus is in it, so the rows keep their

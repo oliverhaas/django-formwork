@@ -1369,6 +1369,58 @@ def test_list_editable_save_leaves_a_row_changed_elsewhere_as_it_is(admin_client
     assert list(HistoryEntry.objects.filter(action="change").values_list("object_id", flat=True)) == [first]
 
 
+def test_list_editable_save_through_htmx_answers_with_the_saved_rows_alone(admin_client, catalog, monkeypatch):
+    prepared = []
+    monkeypatch.setattr(site.get_model_admin(Item), "prepare_rows", lambda request, rows: prepared.extend(rows))
+    data = {**management("form", 2, 2), "form-1-id": catalog.alpha.pk, "form-1-quantity": "77", "_save": "1"}
+
+    response = admin_client.post(url(Item, "changelist"), data, headers={"HX-Request": "true"})
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    (row,) = soup.find_all("hx-partial")
+    assert row["hx-target"] == "#changelist-row-1"
+    assert row.find("input", attrs={"name": "form-1-quantity"})["value"] == "77"
+    assert prepared == [catalog.alpha]
+    assert "changed successfully" in soup.select_one("#formwork-admin-toasts").get_text()
+    assert response["HX-Reswap"] == "none"
+
+
+def test_list_editable_saved_row_keeps_the_layout_of_its_page(admin_client, catalog, monkeypatch):
+    """The other rows of the page wrap the name column and add the details column."""
+    monkeypatch.setattr(ItemAdmin, "row_details", object_slot())
+    Item.objects.create(
+        name="A kettle with a name that runs well past the width of its column", category=catalog.kitchen
+    )
+    page = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser")
+    listed = page.select_one(f'#changelist-table tr[data-pk="{catalog.beta.pk}"]')
+    number = listed.find_parent("tbody")["id"].rpartition("-")[2]
+    layout = {
+        name: [field["value"] for field in page.select(f'input[name="{name}"]')] for name in ("_wrap", "_expandable")
+    }
+    data = {**management("form", 3, 3), **layout, f"form-{number}-id": catalog.beta.pk, f"form-{number}-quantity": "51"}
+
+    response = admin_client.post(url(Item, "changelist"), {**data, "_save": "1"}, headers={"HX-Request": "true"})
+
+    saved = BeautifulSoup(response.content, "html.parser").select_one(f'tr[data-pk="{catalog.beta.pk}"]')
+    assert [td.get("class") for td in saved.find_all("td")] == [td.get("class") for td in listed.find_all("td")]
+    assert "min-w-48" in listed.select_one('td[data-field="name"]')["class"]
+
+
+def test_list_editable_failed_save_keeps_each_row_at_its_number(admin_client, catalog):
+    Item.objects.create(name="Gamma mug", category=catalog.kitchen)
+    page = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser")
+    pks = [row["data-pk"] for row in page.select("#changelist-table tr[data-pk]")]
+    data = {**management("form", 3, 3), "form-1-id": pks[1], "form-1-quantity": "-1", "_save": "1"}
+
+    soup = BeautifulSoup(admin_client.post(url(Item, "changelist"), data).content, "html.parser")
+
+    rows = soup.select("#changelist-table tr[data-pk]")
+    assert [row["data-pk"] for row in rows] == pks
+    assert [row.select_one('input[name$="-quantity"]')["name"] for row in rows] == [
+        f"form-{number}-quantity" for number in range(3)
+    ]
+
+
 def test_list_editable_failed_save_keeps_the_rows_it_left_out_editable(admin_client, catalog):
     page = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser")
     first, second = (page.find("input", attrs={"name": f"form-{i}-id"})["value"] for i in range(2))

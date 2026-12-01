@@ -1,0 +1,5 @@
+{#- The answer to a list save through htmx: each saved row morphs into its row of the page by its id, and the
+    messages join the toasts. -#}
+{% import "formwork_admin/macros.html" as m %}
+{% for row in rows %}<hx-partial hx-target="#{{ row.row_id }}" hx-swap="outerMorph">{{ row.form.render_row(dict(row, columns=cl.columns, select=select)) }}</hx-partial>{% endfor %}
+{{ m.toasts(messages, oob=True) }}

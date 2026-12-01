@@ -534,7 +534,10 @@ class ChangeList:
 
     @cached_property
     def result_list(self) -> list[models.Model]:
-        rows = list(self.page.object_list)
+        return self.prepare(list(self.page.object_list))
+
+    def prepare(self, rows: list[models.Model]) -> list[models.Model]:
+        """``rows`` with the values of the list's display annotations, after the admin's ``prepare_rows``."""
         annotate_rows(rows, display_annotations(self.list_display, self.model_admin))
         self.model_admin.prepare_rows(self.request, rows)
         return rows
@@ -588,15 +591,6 @@ class ChangeList:
         A sorted column also links to the order without it, Django's "Remove from sorting"."""
         sorted_columns = self.sorted_columns
         positions = {key: position for position, key in enumerate(self.column_names)}
-        # Only a column with long text on this page wraps; names, dates and badges keep one line.
-        wrapping = {
-            cell.name
-            for row in self.rows
-            for cell in row["cells"]
-            if cell.field.disabled
-            and cell.value()["kind"] in {"text", "html"}
-            and len(strip_tags(cell.value()["text"])) > WRAP_AFTER
-        }
         form = self.formset.empty_form if self.formset is not None else self.display_form()
         columns = []
         for bound_field in form.visible_fields():
@@ -616,7 +610,7 @@ class ChangeList:
                 "indent": editable
                 and getattr(bound_field.field.widget, "input_type", None) not in {"checkbox", "radio"},
                 # A column cut to a few lines wraps up to them.
-                "wrap": key in wrapping or getattr(bound_field.field, "max_lines", None) is not None,
+                "wrap": key in self.wrapping or getattr(bound_field.field, "max_lines", None) is not None,
             }
             index = positions[key] + self.column_offset
             if self.order_field(entry) is not None:
@@ -633,6 +627,18 @@ class ChangeList:
                     column["priority"] = list(sorted_columns).index(index) + 1
             columns.append(column)
         return columns
+
+    @cached_property
+    def wrapping(self) -> set[str]:
+        """The columns with long text on this page, which wrap; names, dates and badges keep one line."""
+        return {
+            cell.name
+            for row in self.rows
+            for cell in row["cells"]
+            if cell.field.disabled
+            and cell.value()["kind"] in {"text", "html"}
+            and len(strip_tags(cell.value()["text"])) > WRAP_AFTER
+        }
 
     def is_numeric(self, entry: str | Callable[..., Any]) -> bool:
         field = list_field(self.model, entry)
@@ -666,49 +672,60 @@ class ChangeList:
         if self.formset is not None:
             self.option_lists = column_options(self.formset)
             cache_cells(self.formset)
-        linked = bool(self.links) and self.model_admin.has_view_or_change_permission(self.request)
-        lazy = getattr(self.model_admin.row_details, "slot_lazy", False)
-        rows = []
-        for index, obj in enumerate(self.result_list):
-            form = posted.get(obj.pk) or self.display_form(instance=obj)
-            form.template_name_row = "formwork_admin/change_list_row.html"
-            details = self.details[index]
-            row = form.get_row_context(
-                link=self.change_url(obj) if linked else "", details=details, expandable=self.expandable
-            )
-            pick = self.pick(obj)
-            # The forms that only show values share no prefix, so the page numbers the rows' ids. The details
-            # keep the object's, so a morph keeps them open on the object's row.
-            row.update(
-                row_id=f"changelist-row-{index}",
-                index=index,
-                popup=self.is_popup,
-                pick=json.dumps(pick, ensure_ascii=False) if pick else "",
-                details_id=f"changelist-details-{quote(obj.pk)}",
-                details_url=self.details_url(obj) if lazy and details is not None else "",
-            )
-            # A cell that posts nothing shows the list's cell of the page's object, which carries the annotations.
-            # A failed save binds rows of its own, and a form can disable a field.
-            if any(
-                cell.field.disabled and (form.instance is not obj or not isinstance(cell.field, DisplayField))
-                for cell in row["cells"]
-            ):
-                shown = self.display_form(instance=obj)
-                row["cells"] = [shown[cell.name] if cell.field.disabled else cell for cell in row["cells"]]
-            rows.append(row)
-        return rows
+        return [
+            self.row(index, obj, posted.get(obj.pk), self.details[index]) for index, obj in enumerate(self.result_list)
+        ]
+
+    def row(self, index: int, obj: models.Model, form: Any, details: str | None) -> dict[str, Any]:
+        """The row of ``obj`` at ``index`` of the page, with ``form`` of the editable formset or a form that shows it."""
+        form = form or self.display_form(instance=obj)
+        form.template_name_row = "formwork_admin/change_list_row.html"
+        row = form.get_row_context(
+            link=self.change_url(obj) if self.linked else "", details=details, expandable=self.expandable
+        )
+        pick = self.pick(obj)
+        # The forms that only show values share no prefix, so the page numbers the rows' ids. The details
+        # keep the object's, so a morph keeps them open on the object's row.
+        row.update(
+            row_id=f"changelist-row-{index}",
+            index=index,
+            popup=self.is_popup,
+            pick=json.dumps(pick, ensure_ascii=False) if pick else "",
+            details_id=f"changelist-details-{quote(obj.pk)}",
+            details_url=self.details_url(obj) if self.lazy_details and details is not None else "",
+        )
+        # A cell that posts nothing shows the list's cell of the page's object, which carries the annotations.
+        # A failed save binds rows of its own, and a form can disable a field.
+        if any(
+            cell.field.disabled and (form.instance is not obj or not isinstance(cell.field, DisplayField))
+            for cell in row["cells"]
+        ):
+            shown = self.display_form(instance=obj)
+            row["cells"] = [shown[cell.name] if cell.field.disabled else cell for cell in row["cells"]]
+        return row
+
+    @cached_property
+    def linked(self) -> bool:
+        return bool(self.links) and self.model_admin.has_view_or_change_permission(self.request)
+
+    @cached_property
+    def lazy_details(self) -> bool:
+        return getattr(self.model_admin.row_details, "slot_lazy", False)
 
     @cached_property
     def details(self) -> list[str | None]:
-        """What opens under each row of the page, from the admin's ``row_details``: its HTML, or the skeleton of
-        a lazy one, which loads as the row opens. ``None`` gives a row no details, and a popup has none.
+        return self.details_of(self.result_list)
+
+    def details_of(self, objs: list[models.Model]) -> list[str | None]:
+        """What opens under the row of each of ``objs``, from the admin's ``row_details``: its HTML, or the
+        skeleton of a lazy one, which loads as the row opens. ``None`` gives a row no details, and a popup has none.
         """
         method = self.model_admin.row_details
         if method is None or self.is_popup:
-            return [None] * len(self.result_list)
-        if getattr(method, "slot_lazy", False):
-            return [self.model_admin.slot_skeleton(self.request, method) or ""] * len(self.result_list)
-        return [mark_safe(html) if (html := method(self.request, obj)) else None for obj in self.result_list]  # noqa: S308
+            return [None] * len(objs)
+        if self.lazy_details:
+            return [self.model_admin.slot_skeleton(self.request, method) or ""] * len(objs)
+        return [mark_safe(html) if (html := method(self.request, obj)) else None for obj in objs]  # noqa: S308
 
     @cached_property
     def expandable(self) -> bool:

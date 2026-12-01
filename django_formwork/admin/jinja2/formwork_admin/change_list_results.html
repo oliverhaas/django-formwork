@@ -92,12 +92,16 @@
     </div>
     {% endif %}
     {% if editable %}
-    {#- formwork marks each cell whose value differs from the saved one, and the save bar counts them. The
-        save morphs the page like a filter, so the slots keep what they show while they load again. #}
+    {#- formwork marks each cell whose value differs from the saved one, and the save bar counts them. A save
+        answers with the saved rows, which morph into their rows; a failed save morphs the page with its
+        errors, like a filter. The saved rows keep the page's layout: the columns that wrap and the details
+        column. #}
     <form id="changelist-form" method="post"{% if formset.is_multipart() %} enctype="multipart/form-data"{% endif %} novalidate data-formwork-dirty
           hx-post="{{ request.get_full_path() }}" hx-target="#content" hx-swap="innerMorph" hx-sync="this:drop">
       {{ csrf_input }}
       {{ formset.management_form }}
+      {% for name in cl.wrapping|sort %}<input type="hidden" name="_wrap" value="{{ name }}">{% endfor %}
+      {% if cl.expandable %}<input type="hidden" name="_expandable" value="1">{% endif %}
       {#- The cells keep their errors in tooltips, so the list says first how many there are. #}
       {{ m.errors_alert(formset.total_error_count(), formset.non_form_errors(), class_="m-3") }}
     {% endif %}
