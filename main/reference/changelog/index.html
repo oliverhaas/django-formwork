@@ -1587,6 +1587,9 @@
   <code>formwork_admin/change_list_results.html</code> keeps the <code>_wrap</code> and
   <code>_expandable</code> inputs of <code>#changelist-form</code>: the saved rows read the page's
   layout from them.</li>
+<li>An admin list measured its columns twice on load when its font loaded while
+  the table was parsed, about 30 ms each for 100 rows. It now measures them
+  once, after the table is parsed.</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
