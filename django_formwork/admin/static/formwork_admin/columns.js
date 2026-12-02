@@ -357,7 +357,13 @@
       });
     }
   });
+  // A font that loads while the parser adds rows leaves the measure to the end of the table, which no
+  // frame shows before.
   document.fonts?.addEventListener("loadingdone", () => {
+    if (document.readyState === "loading" && !ended) {
+      state.cells = 0;
+      return;
+    }
     measure();
     stick();
   });

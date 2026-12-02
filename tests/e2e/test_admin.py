@@ -519,6 +519,36 @@ def test_a_cell_that_a_script_widens_before_the_page_loads_fits_the_columns_agai
     assert admin_page.errors == []
 
 
+def test_a_font_loaded_mid_parse_waits_for_the_whole_table(admin_page, live_server, kitchen):
+    for name in ("Kettle", "Toaster"):
+        Item.objects.create(name=name, category=kitchen)
+    admin_page.set_viewport_size({"width": 1280, "height": 800})
+    url = f"{live_server.url}/admin/admin_app/item/"
+    admin_page.add_init_script("""
+        window.partial = 0;
+        const replace = CSSStyleSheet.prototype.replaceSync;
+        CSSStyleSheet.prototype.replaceSync = function (text) {
+            if (text.startsWith("#changelist-table { width: 0 }") && !document.getElementById("changelist-footer")) {
+                window.partial += 1;
+            }
+            return replace.call(this, text);
+        };
+    """)
+    script = "<script>document.fonts.dispatchEvent(new Event('loadingdone'));</script>"
+
+    def font_loads(route):
+        text = route.fetch().text()
+        end = text.index("</tbody>", text.index('id="changelist-row-0"')) + len("</tbody>")
+        route.fulfill(body=text[:end] + script + text[end:], content_type="text/html")
+
+    admin_page.route(url, font_loads)
+    admin_page.goto(url)
+
+    expect(admin_page.locator("#changelist-table thead th", has_text="Released")).to_be_visible()
+    assert admin_page.evaluate("window.partial") == 0
+    assert admin_page.errors == []
+
+
 def test_a_saved_row_that_widens_a_column_fits_the_columns_again(admin_page, live_server, kitchen):
     """No frame after the save shows the table wider than its box."""
     item = Item.objects.create(name="Kettle", category=kitchen, quantity=3)

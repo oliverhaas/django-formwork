@@ -56,6 +56,9 @@
   `formwork_admin/change_list_results.html` keeps the `_wrap` and
   `_expandable` inputs of `#changelist-form`: the saved rows read the page's
   layout from them.
+- An admin list measured its columns twice on load when its font loaded while
+  the table was parsed, about 30 ms each for 100 rows. It now measures them
+  once, after the table is parsed.
 
 ### Fixed
 
