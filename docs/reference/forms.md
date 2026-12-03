@@ -362,14 +362,16 @@ def edit_project(request, pk):
 
 ```html
 <form id="general_form" novalidate class="grid gap-2"
-      hx-post="{{ request.path }}" hx-trigger="change, submit"
+      hx-post="{{ request.path }}" hx-trigger="change"
+      hx-on:submit="event.preventDefault()"
       hx-select="#general_form" hx-swap="outerMorph" hx-sync="body:queue all">
   {% csrf_token %}
   <input type="hidden" name="section" value="general">
   {{ general }}
 </form>
 <form id="extras_form" novalidate class="grid gap-2"
-      hx-post="{{ request.path }}" hx-trigger="change, submit"
+      hx-post="{{ request.path }}" hx-trigger="change"
+      hx-on:submit="event.preventDefault()"
       hx-select="#extras_form" hx-swap="outerMorph" hx-sync="body:queue all">
   {% csrf_token %}
   <input type="hidden" name="section" value="extras">
@@ -383,12 +385,14 @@ named `form` takes that property over.
 
 The attributes decide what reaches the database:
 
-- `hx-trigger="change, submit"` saves each change when the user commits it.
+- `hx-trigger="change"` saves each change when the user commits it.
   A change event comes once per edit, so it needs no delay. A trigger on
   `input` saves while the user types and needs one, for example
-  `input changed delay:500ms`. The browser submits a form with one text field
-  when the user presses Enter, and with `submit` in the trigger htmx sends that
-  submit as a save instead of a page load.
+  `input changed delay:500ms`.
+- `hx-on:submit="event.preventDefault()"` keeps Enter from loading the page.
+  The browser submits a form with one text field when the user presses Enter,
+  and before the submit it fires the change event that saves the edit. With
+  `submit` in the trigger, one Enter saves twice.
 - `hx-sync="body:queue all"` puts the saves of every form on the page in one
   queue, so they run one at a time in the order of the changes. `form.save()`
   writes every column of the row, so two saves that run at the same time can

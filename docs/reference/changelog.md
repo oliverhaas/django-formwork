@@ -87,6 +87,11 @@
   they keep their stored values, and a row with no changed cell is neither
   validated nor saved. A field that is not a model field, and every field of a
   new row, still posts and validates its value.
+- Enter in a form of [Several forms on one page](forms.md#several-forms-on-one-page)
+  saved the form twice: the browser fires `change` before the submit, and
+  `hx-trigger="change, submit"` sent a save for each. The pattern now uses
+  `hx-trigger="change"` and `hx-on:submit="event.preventDefault()"`. Change the
+  attributes of forms that copied it.
 
 ## 0.1.0a5 (2026-11-28)
 

@@ -1779,8 +1779,8 @@ _ELEMENTS_CARD = _card_body(
 _ELEMENTS_HTML = _page_html("Standalone Elements", _ELEMENTS_BODY)
 
 _SECTION_FORM_ATTRS = (
-    'novalidate class="grid gap-2" hx-post="/sections/" hx-trigger="change, submit" hx-swap="outerMorph" '
-    'hx-sync="body:queue all"'
+    'novalidate class="grid gap-2" hx-post="/sections/" hx-trigger="change" '
+    'hx-on:submit="event.preventDefault()" hx-swap="outerMorph" hx-sync="body:queue all"'
 )
 
 _SECTIONS_INNER = (

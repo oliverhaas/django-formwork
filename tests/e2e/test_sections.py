@@ -1,8 +1,10 @@
 """E2e tests for several forms on one page that each save their own fields of one row.
 
-Each form posts itself on change or submit and morphs its answer in. Both share one
+Each form posts itself on change and morphs its answer in. Both share one
 ``body:queue all`` queue, and a tab outside them replaces both.
 """
+
+from urllib.parse import parse_qs
 
 from e2e.models import SectionRecord
 from playwright.sync_api import expect
@@ -120,17 +122,20 @@ def test_a_tab_that_replaces_the_forms_leaves_their_saves_to_finish(sections_pag
     assert dialogs == []
 
 
-def test_enter_in_a_form_with_one_text_field_saves_without_leaving(sections_page, live_server):
+def test_enter_in_a_form_with_one_text_field_saves_once_without_leaving(sections_page, live_server):
     page = sections_page
-    methods = []
-    page.on("request", lambda request: methods.append(request.method))
+    requests = []
+    page.on("request", lambda request: requests.append((request.method, request.post_data)))
     note = page.locator("#id_note")
     note.fill("Fragile")
 
     with page.expect_response(lambda response: "note=Fragile" in (response.request.post_data or "")):
         note.press("Enter")
+    with page.expect_response(lambda response: "note=Glass" in (response.request.post_data or "")):
+        _edit(page, "#id_note", "Glass")
 
-    expect(note).to_have_attribute("value", "Fragile")
-    assert "GET" not in methods
+    assert [method for method, _ in requests] == ["POST", "POST"]
+    assert [parse_qs(data)["note"] for _, data in requests] == [["Fragile"], ["Glass"]]
+    expect(note).to_have_attribute("value", "Glass")
     expect(page).to_have_url(f"{live_server.url}/sections/")
-    assert SectionRecord.objects.get().note == "Fragile"
+    assert SectionRecord.objects.get().note == "Glass"

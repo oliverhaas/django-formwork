@@ -42,7 +42,8 @@
       <div class="card-body p-5 gap-1">
         <h2 id="details-heading" class="font-semibold mb-1">Details</h2>
         <form id="details_form" novalidate method="post" class="grid gap-2"
-              hx-post="{{ request.path }}" hx-trigger="change, submit"
+              hx-post="{{ request.path }}" hx-trigger="change"
+              hx-on:submit="event.preventDefault()"
               hx-select="#details_form" hx-swap="outerMorph" hx-sync="body:queue all">
           {{ csrf_input }}
           {{ details }}
