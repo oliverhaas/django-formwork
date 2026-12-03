@@ -1577,7 +1577,10 @@ named <code>form</code> takes that property over.</p>
 <li><code>hx-on:submit="event.preventDefault()"</code> keeps Enter from loading the page.
   The browser submits a form with one text field when the user presses Enter,
   and before the submit it fires the change event that saves the edit. With
-  <code>submit</code> in the trigger, one Enter saves twice.</li>
+  <code>submit</code> in the trigger, one Enter saves twice. For the same reason a submit
+  button in such a form sends nothing on its own: the change event saves the
+  edit when the focus moves to the button, and a click without an edit does
+  nothing.</li>
 <li><code>hx-sync="body:queue all"</code> puts the saves of every form on the page in one
   queue, so they run one at a time in the order of the changes. <code>form.save()</code>
   writes every column of the row, so two saves that run at the same time can
