@@ -1549,31 +1549,35 @@ attributes post the form and morph the answer in.</p>
 </span><span id="__span-12-9"><a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a>    <span class="k">return</span> <span class="n">render</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="s2">"project_edit.html"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"general"</span><span class="p">:</span> <span class="n">general</span><span class="p">,</span> <span class="s2">"extras"</span><span class="p">:</span> <span class="n">extras</span><span class="p">})</span>
 </span></code></pre></div>
 <div class="language-html highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="p">&lt;</span><span class="nt">form</span> <span class="na">id</span><span class="o">=</span><span class="s">"general_form"</span> <span class="na">novalidate</span> <span class="na">class</span><span class="o">=</span><span class="s">"grid gap-2"</span>
-</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>      <span class="na">hx-post</span><span class="o">=</span><span class="s">"{{ request.path }}"</span> <span class="na">hx-trigger</span><span class="o">=</span><span class="s">"change, submit"</span>
-</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>      <span class="na">hx-select</span><span class="o">=</span><span class="s">"#general_form"</span> <span class="na">hx-swap</span><span class="o">=</span><span class="s">"outerMorph"</span> <span class="na">hx-sync</span><span class="o">=</span><span class="s">"body:queue all"</span><span class="p">&gt;</span>
-</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>  {% csrf_token %}
-</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>  <span class="p">&lt;</span><span class="nt">input</span> <span class="na">type</span><span class="o">=</span><span class="s">"hidden"</span> <span class="na">name</span><span class="o">=</span><span class="s">"section"</span> <span class="na">value</span><span class="o">=</span><span class="s">"general"</span><span class="p">&gt;</span>
-</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>  {{ general }}
-</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="p">&lt;/</span><span class="nt">form</span><span class="p">&gt;</span>
-</span><span id="__span-13-8"><a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="p">&lt;</span><span class="nt">form</span> <span class="na">id</span><span class="o">=</span><span class="s">"extras_form"</span> <span class="na">novalidate</span> <span class="na">class</span><span class="o">=</span><span class="s">"grid gap-2"</span>
-</span><span id="__span-13-9"><a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a>      <span class="na">hx-post</span><span class="o">=</span><span class="s">"{{ request.path }}"</span> <span class="na">hx-trigger</span><span class="o">=</span><span class="s">"change, submit"</span>
-</span><span id="__span-13-10"><a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a>      <span class="na">hx-select</span><span class="o">=</span><span class="s">"#extras_form"</span> <span class="na">hx-swap</span><span class="o">=</span><span class="s">"outerMorph"</span> <span class="na">hx-sync</span><span class="o">=</span><span class="s">"body:queue all"</span><span class="p">&gt;</span>
-</span><span id="__span-13-11"><a id="__codelineno-13-11" name="__codelineno-13-11" href="#__codelineno-13-11"></a>  {% csrf_token %}
-</span><span id="__span-13-12"><a id="__codelineno-13-12" name="__codelineno-13-12" href="#__codelineno-13-12"></a>  <span class="p">&lt;</span><span class="nt">input</span> <span class="na">type</span><span class="o">=</span><span class="s">"hidden"</span> <span class="na">name</span><span class="o">=</span><span class="s">"section"</span> <span class="na">value</span><span class="o">=</span><span class="s">"extras"</span><span class="p">&gt;</span>
-</span><span id="__span-13-13"><a id="__codelineno-13-13" name="__codelineno-13-13" href="#__codelineno-13-13"></a>  {{ extras }}
-</span><span id="__span-13-14"><a id="__codelineno-13-14" name="__codelineno-13-14" href="#__codelineno-13-14"></a><span class="p">&lt;/</span><span class="nt">form</span><span class="p">&gt;</span>
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>      <span class="na">hx-post</span><span class="o">=</span><span class="s">"{{ request.path }}"</span> <span class="na">hx-trigger</span><span class="o">=</span><span class="s">"change"</span>
+</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>      <span class="na">hx-on:submit</span><span class="o">=</span><span class="s">"event.preventDefault()"</span>
+</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>      <span class="na">hx-select</span><span class="o">=</span><span class="s">"#general_form"</span> <span class="na">hx-swap</span><span class="o">=</span><span class="s">"outerMorph"</span> <span class="na">hx-sync</span><span class="o">=</span><span class="s">"body:queue all"</span><span class="p">&gt;</span>
+</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>  {% csrf_token %}
+</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>  <span class="p">&lt;</span><span class="nt">input</span> <span class="na">type</span><span class="o">=</span><span class="s">"hidden"</span> <span class="na">name</span><span class="o">=</span><span class="s">"section"</span> <span class="na">value</span><span class="o">=</span><span class="s">"general"</span><span class="p">&gt;</span>
+</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>  {{ general }}
+</span><span id="__span-13-8"><a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="p">&lt;/</span><span class="nt">form</span><span class="p">&gt;</span>
+</span><span id="__span-13-9"><a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a><span class="p">&lt;</span><span class="nt">form</span> <span class="na">id</span><span class="o">=</span><span class="s">"extras_form"</span> <span class="na">novalidate</span> <span class="na">class</span><span class="o">=</span><span class="s">"grid gap-2"</span>
+</span><span id="__span-13-10"><a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a>      <span class="na">hx-post</span><span class="o">=</span><span class="s">"{{ request.path }}"</span> <span class="na">hx-trigger</span><span class="o">=</span><span class="s">"change"</span>
+</span><span id="__span-13-11"><a id="__codelineno-13-11" name="__codelineno-13-11" href="#__codelineno-13-11"></a>      <span class="na">hx-on:submit</span><span class="o">=</span><span class="s">"event.preventDefault()"</span>
+</span><span id="__span-13-12"><a id="__codelineno-13-12" name="__codelineno-13-12" href="#__codelineno-13-12"></a>      <span class="na">hx-select</span><span class="o">=</span><span class="s">"#extras_form"</span> <span class="na">hx-swap</span><span class="o">=</span><span class="s">"outerMorph"</span> <span class="na">hx-sync</span><span class="o">=</span><span class="s">"body:queue all"</span><span class="p">&gt;</span>
+</span><span id="__span-13-13"><a id="__codelineno-13-13" name="__codelineno-13-13" href="#__codelineno-13-13"></a>  {% csrf_token %}
+</span><span id="__span-13-14"><a id="__codelineno-13-14" name="__codelineno-13-14" href="#__codelineno-13-14"></a>  <span class="p">&lt;</span><span class="nt">input</span> <span class="na">type</span><span class="o">=</span><span class="s">"hidden"</span> <span class="na">name</span><span class="o">=</span><span class="s">"section"</span> <span class="na">value</span><span class="o">=</span><span class="s">"extras"</span><span class="p">&gt;</span>
+</span><span id="__span-13-15"><a id="__codelineno-13-15" name="__codelineno-13-15" href="#__codelineno-13-15"></a>  {{ extras }}
+</span><span id="__span-13-16"><a id="__codelineno-13-16" name="__codelineno-13-16" href="#__codelineno-13-16"></a><span class="p">&lt;/</span><span class="nt">form</span><span class="p">&gt;</span>
 </span></code></pre></div>
 <p>Give the hidden input another name than <code>form</code>. htmx finds the form it posts
 through the <code>form</code> property of the element, and on a form element an input
 named <code>form</code> takes that property over.</p>
 <p>The attributes decide what reaches the database:</p>
 <ul>
-<li><code>hx-trigger="change, submit"</code> saves each change when the user commits it.
+<li><code>hx-trigger="change"</code> saves each change when the user commits it.
   A change event comes once per edit, so it needs no delay. A trigger on
   <code>input</code> saves while the user types and needs one, for example
-  <code>input changed delay:500ms</code>. The browser submits a form with one text field
-  when the user presses Enter, and with <code>submit</code> in the trigger htmx sends that
-  submit as a save instead of a page load.</li>
+  <code>input changed delay:500ms</code>.</li>
+<li><code>hx-on:submit="event.preventDefault()"</code> keeps Enter from loading the page.
+  The browser submits a form with one text field when the user presses Enter,
+  and before the submit it fires the change event that saves the edit. With
+  <code>submit</code> in the trigger, one Enter saves twice.</li>
 <li><code>hx-sync="body:queue all"</code> puts the saves of every form on the page in one
   queue, so they run one at a time in the order of the changes. <code>form.save()</code>
   writes every column of the row, so two saves that run at the same time can
