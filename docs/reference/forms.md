@@ -392,7 +392,10 @@ The attributes decide what reaches the database:
 - `hx-on:submit="event.preventDefault()"` keeps Enter from loading the page.
   The browser submits a form with one text field when the user presses Enter,
   and before the submit it fires the change event that saves the edit. With
-  `submit` in the trigger, one Enter saves twice.
+  `submit` in the trigger, one Enter saves twice. For the same reason a submit
+  button in such a form sends nothing on its own: the change event saves the
+  edit when the focus moves to the button, and a click without an edit does
+  nothing.
 - `hx-sync="body:queue all"` puts the saves of every form on the page in one
   queue, so they run one at a time in the order of the changes. `form.save()`
   writes every column of the row, so two saves that run at the same time can
