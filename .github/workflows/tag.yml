@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
 
+# A push during a release waits for its tag, then finds the version tagged and does nothing.
+concurrency:
+  group: tag-and-publish
+  cancel-in-progress: false
+
 jobs:
   check-version:
     runs-on: ubuntu-latest
