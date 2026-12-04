@@ -37,9 +37,7 @@ Repository = "https://github.com/oliverhaas/django-formwork.git"
 Changelog = "https://oliverhaas.github.io/django-formwork/reference/changelog/"
 
 [project.optional-dependencies]
-admin = [
-    "django-filter>=25.1",
-]
+admin = ["django-filter>=25.1"]
 
 [dependency-groups]
 dev = [
