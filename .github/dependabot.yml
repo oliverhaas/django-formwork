@@ -23,6 +23,12 @@ updates:
         dependency-type: "development"
       production-dependencies:
         dependency-type: "production"
+      # Groups without applies-to cover version updates only. Without this group, each security
+      # update opens a pull request of its own.
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   # htmx.org and alpinejs get a pull request each: AdminSite's default script URLs must name the
   # new version before the tests pass.
@@ -42,6 +48,12 @@ updates:
           - "tailwindcss"
           - "@tailwindcss/*"
           - "daisyui"
+      # Groups without applies-to cover version updates only. Without this group, each security
+      # update opens a pull request of its own.
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: "github-actions"
     directory: "/"
