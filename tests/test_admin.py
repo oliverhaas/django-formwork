@@ -290,6 +290,16 @@ def test_login_page_redirects_a_signed_in_user(admin_client):
     assert response["Location"] == reverse("admin:index")
 
 
+def test_login_works_behind_the_login_required_middleware(client, django_user_model, settings):
+    settings.MIDDLEWARE = [*settings.MIDDLEWARE, "django.contrib.auth.middleware.LoginRequiredMiddleware"]
+    settings.LOGIN_URL = "admin:login"
+    django_user_model.objects.create_user("ada", password="pw-12345", is_staff=True)
+
+    assert client.get(reverse("admin:login")).status_code == 200
+    client.post(reverse("admin:login"), {"username": "ada", "password": "pw-12345"})
+    assert client.get(reverse("admin:index")).status_code == 200
+
+
 @pytest.mark.parametrize(
     "params",
     [

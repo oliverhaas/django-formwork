@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- In a project with Django's `LoginRequiredMiddleware`, the admin's login page
+  sent a signed-out visitor to `LOGIN_URL`, so nobody could log in to the
+  admin, and a `LOGIN_URL` that named the admin's login redirected in a loop.
+  The login page now opens without a login, as in Django's admin.
+
 ## 0.1.0 (2026-12-03)
 
 ### Breaking changes
