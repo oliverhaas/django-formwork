@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- In a `Select`, `SelectMultiple` or server-searched `ComboBox` with a search
+  field, the options and the search field grew by the width of the scrollbar
+  when a search left fewer results than fill the list. The list now reserves
+  its scrollbar gutter, like the page, so nothing moves as results come and go.
+  A short list without a search keeps both edges even.
+
 ## 0.1.1 (2026-12-06)
 
 ### Fixed
