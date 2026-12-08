@@ -84,7 +84,7 @@ def test_attribute_search_swaps_in_rows_beyond_the_seeded_page(dropdowns_page):
 
 
 @pytest.mark.parametrize(("name", "gutter"), [("brand", "auto"), ("city", "stable"), ("cities", "stable")])
-def test_a_searchable_list_reserves_its_scrollbar_gutter(dropdowns_page, name, gutter):
+def test_a_list_that_scrolls_reserves_its_scrollbar_gutter(dropdowns_page, name, gutter):
     """Rows and search keep their width whether the results scroll or not."""
     panel = _open(dropdowns_page, f"id_{name}")
     expect(panel).to_have_css("scrollbar-gutter", gutter)

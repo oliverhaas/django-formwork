@@ -1249,6 +1249,24 @@ def test_combo_box_list_grows_back_when_the_typed_text_goes(combobox_page):
 
 
 @pytest.mark.e2e
+@pytest.mark.parametrize(
+    ("name", "typed", "gutter"), [("food_grouped", "Pizza", "stable"), ("language_single", "Go", "auto")]
+)
+def test_combo_box_reserves_the_gutter_of_a_list_that_scrolls(combobox_page, name, typed, gutter):
+    """A list that opens filtered keeps the gutter it scrolls with unfiltered, so its rows keep their width."""
+    from playwright.sync_api import expect
+
+    inp = combobox_page.locator(f"#id_{name}")
+    panel = combobox_page.locator(f"#id_{name}_wrapper [x-ref=panel]")
+    inp.fill(typed)
+    combobox_page.locator("#id_language_icons").focus()
+    expect(panel).to_be_hidden()
+    inp.focus()
+    expect(panel.locator("button[data-value]:visible")).to_have_count(1)
+    expect(panel).to_have_css("scrollbar-gutter", gutter)
+
+
+@pytest.mark.e2e
 def test_combo_box_multiple_chip_shows_the_icon_of_its_suggestion(combobox_page):
     """A picked suggestion's chip shows its icon; a typed value without a suggestion has none."""
     from playwright.sync_api import expect

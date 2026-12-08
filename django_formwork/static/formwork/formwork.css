@@ -1480,23 +1480,17 @@ details.dropdown.formwork-select > .dropdown-content,
     max-width: min(26rem, calc(100vw - 2rem));
 }
 
-/* A list with a search scrolls until a search shortens it.  It reserves
-   the scrollbar gutter, like the page, so the rows and the search field
-   keep their width when the scrollbar goes.  A list without a search never
-   changes length and keeps both edges even. */
-details.dropdown.formwork-select-multiple[data-show-search="true"] > .dropdown-content,
-details.dropdown.formwork-select[data-show-search="true"] > .dropdown-content,
-.dropdown.formwork-combobox[data-has-search-url="true"] > .dropdown-content {
-    scrollbar-gutter: stable;
-}
-
 /* A list that the server searches gets its options after it opens, so its
    width cannot follow them: it takes a fixed one, never narrower than the
-   trigger, and long options wrap. */
+   trigger, and long options wrap.  Its first page scrolls, so it reserves
+   the scrollbar gutter, like the page: the rows and the search field keep
+   their width when a search leaves fewer results.  A list that filters in
+   the browser gets the gutter from setDropDirection() when it scrolls. */
 details.dropdown.formwork-select-multiple[data-has-search-url="true"] > .dropdown-content,
 details.dropdown.formwork-select[data-has-search-url="true"] > .dropdown-content,
 .dropdown.formwork-combobox[data-has-search-url="true"] > .dropdown-content {
     width: 20rem;
+    scrollbar-gutter: stable;
 }
 
 /* ComboBox: position the dropdown below the input.

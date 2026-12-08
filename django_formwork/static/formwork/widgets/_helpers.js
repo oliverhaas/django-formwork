@@ -159,6 +159,19 @@ const borderHeight = (el) => {
   return parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
 };
 
+// The panel's height with no row filtered out. The rows that syncRows() hid
+// show for the measurement and hide again before the next paint.
+const unfilteredHeight = (panel, list) => {
+  const hidden = [...list.children].filter(
+    (row) => ("label" in row.dataset || "group" in row.dataset) && row.style.display === "none",
+  );
+  for (const row of hidden) row.style.removeProperty("display");
+  const height = panel.scrollHeight + borderHeight(panel);
+  for (const row of hidden) row.style.display = "none";
+  list._formworkRows?.takeRecords();
+  return height;
+};
+
 let anchorSeq = 0;
 
 const FOCUSABLE = "input, button, select, textarea, a[href], summary, [tabindex]";
@@ -367,6 +380,7 @@ const baseData = () => ({
   hasError: false,
   _unfollow: null,
   _panelWidth: 0,
+  _scrollsUnfiltered: null,
 
   // The panel's height cap, the height below which it flips up, whether it is
   // at least as wide as its trigger, and whether it keeps the width it opened
@@ -495,6 +509,16 @@ const baseData = () => ({
     const rect = this.anchor.getBoundingClientRect();
     // Width first: it decides how the options wrap, so the measured height.
     if (!supportsAnchor && this.panelMatchesTrigger) panel.style.minWidth = `${rect.width}px`;
+    // A list that scrolls when nothing filters it reserves the scrollbar's
+    // gutter, like the page, so the rows keep their width while a filter
+    // shortens it. Decided once an open, before the kept width, which the
+    // gutter is part of. A searched list gets its rows after the open, and
+    // the stylesheet reserves its gutter.
+    const list = this.$refs.options;
+    if (this._scrollsUnfiltered === null && list && !this.hasSearchUrl) {
+      this._scrollsUnfiltered = unfilteredHeight(panel, list) > this.panelMaxHeight;
+    }
+    if (this._scrollsUnfiltered) panel.style.scrollbarGutter = "stable";
     // An open list keeps the width it opened with, so the options that a search
     // filters out or brings in wrap instead of resizing it. A morph strips the
     // inline width, and the next placement puts it back.
@@ -553,6 +577,8 @@ const baseData = () => ({
     if (panel?.matches(":popover-open")) panel.hidePopover();
     this._panelWidth = 0;
     panel?.style.removeProperty("width");
+    this._scrollsUnfiltered = null;
+    panel?.style.removeProperty("scrollbar-gutter");
   },
 
   // The toggle event runs after the browser can paint the open panel, so the
