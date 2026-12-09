@@ -1,8 +1,17 @@
 {#- The pieces of the admin's cards. taskmanager/figures.py builds what they take. #}
 
-{#- A Chart.js chart (taskmanager/charts.js): the config as JSON, a name for a screen reader, and classes that give it a height. #}
+{#- A Chart.js chart (taskmanager/charts.js): the config as JSON, a name for a screen reader, and classes that give it a height.
+    Its tooltip is HTML: charts.js fills in the title, a row per series and the note, and places it. #}
 {% macro chart(config, label, classes="h-48") -%}
-<div x-data="chart" data-chart="{{ config }}" role="img" aria-label="{{ label }}" class="relative {{ classes }}"></div>
+<div class="relative {{ classes }}">
+  <div x-data="chart" data-chart="{{ config }}" role="img" aria-label="{{ label }}" class="absolute inset-0"></div>
+  <div data-chart-tip hidden class="pointer-events-none absolute top-0 left-0 z-10 min-w-36 rounded-box border border-base-300 bg-base-100 px-3 py-2.5 text-xs text-base-content shadow-lg" aria-hidden="true">
+    <div class="flex items-baseline justify-between gap-4 font-medium"><span data-title></span><span data-total class="tabular-nums"></span></div>
+    <div data-rows class="mt-2 grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-1.5"></div>
+    <template><span data-key class="w-3 border-t-2"></span><span data-label class="text-base-content/70"></span><span data-value class="ps-4 text-end font-semibold tabular-nums"></span></template>
+    <p data-note class="mt-2 border-t border-base-300 pt-2 text-base-content/60"></p>
+  </div>
+</div>
 {%- endmacro %}
 
 {#- A tile of a card: a figure(). #}
