@@ -380,7 +380,7 @@ const baseData = () => ({
   hasError: false,
   _unfollow: null,
   _panelWidth: 0,
-  _scrollsUnfiltered: null,
+  _unfilteredHeight: null,
 
   // The panel's height cap, the height below which it flips up, whether it is
   // at least as wide as its trigger, and whether it keeps the width it opened
@@ -475,12 +475,17 @@ const baseData = () => ({
     // A morph syncs attributes back to the server HTML, which carries none
     // of the inline styles: the anchor name and the placement get stripped.
     // Re-assert them; the observer runs before the next paint, so an open
-    // panel never renders unplaced.
+    // panel never renders unplaced. The same holds for a panel that x-show
+    // shows on the frame after the open: the placement waits for its box.
+    // Until then there is nothing to place, and apply() must not run, or its
+    // writes call the observer again before x-show ever gets the frame.
     const observer = new MutationObserver(() => {
       const intact =
         panel.getAttribute("popover") === "manual" &&
         (!supportsAnchor || (root.style.anchorName && panel.style.positionAnchor)) &&
-        (!this.isOpen || (panel.matches(":popover-open") && panel.style.maxHeight));
+        (!this.isOpen ||
+          !panel.getClientRects().length ||
+          (panel.matches(":popover-open") && panel.style.maxHeight));
       if (intact) return;
       apply();
       this.reposition();
@@ -492,10 +497,27 @@ const baseData = () => ({
     panel._formworkPopoverObserver = observer;
   },
 
+  // Whether the panel drops up from the trigger at rect, and the height it is
+  // capped at there. Down is the default. Flip up only when the room below is
+  // too cramped and above holds more.
+  dropFor(rect) {
+    const panel = this.$refs.panel;
+    const reserved = PANEL_OFFSET + VIEWPORT_MARGIN;
+    const below = window.innerHeight - rect.bottom - reserved;
+    const above = rect.top - reserved;
+    // A searched list arrives after the open.
+    // scrollHeight is the padding box; max-height caps the border box.
+    const measured = panel.scrollHeight + borderHeight(panel);
+    const wanted = this.hasSearchUrl ? this.panelMaxHeight : Math.min(measured, this.panelMaxHeight);
+    const up = below < Math.min(wanted, this.panelUsableHeight) && above > below;
+    // The cap is the room, not the list's height now: a list placed while a
+    // filter hides most of it grows back when the filter clears.
+    return { up, cap: Math.max(Math.min(this.panelMaxHeight, up ? above : below), 0) };
+  },
+
   // The panel is a popover: the top layer escapes any clipping ancestor, such
-  // as a modal body. Down is the default. Flip up only when the room below is
-  // too cramped and above holds more, then cap the height so the panel stays
-  // on screen.
+  // as a modal body. It drops where dropFor() says, with its height capped so
+  // it stays on screen.
   setDropDirection() {
     const panel = this.$refs.panel;
     if (!panel?.isConnected || !supportsPopover) return;
@@ -506,19 +528,27 @@ const baseData = () => ({
         return;
       }
     }
+    // x-show shows the panel on the next frame, which can come after the open
+    // calls this. A panel with no box has nothing to measure; anchorPanel()
+    // places it when x-show's style change comes.
+    if (!panel.getClientRects().length) return;
     const rect = this.anchor.getBoundingClientRect();
     // Width first: it decides how the options wrap, so the measured height.
     if (!supportsAnchor && this.panelMatchesTrigger) panel.style.minWidth = `${rect.width}px`;
     // A list that scrolls when nothing filters it reserves the scrollbar's
     // gutter, like the page, so the rows keep their width while a filter
-    // shortens it. Decided once an open, before the kept width, which the
-    // gutter is part of. A searched list gets its rows after the open, and
-    // the stylesheet reserves its gutter.
+    // shortens it. It scrolls past the height cap, which the room on screen
+    // can lower. Its height is measured once an open, and the gutter first
+    // set before the kept width, which the gutter is part of. A searched list
+    // gets its rows after the open, and the stylesheet reserves its gutter.
     const list = this.$refs.options;
-    if (this._scrollsUnfiltered === null && list && !this.hasSearchUrl) {
-      this._scrollsUnfiltered = unfilteredHeight(panel, list) > this.panelMaxHeight;
+    const reserveGutter = (cap) => {
+      if (this._unfilteredHeight !== null && this._unfilteredHeight > cap) panel.style.scrollbarGutter = "stable";
+    };
+    if (this._unfilteredHeight === null && list && !this.hasSearchUrl) {
+      this._unfilteredHeight = unfilteredHeight(panel, list);
+      reserveGutter(this.dropFor(rect).cap);
     }
-    if (this._scrollsUnfiltered) panel.style.scrollbarGutter = "stable";
     // An open list keeps the width it opened with, so the options that a search
     // filters out or brings in wrap instead of resizing it. A morph strips the
     // inline width, and the next placement puts it back.
@@ -526,18 +556,11 @@ const baseData = () => ({
       this._panelWidth ||= Math.ceil(panel.getBoundingClientRect().width);
       panel.style.width = `${this._panelWidth}px`;
     }
-    const reserved = PANEL_OFFSET + VIEWPORT_MARGIN;
-    const below = window.innerHeight - rect.bottom - reserved;
-    const above = rect.top - reserved;
-    // A searched list arrives after the open.
-    // scrollHeight is the padding box; max-height caps the border box.
-    const measured = panel.scrollHeight + borderHeight(panel);
-    const wanted = this.hasSearchUrl ? this.panelMaxHeight : Math.min(measured, this.panelMaxHeight);
-    this.dropUp = below < Math.min(wanted, this.panelUsableHeight) && above > below;
-    const room = this.dropUp ? above : below;
-    // The cap is the room, not the list's height now: a list placed while a
-    // filter hides most of it grows back when the filter clears.
-    panel.style.maxHeight = `${Math.max(Math.min(this.panelMaxHeight, room), 0)}px`;
+    const { up, cap } = this.dropFor(rect);
+    this.dropUp = up;
+    panel.style.maxHeight = `${cap}px`;
+    // The room can shrink while the list is open, on a scroll of the page.
+    reserveGutter(cap);
     if (supportsAnchor) {
       panel.style.positionArea = `${this.dropUp ? "block-start" : "block-end"} span-inline-end`;
       return;
@@ -577,8 +600,10 @@ const baseData = () => ({
     if (panel?.matches(":popover-open")) panel.hidePopover();
     this._panelWidth = 0;
     panel?.style.removeProperty("width");
-    this._scrollsUnfiltered = null;
+    this._unfilteredHeight = null;
     panel?.style.removeProperty("scrollbar-gutter");
+    // Without a cap the next open counts as unplaced until it is placed.
+    panel?.style.removeProperty("max-height");
   },
 
   // The toggle event runs after the browser can paint the open panel, so the

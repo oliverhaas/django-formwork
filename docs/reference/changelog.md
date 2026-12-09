@@ -9,6 +9,11 @@
   typed text left fewer results than fill the list. The list now reserves its
   scrollbar gutter, like the page, so nothing moves as results come and go. A
   list short enough not to scroll keeps both edges even.
+- A `ComboBox` or a date, time, date-time, date-range or color picker
+  sometimes placed its panel before the panel showed. Near the bottom of the
+  window such a panel then opened down into too little room instead of
+  flipping up, and a `ComboBox` list stayed as narrow as its field instead of
+  growing for a long suggestion. The panel is now placed after it shows.
 
 ## 0.1.1 (2026-12-06)
 
