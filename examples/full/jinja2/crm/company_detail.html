@@ -1,0 +1,32 @@
+{% extends "formwork/base_site.html" %}
+{% set title = company.name %}
+{% set subtitle %}{{ company.get_industry_display() }}{% if company.city %} · {{ company.city }}{% endif %}{% if company.account_manager %} · looked after by {% if company.account_manager == me %}you{% else %}{{ company.account_manager.name }}{% endif %}{% endif %}{% endset %}
+
+{% block breadcrumbs %}
+<li><a href="{{ url('company_list') }}">Companies</a></li>
+<li><span aria-current="page">{{ company.name }}</span></li>
+{% endblock %}
+
+{% block actions %}
+{% if request.user.is_staff %}
+<a href="{{ url('admin:crm_company_change', company.pk) }}" class="btn gap-2 max-sm:btn-square">
+  <i class="icon icon-shield size-4"></i><span class="max-sm:sr-only">Open in admin</span>
+</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+{#- The whole profile in one form, a line per field: as_compact() fills two columns once the card is wide enough. #}
+<form method="post" novalidate data-formwork-dirty>
+  {{ csrf_input }}
+  <div class="card bg-base-100 border border-base-300">
+    <div class="px-6 py-5 sm:px-8">{{ form.as_compact() }}</div>
+    <div class="flex flex-wrap items-center gap-2 rounded-b-box border-t border-base-300 bg-base-200/50 px-6 py-4 sm:px-8">
+      <button type="submit" class="btn btn-primary gap-2">
+        <i class="icon icon-check size-4"></i> Save
+      </button>
+      <a href="{{ url('company_list') }}" class="btn btn-ghost">Cancel</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

@@ -1,3 +1,4 @@
+from crm import views as crm_views
 from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import include, path
@@ -20,6 +21,8 @@ app_patterns = [
     path("tasks/<int:pk>/delete/", views.task_delete, name="task_delete"),
     path("wizard/", views.wizard, name="wizard"),
     path("wizard/confirm/", views.wizard_confirm, name="wizard_confirm"),
+    path("companies/", crm_views.company_list, name="company_list"),
+    path("companies/<int:pk>/", crm_views.company_detail, name="company_detail"),
     path("settings/", views.settings_page, name="settings"),
 ]
 

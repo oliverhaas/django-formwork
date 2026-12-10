@@ -1,0 +1,60 @@
+{% extends "formwork/base_site.html" %}
+{% set title = "Companies" %}
+{% set subtitle = page.paginator.count ~ " customers and prospects" %}
+
+{% block content %}
+<div class="card bg-base-100 border border-base-300">
+  {% if page.object_list %}
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Tier</th>
+            <th class="max-md:hidden">Industry</th>
+            <th class="max-sm:hidden">City</th>
+            <th class="max-lg:hidden">Account manager</th>
+            <th class="max-lg:hidden">Renewal</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for company in page.object_list %}
+            <tr class="hover:bg-base-200/60">
+              <td class="max-w-64"><a href="{{ url('company_detail', company.pk) }}" class="block truncate font-medium hover:underline" title="{{ company.name }}">{{ company.name }}</a></td>
+              <td><span class="badge badge-sm {{ company.TIER_COLORS[company.tier]|badge }} whitespace-nowrap">{{ company.get_tier_display() }}</span></td>
+              <td class="max-md:hidden">{{ company.get_industry_display() }}</td>
+              <td class="max-sm:hidden">{{ company.city }}</td>
+              <td class="max-lg:hidden">{{ company.account_manager.name if company.account_manager else "" }}</td>
+              <td class="max-lg:hidden tabular-nums">{{ company.renewal_date|date("M j, Y") if company.renewal_date else "" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page.has_other_pages() %}
+      <nav class="flex items-center justify-between gap-2 rounded-b-box border-t border-base-300 px-5 py-3 text-sm" aria-label="Pages">
+        <span class="text-base-content/60 tabular-nums">{{ page.start_index() }}–{{ page.end_index() }} of {{ page.paginator.count }}</span>
+        <div class="join">
+          {% if page.has_previous() %}
+            <a href="?page={{ page.previous_page_number() }}" class="join-item btn btn-sm" aria-label="Previous page"><i class="icon icon-chevron-left size-4" aria-hidden="true"></i></a>
+          {% else %}
+            <button type="button" class="join-item btn btn-sm" disabled aria-label="Previous page"><i class="icon icon-chevron-left size-4" aria-hidden="true"></i></button>
+          {% endif %}
+          <span class="join-item btn btn-sm pointer-events-none tabular-nums">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+          {% if page.has_next() %}
+            <a href="?page={{ page.next_page_number() }}" class="join-item btn btn-sm" aria-label="Next page"><i class="icon icon-chevron-right size-4" aria-hidden="true"></i></a>
+          {% else %}
+            <button type="button" class="join-item btn btn-sm" disabled aria-label="Next page"><i class="icon icon-chevron-right size-4" aria-hidden="true"></i></button>
+          {% endif %}
+        </div>
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="card-body items-center text-center py-16">
+      <i class="icon icon-building size-10 text-base-content/30" aria-hidden="true"></i>
+      <h2 class="font-semibold mt-2">No companies yet</h2>
+      <p class="text-sm text-base-content/60">Run <code>manage.py seed</code>, or add one in the admin.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

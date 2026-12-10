@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import random
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 
 from django.utils import timezone
 from taskmanager import sample_data as fake
@@ -49,6 +50,66 @@ FOLLOW_UPS = [
 ]
 
 
+# Per country: the legal form, the phone prefix, the time zones and the currency.
+LOCALE = {
+    "de": ("GmbH", "+49", ["Europe/Berlin"], "EUR"),
+    "gb": ("Ltd", "+44", ["Europe/London"], "GBP"),
+    "fr": ("SAS", "+33", ["Europe/Berlin"], "EUR"),
+    "nl": ("B.V.", "+31", ["Europe/Berlin"], "EUR"),
+    "se": ("AB", "+46", ["Europe/Berlin"], "EUR"),
+    "es": ("S.L.", "+34", ["Europe/Berlin"], "EUR"),
+    "it": ("S.r.l.", "+39", ["Europe/Berlin"], "EUR"),
+    "pl": ("Sp. z o.o.", "+48", ["Europe/Berlin"], "EUR"),
+    "us": ("Inc.", "+1", ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles"], "USD"),
+    "ca": ("Inc.", "+1", ["America/New_York", "America/Los_Angeles"], "USD"),
+    "jp": ("K.K.", "+81", ["Asia/Tokyo"], "USD"),
+    "au": ("Pty Ltd", "+61", ["Australia/Sydney"], "USD"),
+}
+EU = {"de", "fr", "nl", "se", "es", "it", "pl"}
+
+
+def new_company(rng: random.Random, name: str, managers: list[Member]) -> Company:
+    country = rng.choice(list(fake.CITIES))
+    legal_form, prefix, zones, currency = LOCALE[country]
+    domain = f"{name.split(maxsplit=1)[0].lower()}{rng.randint(1, 99)}.example"
+    created_at = fake.moment(rng, 1100)
+    customer_since = fake.day(rng, (timezone.now() - created_at).days) if rng.random() < 0.6 else None
+    renewal_date = fake.day(rng, 0, 365) if customer_since else None
+    tier = rng.choices(list(Company.Tier), weights=[6, 3, 2, 1])[0] if customer_since else Company.Tier.STANDARD
+    return Company(
+        name=name,
+        legal_name=f"{name} {legal_form}" if rng.random() < 0.8 else "",
+        website=f"https://{domain}" if rng.random() < 0.85 else "",
+        industry=rng.choice(list(Company.Industry)),
+        size=rng.choices(list(Company.Size), weights=[3, 5, 4, 2, 1])[0],
+        founded=rng.randint(1952, 2023) if rng.random() < 0.8 else None,
+        tier=tier,
+        source=rng.choice(list(Company.Source)) if rng.random() < 0.75 else "",
+        email=f"hello@{domain}" if rng.random() < 0.8 else "",
+        phone=f"{prefix} {rng.randint(10, 99)} {rng.randint(100000, 9999999)}" if rng.random() < 0.8 else "",
+        street=f"{rng.choice(fake.STREETS)} {rng.randint(1, 180)}",
+        postal_code=str(rng.randint(10000, 99999)),
+        city=rng.choice(fake.CITIES[country]),
+        country=country,
+        time_zone=rng.choice(zones),
+        registration_number=f"{country.upper()}-{rng.randint(100000, 999999)}" if rng.random() < 0.7 else "",
+        vat_id=f"{'GB' if country == 'gb' else country.upper()}{rng.randint(100000000, 999999999)}"
+        if country in EU | {"gb"} and rng.random() < 0.8
+        else "",
+        billing_email=f"billing@{domain}" if rng.random() < 0.5 else "",
+        currency=currency,
+        payment_terms=rng.choices(list(Company.PaymentTerms), weights=[1, 2, 5, 2])[0],
+        credit_limit=Decimal(rng.choice([5, 10, 25, 50, 100, 250]) * 1000) if customer_since else None,
+        annual_revenue=fake.money(rng, 2e5, 9e7) if rng.random() < 0.7 else None,
+        account_manager=rng.choice(managers) if rng.random() < 0.9 else None,
+        customer_since=customer_since,
+        renewal_date=renewal_date,
+        do_not_contact=rng.random() < 0.05,
+        created_at=created_at,
+        notes=fake.paragraphs(rng, 1) if rng.random() < 0.3 else "",
+    )
+
+
 def clear() -> None:
     FollowUp.objects.all().delete()
     Activity.objects.all().delete()
@@ -63,23 +124,14 @@ def seed(rng: random.Random, scale: float) -> str:
     names: set[str] = set()
     while len(names) < fake.scaled(80, scale):
         names.add(fake.company_name(rng))
-    companies = []
-    for name in sorted(names):
-        companies.append(
-            Company(
-                name=name,
-                website=f"https://{name.split()[0].lower()}{rng.randint(1, 99)}.example" if rng.random() < 0.85 else "",
-                industry=rng.choice(list(Company.Industry)),
-                size=rng.choices(list(Company.Size), weights=[3, 5, 4, 2, 1])[0],
-                country=rng.choice(list(fake.CITIES)),
-                account_manager=rng.choice(managers) if rng.random() < 0.9 else None,
-                annual_revenue=fake.money(rng, 2e5, 9e7) if rng.random() < 0.7 else None,
-                created_at=fake.moment(rng, 1100),
-                notes=fake.paragraphs(rng, 1) if rng.random() < 0.3 else "",
-            )
-        )
-    Company.objects.bulk_create(companies)
+    Company.objects.bulk_create(new_company(rng, name, managers) for name in sorted(names))
     companies = list(Company.objects.all())
+    # A few subsidiaries, each under a company that has none above it.
+    parents = rng.sample(companies, max(1, len(companies) // 12))
+    subsidiaries = rng.sample([c for c in companies if c not in parents], max(1, len(companies) // 8))
+    for subsidiary in subsidiaries:
+        subsidiary.parent = rng.choice(parents)
+    Company.objects.bulk_update(subsidiaries, ["parent"])
 
     contacts = []
     emails: set[str] = set()

@@ -49,13 +49,51 @@ class ActivityInline(admin.StackedInline):
 @admin.register(Company)
 class CompanyAdmin(admin.ModelAdmin):
     icon = "building"
-    list_display = ["name", "industry", "size", "country", "account_manager", "contact_count", "open_deals"]
-    list_filter = ["industry", "size", "country", "account_manager"]
-    search_fields = ["name", "website", "contacts__email"]
+    list_display = ["name", "tier", "industry", "size", "country", "account_manager", "contact_count", "open_deals"]
+    list_filter = ["tier", "industry", "size", "country", "account_manager"]
+    list_badges = {"tier": Company.TIER_COLORS}
+    search_fields = ["name", "legal_name", "website", "contacts__email"]
     choice_description = ["industry", "country"]
+    autocomplete_fields = ["parent"]
+    readonly_fields = ["created_at"]
+    # Many short values, so each fieldset lists them a line per field with the label beside the value.
     fieldsets = [
-        (None, {"fields": ["name", "website", ("industry", "size"), ("country", "account_manager")]}),
-        ("Finance", {"fields": ["annual_revenue"]}),
+        (
+            None,
+            {
+                "fields": ["name", "legal_name", "website", "industry", "size", "founded", "parent", "tier", "source"],
+                "classes": ["compact"],
+            },
+        ),
+        (
+            "Contact details",
+            {
+                "fields": ["email", "phone", "street", "postal_code", "city", "country", "time_zone"],
+                "classes": ["compact"],
+            },
+        ),
+        (
+            "Billing",
+            {
+                "fields": [
+                    "registration_number",
+                    "vat_id",
+                    "billing_email",
+                    "currency",
+                    "payment_terms",
+                    "credit_limit",
+                    "annual_revenue",
+                ],
+                "classes": ["compact"],
+            },
+        ),
+        (
+            "Account",
+            {
+                "fields": ["account_manager", "customer_since", "renewal_date", "do_not_contact", "created_at"],
+                "classes": ["compact"],
+            },
+        ),
         ("Notes", {"fields": ["notes"], "classes": ["collapse"]}),
     ]
     inlines = [ContactInline, DealInline, FollowUpInline]
