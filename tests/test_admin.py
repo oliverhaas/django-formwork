@@ -815,6 +815,53 @@ def test_a_display_field_of_the_admin_form_shows_with_the_read_only_fields(
     assert len(soup.find_all("span", class_="fieldset-legend", string="Created")) == 1
 
 
+def test_a_compact_fieldset_puts_each_label_beside_its_field(admin_client, catalog, monkeypatch):
+    monkeypatch.setattr(
+        site.get_model_admin(Item),
+        "fieldsets",
+        [(None, {"fields": ["name", ("category", "status"), "created"], "classes": ["compact"]})],
+    )
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "change", catalog.alpha.pk)).content, "html.parser")
+
+    rows = soup.select(".formwork-compact-row")
+    name, category, _status, created = rows
+    assert [row["data-field"] for row in rows] == ["name", "category", "status", "created"]
+    assert name.select_one(".formwork-compact-label label")["for"] == "id_name"
+    assert category.select_one(".formwork-compact-label .formwork-label-links [data-related-popup=add]") is not None
+    assert category.select(".formwork-compact-value .formwork-label-links") == []
+    assert created.select_one(".formwork-compact-label").get_text(strip=True) == "Created"
+
+
+def test_a_compact_fieldset_of_a_stacked_inline_lists_its_fields(admin_client, catalog, monkeypatch):
+    Review.objects.create(item=catalog.alpha, author="Ann", rating=4)
+    monkeypatch.setattr(ReviewInline, "fieldsets", [(None, {"fields": ["author", "rating"], "classes": ["compact"]})])
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "change", catalog.alpha.pk)).content, "html.parser")
+
+    rows = soup.select("#reviews-group .formwork-compact-row")
+    assert [row["data-field"] for row in rows] == ["author", "rating"]
+
+
+def test_a_read_only_choice_shows_the_badge_of_the_list_and_an_empty_value_is_dimmed(
+    admin_client, catalog, monkeypatch
+):
+    monkeypatch.setattr(
+        site.get_model_admin(Item),
+        "fieldsets",
+        [(None, {"fields": ["name", "category", "status", "available_from"], "classes": ["compact"]})],
+    )
+    monkeypatch.setattr(site.get_model_admin(Item), "readonly_fields", ["status", "available_from"])
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "change", catalog.alpha.pk)).content, "html.parser")
+
+    badge = soup.select_one("[data-field=status] .formwork-compact-text .badge")
+    empty = soup.select_one("[data-field=available_from] .formwork-compact-text > span")
+    assert badge.get_text() == "Archived"
+    assert {"badge-sm", "badge-warning"} <= set(badge["class"])
+    assert (empty.get_text(), empty["class"]) == ("-", ["text-base-content/35"])
+
+
 @pytest.mark.parametrize(
     ("codenames", "name"), [(("view_item", "change_item"), "created"), (("view_item",), "name")], ids=["read", "view"]
 )

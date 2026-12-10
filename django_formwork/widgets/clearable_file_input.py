@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from pathlib import PurePosixPath
 from typing import Any
 
 from django import forms
 
-from ._base import _FILE_ICONS, _FILE_ICONS_JSON, _files_selected_text, _ModuleScript, _plural_forms, _UploadHintsMixin
-
-_ICON_BY_EXTENSION = {extension: icon for icon, extensions in _FILE_ICONS.items() for extension in extensions.split()}
+from ._base import _FILE_ICONS_JSON, _files_selected_text, _ModuleScript, _plural_forms, _UploadHintsMixin, file_icon
 
 
 class ClearableFileInput(_UploadHintsMixin, forms.ClearableFileInput):
@@ -43,6 +40,5 @@ class ClearableFileInput(_UploadHintsMixin, forms.ClearableFileInput):
         widget["file_icons"] = _FILE_ICONS_JSON
         if widget["is_initial"]:
             widget["file_name"] = str(value).rsplit("/", 1)[-1]
-            extension = PurePosixPath(widget["file_name"]).suffix[1:].lower()
-            widget["file_icon"] = _ICON_BY_EXTENSION.get(extension, "file")
+            widget["file_icon"] = file_icon(widget["file_name"])
         return context

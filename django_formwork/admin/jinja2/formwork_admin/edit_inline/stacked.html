@@ -34,7 +34,7 @@
     {% for fieldset in admin_form.fieldsets %}
     {% if fieldset.name %}<h4 class="mt-4 text-xs font-semibold tracking-wide text-base-content/50 uppercase">{{ fieldset.name }}</h4>{% endif %}
     {% if fieldset.description %}<p class="text-sm text-base-content/60">{{ fieldset.description }}</p>{% endif %}
-    {{ m.fieldset_rows(fieldset) }}
+    {{ m.fieldset_body(fieldset) }}
     {% endfor %}
   </div>
 </div>

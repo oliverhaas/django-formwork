@@ -414,6 +414,23 @@
 {% endfor %}
 {% endmacro %}
 
+{#- A fieldset with "compact" in its classes: a line per field, the label beside the field. #}
+{% macro compact_rows(fieldset) %}
+{% for row in fieldset.rows %}{% for cell in row if cell.is_hidden %}{{ cell.field }}{% endfor %}{% endfor %}
+<div class="formwork-compact"><div class="formwork-compact-rows">
+{% for row in fieldset.rows %}{% for cell in row if not cell.is_hidden %}
+{% if cell.field is not none %}{{ cell.field.render("formwork/forms/compact_field.html") }}{% else %}
+<div class="formwork-compact-row" data-field="{{ cell.name }}">
+  <div class="formwork-compact-label"><span>{{ cell.readonly.label }}</span></div>
+  <div class="formwork-compact-value"><div class="formwork-compact-text">{{ cell.readonly.contents }}</div>{% if cell.readonly.help_text %}<p class="label">{{ cell.readonly.help_text }}</p>{% endif %}</div>
+</div>
+{% endif %}
+{% endfor %}{% endfor %}
+</div></div>
+{% endmacro %}
+
+{% macro fieldset_body(fieldset) %}{{ compact_rows(fieldset) if fieldset.compact else fieldset_rows(fieldset) }}{% endmacro %}
+
 {#- An inline's card, around the rows its template passes in a call block. A collapsible inline folds
     behind its title like a collapsed fieldset, and starts open while a row has an error. #}
 {% macro inline_group(inline) %}
@@ -469,7 +486,7 @@
     {% if fieldset.has_errors %}<span class="badge badge-error badge-soft badge-sm">{{ _("Errors") }}</span>{% endif %}
     {{ icon("chevron-down", "size-4 text-base-content/50 transition-transform group-open/fs:rotate-180") }}
   </summary>
-  <div class="border-t border-base-300 px-6 pt-2 pb-5">{{ fieldset_rows(fieldset) }}</div>
+  <div class="border-t border-base-300 px-6 {{ "py-3" if fieldset.compact else "pt-2 pb-5" }}">{{ fieldset_body(fieldset) }}</div>
 </details>
 {% else %}
 <section class="card border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/5">
@@ -479,7 +496,7 @@
     {% if fieldset.description %}<p class="mt-0.5 text-sm text-base-content/60">{{ fieldset.description }}</p>{% endif %}
   </header>
   {% endif %}
-  <div class="px-6 pt-2 pb-5">{{ fieldset_rows(fieldset) }}</div>
+  <div class="px-6 {{ "py-3" if fieldset.compact else "pt-2 pb-5" }}">{{ fieldset_body(fieldset) }}</div>
 </section>
 {% endif %}
 {% endmacro %}

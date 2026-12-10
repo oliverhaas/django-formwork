@@ -1,0 +1,8 @@
+{#- as_compact(): a line per field, with the label beside the field. -#}
+{% if errors %}{% include "formwork/forms/errors.html" %}{% endif %}
+{% if fields %}
+<div class="formwork-compact"><div class="formwork-compact-rows">
+{% for field, errors in fields %}{{ field.render("formwork/forms/compact_field.html") }}{% endfor %}
+</div></div>
+{% endif %}
+{% for field in hidden_fields %}{{ field }}{% endfor %}

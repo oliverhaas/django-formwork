@@ -222,12 +222,10 @@ def list_html(cell: Cell) -> SafeString:
 
 
 def html(cell: Cell) -> str:
-    """A cell as markup, for a read-only field outside a template."""
+    """A cell as markup, for a read-only field outside a template.  A badge has the size it has in the list and
+    in a select, and an empty value is dimmed as in the list."""
     match cell["kind"]:
-        case "boolean":
+        case "empty" | "boolean" | "badge":
             return list_html(cell)
-        case "badge":
-            color = badge_variant(cell["color"])
-            return format_html('<span class="badge {}">{}</span>', color, cell["text"])
         case _:
             return str(conditional_escape(cell["text"]))

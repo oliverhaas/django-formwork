@@ -9,6 +9,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template import Context, Template
 from django.utils.html import format_html
 
+from django_formwork.fields import DisplayField
 from django_formwork.forms import FormworkForm
 from django_formwork.renderers import FormworkRenderer, engine
 from django_formwork.widgets import Select
@@ -676,6 +677,59 @@ def test_as_table_puts_the_label_in_the_row_header_and_the_field_group_beside_it
     assert level.select_one("th label")["id"] == "id_level_label"
     assert level.select_one("td fieldset")["aria-labelledby"] == "id_level_label"
     assert level.select("td legend") == []
+
+
+class _CompactForm(FormworkForm):
+    name = forms.CharField()
+    level = forms.ChoiceField(choices=[("junior", "Junior"), ("senior", "Senior")], widget=forms.RadioSelect)
+    code = forms.CharField(disabled=True, initial="X-1")
+    seats = DisplayField(initial=12)
+    token = forms.CharField(widget=forms.HiddenInput, required=False)
+
+    def clean(self):
+        raise forms.ValidationError("Check the fields below.")
+
+
+def test_as_compact_puts_each_label_beside_its_field_group():
+    soup = BeautifulSoup(str(_CompactForm(data={"name": ""}).as_compact()), "html.parser")
+
+    rows = soup.select(".formwork-compact-row")
+    name, level, _code, seats = rows
+
+    assert [row["data-field"] for row in rows] == ["name", "level", "code", "seats"]
+    assert soup.select_one(".alert-error[role=alert]").get_text(strip=True) == "Check the fields below."
+    assert len(soup.select("input[name=token]")) == 1
+    assert soup.select(".formwork-compact-row input[name=token]") == []
+    label = name.select_one(".formwork-compact-label label")
+    assert (label["for"], label["id"]) == ("id_name", "id_name_label")
+    assert label.select_one(".text-error").get_text() == "*"
+    assert name.select(".formwork-compact-value label, .formwork-compact-value legend") == []
+    assert name.select_one(".formwork-compact-value fieldset#id_name_field input[name=name]") is not None
+    assert level.select(".formwork-compact-value legend") == []
+    assert level.select_one(".formwork-compact-value fieldset")["aria-labelledby"] == "id_level_label"
+    assert seats.select_one(".formwork-compact-value").get_text(strip=True) == "12"
+
+
+def test_a_disabled_field_of_a_compact_form_marks_its_row_and_shows_no_required_mark():
+    soup = BeautifulSoup(str(_CompactForm().as_compact()), "html.parser")
+
+    code = soup.select_one(".formwork-compact-row[data-field=code]")
+
+    assert code.has_attr("data-disabled")
+    assert code.select(".formwork-compact-label .text-error") == []
+    assert not soup.select_one(".formwork-compact-row[data-field=name]").has_attr("data-disabled")
+
+
+def test_a_compact_row_shows_the_label_links_once_in_the_label_column():
+    class F(FormworkForm):
+        venue = forms.ChoiceField(choices=[("hall", "Hall")], widget=type("Linked", (_LabelLinks, Select), {}))
+
+    row = BeautifulSoup(str(F(initial={"venue": "hall"}).as_compact()), "html.parser").select_one(
+        ".formwork-compact-row"
+    )
+
+    assert [a["href"] for a in row.select("a")] == ["/venue/hall/"]
+    assert row.select_one(".formwork-compact-label > .formwork-label-links a") is not None
 
 
 class _ControlForm(FormworkForm):

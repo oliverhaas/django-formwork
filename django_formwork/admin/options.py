@@ -278,10 +278,13 @@ class BaseModelAdmin(metaclass=forms.MediaDefiningClass):
         kwargs.setdefault("widget", Select(allow_clear=db_field.blank))
         return db_field.formfield(**kwargs)
 
-    def _badge_choices(self, db_field: models.Field[Any, Any], *, initial: bool) -> list[tuple[Any, Any]]:
-        # An inline has no list, so it takes the colors of its model's admin.
+    def _badge_colors(self, name: str) -> dict[str, str] | None:
+        """The ``list_badges`` colors of a choice field. An inline has no list, so it takes its model's admin's."""
         owner = self if hasattr(self, "list_badges") else self.admin_site.get_model_admin_or_none(self.model)
-        colors = getattr(owner, "list_badges", {}).get(db_field.name)
+        return getattr(owner, "list_badges", {}).get(name)
+
+    def _badge_choices(self, db_field: models.Field[Any, Any], *, initial: bool) -> list[tuple[Any, Any]]:
+        colors = self._badge_colors(db_field.name)
         values = [value for value, _label in db_field.flatchoices]
 
         def labelled(choices: Iterable[tuple[Any, Any]]) -> list[tuple[Any, Any]]:

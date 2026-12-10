@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Added
+
+- `as_compact()` renders a `FormworkForm` or `FormworkModelForm` as a line per
+  field, with the label beside the field, for a form with many fields to read
+  at a glance. A field shows its box only under the pointer or with the focus.
+  In the admin, `"compact"` in a fieldset's `classes` lists its fields the same
+  way, also in a `StackedInline`. The Edit and Add links of a relation show
+  there as icons next to the label.
+
+### Changed
+
+- A read-only field in the admin shows its value as the list does: a choice
+  as a small badge in the color of `list_badges`, the same as its select shows,
+  a file as the icon of its kind and its name, and an empty value as a dimmed
+  `-`. A choice used to show as a larger badge in the color of its place in
+  the choices, without `list_badges`, and a file as its full storage path.
+
 ### Fixed
 
 - In a `Select`, `SelectMultiple` or `ComboBox` list that scrolls, the options

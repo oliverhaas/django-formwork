@@ -56,6 +56,14 @@ other layouts render formwork markup too, also for a plain `forms.Form` that
 The form's own errors come first, in an alert. `{{ formset }}` renders its
 forms with `as_div()`.
 
+A `FormworkForm` or `FormworkModelForm` also has `as_compact()`: a line per
+field, with the label beside the rest of the field group, for a form with many
+fields. A field shows its box only under the pointer or with the focus, so the
+lines read as a list of values. A changed field and a field with an error keep
+their box, and a disabled field never shows one. A form wide enough fills two
+columns of lines. `template_name_compact` names the template, by default
+`formwork/forms/compact.html`.
+
 To place the fields yourself, render `{{ field.as_field_group() }}` for each
 one. `{{ field.as_control() }}` renders only the widget and its error tooltip,
 for a layout that shows the label somewhere else, such as a column header:

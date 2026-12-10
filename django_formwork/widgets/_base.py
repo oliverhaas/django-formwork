@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import re
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 from django.utils.formats import number_format
@@ -42,6 +43,12 @@ _FILE_ICONS = {
 }
 # The component picks the icon of a file the user picks from the same lists.
 _FILE_ICONS_JSON = json.dumps(_FILE_ICONS)
+_ICON_BY_EXTENSION = {extension: icon for icon, extensions in _FILE_ICONS.items() for extension in extensions.split()}
+
+
+def file_icon(name: str) -> str:
+    """The icon of a stored file by its extension: ``file-text`` for a PDF, ``file`` for a kind not in the lists."""
+    return _ICON_BY_EXTENSION.get(PurePosixPath(name).suffix[1:].lower(), "file")
 
 
 # A DaisyUI size class of a form control, with any variant prefix: input-sm, md:select-lg.

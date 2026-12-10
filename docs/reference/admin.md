@@ -294,6 +294,31 @@ class EventAdmin(admin.ModelAdmin):
 for the rest, in its list column and as a read-only field. The column wraps its text up
 to those lines. The history list cuts its Changes column this way.
 
+A read-only field shows its value as the list does. A choice is a badge in the color
+that `list_badges` gives it, the same badge as the field's select shows. A file is the
+icon of its kind and its name, linked to the file. An empty value is a dimmed `-`. An
+inline takes the `list_badges` of its model's admin.
+
+#### Fieldset classes
+
+With `"collapse"` in its `classes`, a fieldset folds behind its title, and starts open
+when one of its fields has an error. With `"compact"`, it lists
+its fields one per line, with the label beside the field. This suits a model with many
+fields that are read more often than changed:
+
+```python
+fieldsets = [
+    (None, {"fields": ["title", "department", "status"]}),
+    ("Details", {"fields": ["salary_min", "salary_max", "currency", "opened_on"], "classes": ["compact"]}),
+]
+```
+
+In a compact fieldset, a field shows its box only under the pointer or with the focus, as
+in [editable columns](#editable-columns). A changed field and a field with an error keep
+their box. The Edit and Add links of a relation show as icons at the end of its label. A
+fieldset wide enough for two lines side by side fills two columns. The fieldsets of a
+`StackedInline` take `"compact"` too.
+
 After a failed save, each field error shows under its field, as in Django's admin. A
 `form` whose `Meta.error_display` is set keeps that display.
 

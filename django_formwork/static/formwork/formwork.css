@@ -280,6 +280,171 @@ fieldset.fieldset > details.formwork-disclosure {
     min-width: 0;
 }
 
+/* ================================================================
+   Compact layout: as_compact(), and an admin fieldset with "compact" in
+   its classes.  A line per field: the label in a column of its own, the
+   field beside it.  The label column has one width in every list, so two
+   lists one under the other line up.  Where the list has room, two fields
+   share a line; in a narrow list the label goes above its field again.
+   The list reads as a table: a line between two rows, in the color of a
+   DaisyUI table's, and at rest a field drops its border, fill and icons,
+   as in the admin's list and tabular inlines.
+   Unlayered, as the field's .fieldset and .label are DaisyUI's, in
+   @layer utilities, and the box of a Display has utility classes. */
+.formwork-compact {
+    --formwork-compact-line: var(--border) solid color-mix(in oklch, var(--color-base-content) 5%, #0000);
+    container-type: inline-size;
+}
+
+.formwork-compact-rows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 2.5rem;
+}
+
+.formwork-compact-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 1rem;
+    align-items: start;
+    padding-block: 0.25rem;
+}
+
+.formwork-compact-row + .formwork-compact-row {
+    border-top: var(--formwork-compact-line);
+}
+
+.formwork-compact-label {
+    display: flex;
+    align-items: start;
+    column-gap: 0.75rem;
+    padding-top: 0.5rem;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+    overflow-wrap: anywhere;
+
+    > :first-child {
+        min-width: 0;
+    }
+
+    /* The links of a label_links() widget, such as Edit and Add, as icons at
+       the end of the column, on the label's first line.  The link keeps its
+       words for a screen reader in aria-label, and shows them in its title. */
+    > .formwork-label-links {
+        flex: none;
+        margin-inline-start: auto;
+        min-height: 1.25rem;
+        align-items: center;
+        gap: 0.25rem;
+
+        a {
+            padding: 0.25rem;
+            margin-block: -0.25rem;
+            border-radius: var(--radius-field);
+        }
+
+        .icon {
+            font-size: var(--text-sm);
+        }
+    }
+
+    .formwork-label-link-text {
+        display: none;
+    }
+}
+
+@container (min-width: 30rem) {
+    .formwork-compact-row {
+        grid-template-columns: min(11rem, 38%) minmax(0, 1fr);
+    }
+
+    /* On the line of the value's text. */
+    .formwork-compact-label {
+        padding-block: 0.625rem;
+    }
+}
+
+@container (min-width: 56rem) {
+    .formwork-compact-rows {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .formwork-compact-row + .formwork-compact-row {
+        border-top: 0;
+    }
+
+    .formwork-compact-row:nth-child(n + 3) {
+        border-top: var(--formwork-compact-line);
+    }
+}
+
+/* The field group keeps its control, help text and errors, without the
+   space above and below it.  A control shorter than an input, such as a
+   checkbox or a row of radios, takes the middle of the line.  (A fieldset's
+   min-height does not stretch the box its content lays out in.) */
+.formwork-compact-value {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 2.5rem;
+    align-content: center;
+}
+
+.formwork-compact-value > .fieldset {
+    padding-block: 0;
+}
+
+/* A field at rest: the row under the pointer or with the focus shows its
+   box, and so does a changed or invalid field.  An empty field shows
+   nothing at rest, so its placeholder goes too.  The box keeps its size,
+   so the line does not move.  A disabled field stays at rest, and shows
+   its value as a read-only value does. */
+:is(.formwork-compact-row:not(:hover, :focus-within), .formwork-compact-row[data-disabled]) > .formwork-compact-value > .fieldset:not(.formwork-dirty, :has([aria-invalid="true"])) {
+    & :is(input:not([type="hidden"], [type="checkbox"], [type="radio"]):not(.input *, .formwork-input *, .date-picker-label *, .dropdown-content *), .input, .formwork-input, .date-picker-label, textarea, select, details:not([open]) > summary) {
+        border-color: #0000;
+        background-color: #0000;
+        background-image: none;
+        box-shadow: none;
+    }
+
+    & :is(input, textarea)::placeholder,
+    & summary.formwork-placeholder {
+        color: #0000;
+    }
+
+    & :is(.date-picker-toggle, .clearable-file-input-row .btn),
+    & input::-webkit-calendar-picker-indicator {
+        opacity: 0;
+    }
+
+    & textarea {
+        resize: none;
+    }
+}
+
+.formwork-compact-row[data-disabled] > .formwork-compact-value :is(input, textarea, select, .input, .formwork-input, .date-picker-label, summary) {
+    color: var(--color-base-content);
+    cursor: default;
+}
+
+/* A value without a box, a read-only field's: its text lines up with the
+   text in the boxes of the other fields. */
+.formwork-compact-text,
+.formwork-compact-value .formwork-display {
+    min-height: 2.5rem;
+    padding: 0.625rem calc(0.75rem + var(--border));
+    background: none;
+    font-size: var(--text-sm);
+    font-weight: inherit;
+    line-height: var(--text-sm--line-height);
+    overflow-wrap: anywhere;
+}
+/* A badge sits at the top of the line, as in a select, so the line keeps
+   its height. */
+:is(.formwork-compact-text, .formwork-compact-value .formwork-display) .badge {
+    vertical-align: top;
+}
+
 /* An open clamped value shows every line.  Unlayered to beat the body's
    line-clamp-N utility. */
 .formwork-clamp:has(> details[open]) > .formwork-clamp-body {

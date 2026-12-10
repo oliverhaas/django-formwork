@@ -1,0 +1,8 @@
+{#- A line of the compact layout: the field's label, and beside it the rest of its field group. as_compact() renders
+    a line per field, as does an admin fieldset with "compact" in its classes. -#}
+{% if field.is_hidden %}{{ field }}{% else %}{% set label_elsewhere = true %}{% set links_elsewhere = true %}
+<div class="formwork-compact-row" data-field="{{ field.name }}"{% if field.field.disabled %} data-disabled{% endif %}>
+  <div class="formwork-compact-label">{% if field.label %}<label{% if field.auto_id %} id="{{ field.auto_id }}_label"{% endif %}{% if field.id_for_label %} for="{{ field.id_for_label }}"{% endif %}>{{ field.label }}{% if field.is_mandatory and not field.field.disabled %} <span class="text-error" aria-hidden="true">*</span>{% endif %}</label>{% endif %}{% with links = field.label_links %}{% if links %}<span class="formwork-label-links">{{ links }}</span>{% endif %}{% endwith %}</div>
+  <div class="formwork-compact-value">{% include "formwork/forms/field.html" %}</div>
+</div>
+{% endif %}

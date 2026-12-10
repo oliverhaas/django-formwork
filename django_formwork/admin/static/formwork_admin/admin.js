@@ -556,9 +556,11 @@ document.addEventListener("alpine:init", () => {
     },
 
     // The Edit link follows the chosen row. Without one it stays in place, dimmed. It sits in the
-    // field's label row, or next to the widget in a table cell.
+    // field's label row, next to the widget in a table cell, or in the label column of a compact
+    // row, outside the field's fieldset.
     syncLink() {
-      const link = this.$root.closest("td, fieldset")?.querySelector('.formwork-label-links [data-related-popup="change"]');
+      const scope = this.$root.closest(".formwork-compact-row") ?? this.$root.closest("td, fieldset");
+      const link = scope?.querySelector('.formwork-label-links [data-related-popup="change"]');
       if (!link) return;
       const value = this.value();
       if (value) {
@@ -786,7 +788,7 @@ let intent;
 // The Edit and Add links of a relation sit outside its component, in the label row.
 document.addEventListener("click", (event) => {
   const link = event.target.closest?.(".formwork-label-links [data-related-popup]");
-  const related = link?.closest("td, fieldset")?.querySelector("[data-related]");
+  const related = link?.closest(".formwork-compact-row, td, fieldset")?.querySelector("[data-related]");
   if (related) Alpine.$data(related).open(event, link);
 });
 

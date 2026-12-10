@@ -482,6 +482,19 @@ else:
             return ModelForm
 
 
+class CompactRenderMixin:
+    """Add ``as_compact()`` to a form: a line per field, with the label beside the field."""
+
+    template_name_compact = "formwork/forms/compact.html"
+
+    if TYPE_CHECKING:
+        renderer: Any
+        render: Any
+
+    def as_compact(self) -> SafeString:
+        return self.render(self.template_name_compact, renderer=formwork_renderer(self.renderer))
+
+
 class RowRenderMixin:
     """Add ``as_row()`` to a form: render it as one table ``<tbody>``."""
 
@@ -574,6 +587,7 @@ class RowRenderMixin:
 
 
 class FormworkForm(
+    CompactRenderMixin,
     RowRenderMixin,
     _MandatoryFormMixin,
     _ErrorDisplayFormMixin,
@@ -621,6 +635,7 @@ class FormworkForm(
 
 
 class FormworkModelForm(
+    CompactRenderMixin,
     RowRenderMixin,
     _MandatoryFormMixin,
     _ErrorDisplayFormMixin,

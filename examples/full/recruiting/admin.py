@@ -159,9 +159,15 @@ class CandidateAdmin(admin.ModelAdmin):
     import_formats = ("csv", "xlsx", "json")
     import_id_fields = ["email"]
     fieldsets = [
-        (None, {"fields": [("first_name", "last_name"), ("email", "phone"), ("city", "country"), "profile_url"]}),
-        ("Source", {"fields": [("source", "referred_by"), "created_at"]}),
-        ("Documents", {"fields": ["resume", "notes"]}),
+        (
+            None,
+            {
+                "fields": ["first_name", "last_name", "email", "phone", "city", "country", "profile_url"],
+                "classes": ["compact"],
+            },
+        ),
+        ("Source", {"fields": ["source", "referred_by", "created_at"], "classes": ["compact"]}),
+        ("Documents", {"fields": ["resume", "notes"], "classes": ["compact"]}),
     ]
     inlines = [CandidateApplicationInline]
 
