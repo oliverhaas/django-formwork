@@ -1,5 +1,6 @@
 import json
 import re
+from datetime import UTC, datetime
 
 import jinja2
 import pytest
@@ -7,6 +8,7 @@ from bs4 import BeautifulSoup
 from django import forms
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template import Context, Template
+from django.test import override_settings
 from django.utils.html import format_html
 
 from django_formwork.fields import DisplayField
@@ -708,6 +710,16 @@ def test_as_compact_puts_each_label_beside_its_field_group():
     assert level.select(".formwork-compact-value legend") == []
     assert level.select_one(".formwork-compact-value fieldset")["aria-labelledby"] == "id_level_label"
     assert seats.select_one(".formwork-compact-value").get_text(strip=True) == "12"
+
+
+@override_settings(TIME_ZONE="Europe/Berlin", LANGUAGE_CODE="en-us")
+def test_a_display_field_shows_a_moment_in_the_local_time_and_format():
+    class F(FormworkForm):
+        added = DisplayField(initial=datetime(2025, 8, 19, 17, 10, tzinfo=UTC))
+
+    soup = BeautifulSoup(str(F()["added"]), "html.parser")
+
+    assert soup.select_one(".formwork-display").get_text(strip=True) == "Aug. 19, 2025, 7:10 p.m."
 
 
 def test_a_disabled_field_of_a_compact_form_marks_its_row_and_shows_no_required_mark():

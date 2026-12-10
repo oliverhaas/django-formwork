@@ -53,6 +53,9 @@
 - A `ComboBox` that shows the icon of its value wrapped a long value over
   several lines inside the input. The value now stays on one line, ends in an
   ellipsis and shows whole on hover.
+- A `DisplayField` showed a date, a time or a number as Python prints it, such
+  as `2025-08-19 17:10:00+00:00`. It now shows it in the active time zone and
+  locale format, as a `DisplayField` with `max_lines` already did.
 
 ## 0.1.1 (2026-12-06)
 
