@@ -299,6 +299,23 @@ def test_formwork_clearable_file_input_pick_shows_name_size_and_type_icon(upload
 
 
 @pytest.mark.e2e
+def test_formwork_clearable_file_input_truncates_a_long_name_in_its_column(uploads_page):
+    """A long file name truncates; the field keeps its width."""
+    from playwright.sync_api import expect
+
+    row = uploads_page.locator("#id_document_picker")
+    width = row.evaluate("el => el.offsetWidth")
+    name = "quarterly-report-" * 8 + ".pdf"
+    uploads_page.locator('input[name="document"]').set_input_files(
+        [{"name": name, "mimeType": "application/pdf", "buffer": b"formwork"}]
+    )
+    label = row.get_by_text(name)
+    expect(label).to_be_visible()
+    assert row.evaluate("el => el.offsetWidth") == width
+    assert label.evaluate("el => el.parentElement.scrollWidth > el.parentElement.clientWidth")
+
+
+@pytest.mark.e2e
 def test_formwork_clearable_file_input_row_and_label_open_the_picker(uploads_page):
     """A click anywhere on the row opens the file picker, and the label names a focusable input."""
     from playwright.sync_api import expect

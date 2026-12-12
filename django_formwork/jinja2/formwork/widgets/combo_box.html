@@ -2,7 +2,7 @@
   {% if widget.multiple %}<div x-ref="box" class="formwork-chips input{% if widget.attrs.class %} {{ widget.attrs.class }}{% endif %}" @mousedown="onChipsPress($event)" @click="onChipsClick($event)" @keydown="onChipsKeydown($event)">{{ chips(widget) }}{{ text_input() }}{{ spinner() }}</div>
   <input type="hidden" x-ref="value" name="{{ widget.name }}" value="{{ widget.value if widget.value is not none else '' }}"{% if widget.attrs.disabled %} disabled{% endif %}>
   <template x-ref="chip">{{ chip({"text": "", "icon": ""}, widget.attrs.class|size_classes("badge"), icon_slot=true) }}</template>
-  {% else %}<div x-show="showDisplay" x-cloak @click="focusInput()" class="combobox-display formwork-field-font absolute inset-0 flex items-center cursor-text z-1 overflow-hidden"><span x-show="displayParts[0]?.icon" x-html="displayParts[0]?.icon" class="shrink-0 mr-1"></span><span x-text="displayParts[0]?.text"></span></div>
+  {% else %}<div x-show="showDisplay" x-cloak @click="focusInput()" class="combobox-display formwork-field-font absolute inset-0 flex items-center cursor-text z-1 overflow-hidden"><span x-show="displayParts[0]?.icon" x-html="displayParts[0]?.icon" class="shrink-0 mr-1"></span><span x-text="displayParts[0]?.text" :title="displayParts[0]?.text" class="min-w-0 truncate"></span></div>
   {{ text_input() }}
   {{ spinner() }}{% endif %}
   <div x-ref="panel" popover="manual" x-show="open" x-cloak @mousedown.prevent class="dropdown-content bg-base-100 rounded-box shadow-lg border border-base-300 mt-1 max-h-72 overflow-y-auto formwork-field-font leading-[calc(1.25/0.875)] whitespace-normal break-words">

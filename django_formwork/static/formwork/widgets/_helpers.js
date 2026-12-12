@@ -67,6 +67,10 @@ const filePickerData = () => ({
     return countText(this.$root, this.files.length);
   },
 
+  get names() {
+    return this.files.map((file) => file.name).join(", ");
+  },
+
   get fileIcon() {
     if (this.files.length > 1) return "icon-files";
     return this.files.length ? iconFor(this.$root, this.files[0].name) : "";
@@ -575,6 +579,18 @@ const baseData = () => ({
     if (this.isOpen) this.setDropDirection();
   },
 
+  // Runs fn, such as a focus or a scroll in the panel, after the next render,
+  // once the open panel shows. x-show shows it on a frame after the open, which
+  // can come after $nextTick, and a hidden panel takes no focus or scroll. The
+  // frame callback runs after x-show's, before the panel's first paint.
+  afterShow(fn) {
+    const shown = () => this.isOpen && this.$refs.panel?.getClientRects().length;
+    this.$nextTick(() => {
+      if (shown()) fn();
+      else requestAnimationFrame(() => shown() && fn());
+    });
+  },
+
   showPanel() {
     this.setDropDirection();
     if (supportsAnchor || this._unfollow) return;
@@ -728,7 +744,17 @@ const baseData = () => ({
     // A new id for each step, so a screen reader announces the move.
     this.highlightId = `formwork-option-${++highlightIds}`;
     this.highlighted = visible[idx].dataset.value;
-    visible[idx].closest("li").scrollIntoView({ block: "nearest" });
+    // The row scrolls clear of the sticky search box, and the first row of a
+    // group brings its heading along. A morph strips the inline padding, and
+    // the next step puts it back.
+    const panel = this.$refs.panel;
+    const searchBox = this.$refs.search?.closest(".sticky");
+    if (panel) panel.style.scrollPaddingTop = searchBox?.offsetHeight ? `${searchBox.offsetHeight}px` : "";
+    const row = visible[idx].closest("li");
+    let heading = row.previousElementSibling;
+    while (heading?.style.display === "none") heading = heading.previousElementSibling;
+    if (heading && "group" in heading.dataset) heading.scrollIntoView({ block: "nearest" });
+    row.scrollIntoView({ block: "nearest" });
   },
 
   // The highlighted row's option, else the first visible one.

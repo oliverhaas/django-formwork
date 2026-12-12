@@ -87,3 +87,13 @@ class TestValidatedTextareaInline:
         # Error color contains 'oklch(0.71' (DaisyUI error red); valid color doesn't
         # This is fragile but catches the regression
         assert "0.194" not in border, f"Border should not be error color, got {border}"
+
+    def test_box_grows_on_the_keystroke_and_keeps_the_marks(self, textarea_page):
+        """New lines grow the box before the reply, and the marks stay until it comes."""
+        self._fill_and_validate(textarea_page, "spam")
+        textarea = textarea_page.locator("textarea")
+        textarea.press("End")
+        textarea.press_sequentially("\n\n\n\n")
+        overflow = textarea.evaluate("el => el.scrollHeight - el.clientHeight")
+        assert overflow <= 0
+        assert textarea_page.locator("#id_bio_highlights mark").count() == 1

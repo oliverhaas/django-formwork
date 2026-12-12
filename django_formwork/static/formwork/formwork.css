@@ -1461,9 +1461,11 @@ input.combobox-input {
     @apply w-full cursor-pointer focus-primary;
 }
 
-/* FileDropzoneInput: fill the container width. */
+/* FileDropzoneInput: fill the container width.  A long file name truncates
+   rather than widening the zone, which as a grid item would grow to fit its
+   text. */
 .dropzone {
-    @apply w-full;
+    @apply w-full min-w-0;
 }
 
 /* Drop area: dashed border, centered content, fixed height to prevent layout
@@ -1510,7 +1512,7 @@ input.combobox-input {
 
 /* Centered content: file icon + filename badge + size text. */
 .dropzone-file-preview {
-    @apply flex flex-col items-center gap-1 cursor-pointer;
+    @apply flex flex-col items-center gap-1 cursor-pointer min-w-0 max-w-full;
 }
 
 /* File icon in preview area, sized via font-size for iconx. */
@@ -1520,14 +1522,20 @@ input.combobox-input {
     color: color-mix(in oklab, var(--color-base-content) 40%, var(--color-base-100));
 }
 
-/* Filename shown as a compact badge/chip */
+/* Filename shown as a compact badge/chip.  The badge is a flex box, which
+   centers an overflowing text at both ends, so its span truncates it. */
 .dropzone-file-name {
-    @apply badge badge-ghost text-xs max-w-xs truncate;
+    @apply badge badge-ghost text-xs max-w-[min(20rem,100%)];
 }
 
-/* Muted file size below the badge */
+.dropzone-file-name > span {
+    @apply min-w-0 truncate;
+}
+
+/* Muted file size below the badge, or the names of several files on one
+   line: the zone has a fixed height. */
 .dropzone-file-size {
-    @apply text-xs text-base-content/50;
+    @apply text-xs text-base-content/50 max-w-full truncate;
 }
 
 /* Remove button: X icon pinned to the top-right corner (dropzone). */
@@ -1835,7 +1843,8 @@ tbody > tr[data-has-details] > td:not([data-formwork-field]) {
 }
 
 .validated-textarea > textarea,
-.validated-textarea > .validated-textarea-highlights {
+.validated-textarea > .validated-textarea-highlights,
+.validated-textarea > .validated-textarea-sizer {
     grid-area: 1 / 1;
 }
 
@@ -1844,11 +1853,24 @@ tbody > tr[data-has-details] > td:not([data-formwork-field]) {
     @apply !bg-transparent caret-base-content z-1 resize-none;
 }
 
-/* Highlights div: mirrors textarea appearance, no visible border.
+/* Highlights and sizer divs: mirror textarea appearance, no visible border.
    Text is transparent so only the <mark> backgrounds are visible.  The
    textarea above renders the actual text. */
-.validated-textarea > .validated-textarea-highlights {
+.validated-textarea > .validated-textarea-highlights,
+.validated-textarea > .validated-textarea-sizer {
     @apply textarea w-full border-transparent pointer-events-none whitespace-pre-wrap break-words overflow-hidden !text-transparent;
+}
+
+/* The sizer holds the text as typed and sets the height, so the textarea
+   grows on the keystroke and never scrolls.  The highlights come with the
+   server's reply, after it: size containment keeps them from sizing the
+   box, and they stretch over it. */
+.validated-textarea > .validated-textarea-highlights {
+    @apply contain-size;
+}
+
+.validated-textarea > .validated-textarea-sizer {
+    @apply invisible;
 }
 
 /* Error highlights inside the overlay: transparent text (inherited from

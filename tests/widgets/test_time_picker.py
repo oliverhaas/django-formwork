@@ -162,6 +162,21 @@ def test_time_picker_lists_the_minutes_of_its_step_and_a_typed_one(new_widgets_p
 
 
 @pytest.mark.e2e
+def test_time_picker_scrolls_to_the_picked_time_when_the_list_shows_late(new_widgets_page):
+    """The lists scroll to the picked hour though x-show shows the panel a frame after the open."""
+    from playwright.sync_api import expect
+
+    new_widgets_page.evaluate("window.requestAnimationFrame = (callback) => setTimeout(callback, 50)")
+    inp = new_widgets_page.locator("#id_closes_at")
+    inp.fill("21:45")
+    new_widgets_page.locator("#id_quantity").focus()
+    inp.focus()
+    hours = new_widgets_page.locator("#id_closes_at_clock").get_by_role("listbox", name="Hour")
+    expect(hours).to_be_visible()
+    new_widgets_page.wait_for_function("el => el.scrollTop > 0", arg=hours.element_handle(), timeout=2000)
+
+
+@pytest.mark.e2e
 def test_time_picker_now_and_clear(new_widgets_page):
     """Now posts the current minute; Clear empties the field."""
     from playwright.sync_api import expect

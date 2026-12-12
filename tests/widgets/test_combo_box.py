@@ -1318,6 +1318,28 @@ def test_combo_box_multiple_chip_shows_the_icon_of_its_suggestion(combobox_page)
     expect(combo.locator("[data-chip] [data-icon]")).to_have_count(1)
 
 
+@pytest.mark.e2e
+def test_combo_box_shows_a_long_picked_label_on_one_line(morph_page):
+    """The label beside the icon of a long pick stays on one line, clipped inside the input, and shows whole on hover."""
+    from playwright.sync_api import expect
+
+    label = " ".join(["A language with a name far longer than the input"] * 3)
+
+    class LongLabelForm(FormworkForm):
+        language = forms.CharField(widget=ComboBox(suggestions=[ChoiceLabel(label, icon="\U0001f40d")]), required=False)
+
+    morph_page.open(LongLabelForm, data={"language": label})
+    text = morph_page.form.locator(".combobox-display > span:last-child")
+    expect(text).to_have_text(label)
+    expect(text).to_be_visible()
+    fit = text.evaluate("""el => ({
+        clipped: el.scrollWidth > el.clientWidth,
+        inside: el.offsetHeight <= el.parentElement.clientHeight,
+    })""")
+    assert fit == {"clipped": True, "inside": True}
+    expect(text).to_have_attribute("title", label)
+
+
 # ─── Level 6: E2e error flow ─────────────────────────────────────────────
 #
 # Needs a page with a required ComboBox; /combobox/ has none.

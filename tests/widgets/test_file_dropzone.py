@@ -258,6 +258,51 @@ def test_file_dropzone_multiple_files_submit(uploads_page):
 
 
 @pytest.mark.e2e
+def test_file_dropzone_truncates_a_long_name_at_its_end(uploads_page):
+    """A long file name starts at the badge's left edge and ends clipped; the zone keeps its width."""
+    from playwright.sync_api import expect
+
+    zone = uploads_page.locator("#id_dropzone_dropzone")
+    width = zone.evaluate("el => el.offsetWidth")
+    name = "quarterly-report-" * 8 + ".pdf"
+    uploads_page.locator('input[name="dropzone"]').set_input_files(
+        [{"name": name, "mimeType": "application/pdf", "buffer": b"formwork"}]
+    )
+    badge = zone.locator(".dropzone-file-name")
+    expect(badge).to_contain_text("quarterly-report")
+    expect(badge).to_be_visible()
+    edges = badge.evaluate("""badge => {
+        const box = badge.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(badge);
+        const text = range.getBoundingClientRect();
+        const left = box.left + badge.clientLeft + parseFloat(getComputedStyle(badge).paddingLeft);
+        return {start: Math.round(text.left - left), clipped: text.right > box.right};
+    }""")
+    assert edges == {"start": 0, "clipped": True}
+    assert zone.evaluate("el => el.offsetWidth") == width
+    expect(zone.locator(".dropzone-file-preview")).to_have_attribute("title", name)
+
+
+@pytest.mark.e2e
+def test_file_dropzone_lists_several_long_names_on_one_line(uploads_page):
+    """The names of several files keep to one line; the zone keeps its width and height."""
+    from playwright.sync_api import expect
+
+    zone = uploads_page.locator("#id_dropzone_dropzone")
+    size = zone.evaluate("el => [el.offsetWidth, el.offsetHeight]")
+    names = [f"quarterly-report-{i}-" * 6 + ".pdf" for i in range(6)]
+    uploads_page.locator('input[name="dropzone"]').set_input_files(
+        [{"name": name, "mimeType": "application/pdf", "buffer": b"formwork"} for name in names]
+    )
+    line = zone.locator(".dropzone-file-size")
+    expect(line).to_contain_text("quarterly-report-0")
+    expect(line).to_be_visible()
+    assert line.evaluate("el => Math.round(el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight))") == 1
+    assert zone.evaluate("el => [el.offsetWidth, el.offsetHeight]") == size
+
+
+@pytest.mark.e2e
 def test_file_dropzone_rejects_wrong_type_with_alert(uploads_page):
     """The restricted zone rejects a non-PDF file, announces it and empties the input."""
     from playwright.sync_api import expect

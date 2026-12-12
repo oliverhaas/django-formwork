@@ -14,7 +14,7 @@ document.addEventListener("alpine:init", () => {
 
       get details() {
         if (this.files.length === 1) return formatSize(this.files[0].size);
-        return this.files.map((file) => file.name).join(", ");
+        return this.names;
       },
 
       onDragOver() {

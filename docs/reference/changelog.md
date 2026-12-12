@@ -31,6 +31,27 @@
   window such a panel then opened down into too little room instead of
   flipping up, and a `ComboBox` list stayed as narrow as its field instead of
   growing for a long suggestion. The panel is now placed after it shows.
+- In a date, time, date-time, date-range or color picker, Down after Escape
+  opened the panel again but left the focus in the input, so a second Down was
+  needed. Down now moves into the panel at once.
+- A `TimePicker` that opened on a later time, such as 21:45, sometimes showed
+  its lists scrolled to the top instead of the picked hour and minute.
+- A `ValidatedTextarea` grew only when the server's validation reply came, so
+  for half a second new lines scrolled the box and the text under them was
+  hidden. The box now grows on the keystroke, and the error marks stay until
+  the reply.
+- In a `Select`, `SelectMultiple` or `ComboBox` list with a search field, the
+  arrow keys could move the highlight to a row hidden under the search field,
+  as when Down wraps from the last row to the first. The highlighted row now
+  scrolls clear of the search field, and the first row of a group brings its
+  heading along.
+- A long file name widened a `ClearableFileInput` or `FileDropzoneInput` past
+  its column. Both now truncate the name at its end and show it whole on
+  hover. The drop zone used to clip the name at both ends, and the names of
+  several files ran past the bottom of the zone; they now keep to one line.
+- A `ComboBox` that shows the icon of its value wrapped a long value over
+  several lines inside the input. The value now stays on one line, ends in an
+  ellipsis and shows whole on hover.
 
 ## 0.1.1 (2026-12-06)
 

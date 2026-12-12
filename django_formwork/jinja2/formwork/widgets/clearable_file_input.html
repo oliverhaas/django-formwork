@@ -5,7 +5,7 @@
     <i class="icon icon-upload shrink-0 text-[calc(1em/0.875)] text-base-content/50" x-show="empty"{% if widget.is_initial %} x-cloak{% endif %} aria-hidden="true"></i>
     {% if widget.is_initial %}<i class="icon icon-{{ widget.file_icon }} shrink-0 text-[calc(1em/0.875)] text-base-content/70" x-show="storedShown" aria-hidden="true"></i>{% endif %}
     <i class="icon shrink-0 text-[calc(1em/0.875)] text-base-content/70" :class="fileIcon" x-show="files.length" x-cloak aria-hidden="true"></i>
-    <span class="min-w-0 flex-1 truncate">
+    <span class="min-w-0 flex-1 truncate contain-inline-size">
       <span class="text-base-content/50" x-show="empty"{% if widget.is_initial %} x-cloak{% endif %}>{{ _("No file chosen") }}</span>
       {% if widget.is_initial %}<a href="{{ widget.value.url }}" target="_blank" rel="noopener" class="link{% if widget.clear_checked %} line-through text-base-content/50{% endif %}" :class="storedClass" x-show="storedShown" @click.stop>{{ widget.file_name }}</a>{% endif %}
       <span x-show="files.length" x-text="summary" :title="names" x-cloak></span>

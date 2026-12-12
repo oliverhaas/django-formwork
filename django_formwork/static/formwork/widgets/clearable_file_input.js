@@ -50,10 +50,6 @@ document.addEventListener("alpine:init", () => {
         return formatSize(this.files.reduce((total, file) => total + file.size, 0));
       },
 
-      get names() {
-        return this.files.map((file) => file.name).join(", ");
-      },
-
       remove() {
         if (this.files.length) this.discard();
         else this.setCleared(true);

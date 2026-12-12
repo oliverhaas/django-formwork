@@ -27,6 +27,7 @@ from tests.e2e.conftest import (  # noqa: F401
     basic_page,
     builtin_page,
     combobox_page,
+    morph_page,
     new_widgets_page,
     select_multiple_page,
     select_page,
