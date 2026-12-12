@@ -1461,6 +1461,21 @@ input.combobox-input {
     @apply w-full cursor-pointer focus-primary;
 }
 
+/* A file name in the upload widgets truncates in its middle: the head ends in
+   an ellipsis, and the tail, the last characters with the extension, stays
+   whole.  Both keep their spaces, so a space at the split shows. */
+.formwork-file-name {
+    @apply inline-flex max-w-full;
+}
+
+.formwork-file-name > span {
+    @apply whitespace-pre;
+}
+
+.formwork-file-name > span:first-child {
+    @apply overflow-hidden text-ellipsis;
+}
+
 /* FileDropzoneInput: fill the container width.  A long file name truncates
    rather than widening the zone, which as a grid item would grow to fit its
    text. */
@@ -1523,13 +1538,9 @@ input.combobox-input {
 }
 
 /* Filename shown as a compact badge/chip.  The badge is a flex box, which
-   centers an overflowing text at both ends, so its span truncates it. */
+   centers an overflowing text at both ends, so the name inside it truncates. */
 .dropzone-file-name {
     @apply badge badge-ghost text-xs max-w-[min(20rem,100%)];
-}
-
-.dropzone-file-name > span {
-    @apply min-w-0 truncate;
 }
 
 /* Muted file size below the badge, or the names of several files on one

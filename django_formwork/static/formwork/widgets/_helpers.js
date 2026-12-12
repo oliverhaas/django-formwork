@@ -57,14 +57,56 @@ const iconFor = (el, name) => {
   return `icon-${match ? match[0] : "file"}`;
 };
 
+// A file name truncates in its middle: its last characters, with the
+// extension, stay whole. ClearableFileInput splits a stored file's name the
+// same way.
+const NAME_TAIL = 10;
+
+const splitName = (name) => {
+  const chars = [...name];
+  return [chars.slice(0, -NAME_TAIL).join(""), chars.slice(-NAME_TAIL).join("")];
+};
+
+// CSS ends the head's ellipsis on a whole character, up to a character short
+// of the head's box, and the gap before the tail reads as a space in the name.
+// The box shrinks to the ellipsis instead: to the longest start of the head
+// that fits beside it. A hidden name has no box and gets no fit.
+const fitName = (name) => {
+  const head = name.firstElementChild;
+  head.style.maxWidth = "";
+  const text = head.firstChild;
+  if (!text) return;
+  const range = document.createRange();
+  const widthTo = (end) => {
+    range.setStart(text, 0);
+    range.setEnd(text, end);
+    return range.getBoundingClientRect().width;
+  };
+  const room = head.getBoundingClientRect().width;
+  if (widthTo(text.length) <= room) return;
+  const probe = document.createElement("span");
+  probe.textContent = "…";
+  head.append(probe);
+  const ellipsis = probe.getBoundingClientRect().width;
+  probe.remove();
+  let low = 0;
+  let high = text.length;
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if (widthTo(mid) + ellipsis <= room) low = mid;
+    else high = mid - 1;
+  }
+  head.style.maxWidth = `${Math.ceil(widthTo(low) + ellipsis)}px`;
+};
+
 const filePickerData = () => ({
   files: [],
   error: "",
 
-  // One file shows its name, several their count.
-  get summary() {
-    if (this.files.length === 1) return this.files[0].name;
-    return countText(this.$root, this.files.length);
+  // One file shows its name, split for the truncation; several their count.
+  get nameParts() {
+    if (this.files.length === 1) return splitName(this.files[0].name);
+    return [countText(this.$root, this.files.length), ""];
   },
 
   get names() {
@@ -78,6 +120,29 @@ const filePickerData = () => ({
 
   browse() {
     this.$refs.input.click();
+  },
+
+  // Fits each name in the widget when it shows or changes, when a morph strips
+  // the fit, when the widget's width changes, and when a web font that loads
+  // changes the width of its tail. The fit itself changes neither width.
+  watchNames() {
+    const sizes = new ResizeObserver(() => fit());
+    const changes = new MutationObserver(() => fit());
+    const tails = new WeakSet();
+    const fit = () => {
+      for (const name of this.$root.querySelectorAll(".formwork-file-name")) {
+        const tail = name.lastElementChild;
+        if (!tails.has(tail)) {
+          tails.add(tail);
+          sizes.observe(tail);
+        }
+        fitName(name);
+      }
+      // The fit's own writes are no change to fit again for.
+      changes.takeRecords();
+    };
+    sizes.observe(this.$root);
+    changes.observe(this.$root, { subtree: true, childList: true, characterData: true, attributeFilter: ["style"] });
   },
 
   // Keeps the accepted files in the input and reports the rest. Client-side hints only.

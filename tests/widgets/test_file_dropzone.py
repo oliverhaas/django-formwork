@@ -12,7 +12,7 @@ from django_formwork.fields import MultipleFileField
 from django_formwork.forms import FormworkForm
 from django_formwork.widgets import FileDropzoneInput
 
-from .conftest import render_form, render_widget
+from .conftest import file_name_fits, render_form, render_widget
 
 
 class FileDropzoneForm(FormworkForm):
@@ -258,29 +258,31 @@ def test_file_dropzone_multiple_files_submit(uploads_page):
 
 
 @pytest.mark.e2e
-def test_file_dropzone_truncates_a_long_name_at_its_end(uploads_page):
-    """A long file name starts at the badge's left edge and ends clipped; the zone keeps its width."""
+def test_file_dropzone_truncates_a_long_name_in_its_middle(uploads_page):
+    """A long file name starts at the badge's left edge and loses characters before its extension, with no gap at
+    the ellipsis; the zone keeps its width."""
     from playwright.sync_api import expect
 
     zone = uploads_page.locator("#id_dropzone_dropzone")
     width = zone.evaluate("el => el.offsetWidth")
-    name = "quarterly-report-" * 8 + ".pdf"
+    name = "quarterly-report-" * 8 + "2026-12-01.pdf"
     uploads_page.locator('input[name="dropzone"]').set_input_files(
         [{"name": name, "mimeType": "application/pdf", "buffer": b"formwork"}]
     )
     badge = zone.locator(".dropzone-file-name")
     expect(badge).to_contain_text("quarterly-report")
     expect(badge).to_be_visible()
-    edges = badge.evaluate("""badge => {
-        const box = badge.getBoundingClientRect();
+    start = badge.evaluate("""badge => {
         const range = document.createRange();
         range.selectNodeContents(badge);
-        const text = range.getBoundingClientRect();
-        const left = box.left + badge.clientLeft + parseFloat(getComputedStyle(badge).paddingLeft);
-        return {start: Math.round(text.left - left), clipped: text.right > box.right};
+        const left = badge.getBoundingClientRect().left + badge.clientLeft + parseFloat(getComputedStyle(badge).paddingLeft);
+        return Math.round(range.getBoundingClientRect().left - left);
     }""")
-    assert edges == {"start": 0, "clipped": True}
+    assert start == 0
     assert zone.evaluate("el => el.offsetWidth") == width
+    fits = file_name_fits(zone)
+    assert {(fit["tail"].endswith(".pdf"), fit["cut"], fit["inside"]) for fit in fits} == {(True, True, True)}
+    assert max(fit["gap"] for fit in fits) < 1
     expect(zone.locator(".dropzone-file-preview")).to_have_attribute("title", name)
 
 

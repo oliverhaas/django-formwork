@@ -10,6 +10,7 @@ document.addEventListener("alpine:init", () => {
 
       init() {
         this.cleared = Boolean(this.$refs.clear?.checked);
+        this.watchNames();
       },
 
       get stored() {

@@ -8,6 +8,10 @@ document.addEventListener("alpine:init", () => {
     filePickerBase({
       dragging: false,
 
+      init() {
+        this.watchNames();
+      },
+
       get dragClass() {
         return { dragging: this.dragging };
       },

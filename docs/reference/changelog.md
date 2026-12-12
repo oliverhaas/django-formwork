@@ -46,9 +46,10 @@
   scrolls clear of the search field, and the first row of a group brings its
   heading along.
 - A long file name widened a `ClearableFileInput` or `FileDropzoneInput` past
-  its column. Both now truncate the name at its end and show it whole on
-  hover. The drop zone used to clip the name at both ends, and the names of
-  several files ran past the bottom of the zone; they now keep to one line.
+  its column. Both now truncate the name in its middle, so its last
+  characters and the extension stay in view, and show it whole on hover. The
+  drop zone used to clip the name at both ends, and the names of several files
+  ran past the bottom of the zone; they now keep to one line.
 - A `ComboBox` that shows the icon of its value wrapped a long value over
   several lines inside the input. The value now stays on one line, ends in an
   ellipsis and shows whole on hover.

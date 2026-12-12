@@ -115,6 +115,49 @@ def open_combo_box(page, name: str):
     return inp
 
 
+_FILE_NAME_FITS = """async (root) => {
+    const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const fits = [];
+    for (let width = 300; width < 312; width += 2) {
+        root.style.width = `${width}px`;
+        await frames();
+        const name = [...root.querySelectorAll(".formwork-file-name")].find((el) => el.getClientRects().length);
+        const [head, tail] = name.children;
+        const text = head.firstChild;
+        const range = document.createRange();
+        const widthTo = (end) => {
+            range.setStart(text, 0);
+            range.setEnd(text, end);
+            return range.getBoundingClientRect().width;
+        };
+        const probe = document.createElement("span");
+        probe.textContent = "\\u2026";
+        head.append(probe);
+        const ellipsis = probe.getBoundingClientRect().width;
+        probe.remove();
+        const box = head.getBoundingClientRect().width;
+        let shown = 0;
+        while (shown < text.length && widthTo(shown + 1) + ellipsis <= box) shown++;
+        const column = name.parentElement;
+        const edge = column.getBoundingClientRect().left + column.clientLeft + column.clientWidth
+            - parseFloat(getComputedStyle(column).paddingRight);
+        fits.push({
+            tail: tail.textContent,
+            cut: shown < text.length,
+            inside: tail.getBoundingClientRect().right <= edge + 0.5,
+            gap: box - widthTo(shown) - ellipsis,
+        });
+    }
+    root.style.width = "";
+    return fits;
+}"""
+
+
+def file_name_fits(root) -> list[dict]:
+    """Measure a file widget's shown name at root widths 2px apart."""
+    return root.evaluate(_FILE_NAME_FITS)
+
+
 @pytest.fixture
 def renderer() -> FormworkRenderer:
     return FormworkRenderer()

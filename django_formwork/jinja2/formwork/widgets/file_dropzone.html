@@ -10,7 +10,7 @@
       <button type="button" class="dropzone-remove" @click.stop="clear()" aria-label="{{ _('Remove file') }}"><i class="icon icon-x dropzone-remove-icon" aria-hidden="true"></i></button>
       <div class="dropzone-file-preview" :title="names" @click="browse()">
         <i class="icon dropzone-file-icon" :class="fileIcon" aria-hidden="true"></i>
-        <p class="dropzone-file-name"><span x-text="summary"></span></p>
+        <p class="dropzone-file-name"><span class="formwork-file-name"><span x-text="nameParts[0]"></span><span x-text="nameParts[1]"></span></span></p>
         <p class="dropzone-file-size" x-text="details"></p>
       </div>
     </div>

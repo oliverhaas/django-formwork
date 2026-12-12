@@ -7,8 +7,8 @@
     <i class="icon shrink-0 text-[calc(1em/0.875)] text-base-content/70" :class="fileIcon" x-show="files.length" x-cloak aria-hidden="true"></i>
     <span class="min-w-0 flex-1 truncate contain-inline-size">
       <span class="text-base-content/50" x-show="empty"{% if widget.is_initial %} x-cloak{% endif %}>{{ _("No file chosen") }}</span>
-      {% if widget.is_initial %}<a href="{{ widget.value.url }}" target="_blank" rel="noopener" class="link{% if widget.clear_checked %} line-through text-base-content/50{% endif %}" :class="storedClass" x-show="storedShown" @click.stop>{{ widget.file_name }}</a>{% endif %}
-      <span x-show="files.length" x-text="summary" :title="names" x-cloak></span>
+      {% if widget.is_initial %}<a href="{{ widget.value.url }}" target="_blank" rel="noopener" title="{{ widget.file_name }}" class="link formwork-file-name{% if widget.clear_checked %} line-through text-base-content/50{% endif %}" :class="storedClass" x-show="storedShown" @click.stop><span>{{ widget.file_name_parts[0] }}</span><span>{{ widget.file_name_parts[1] }}</span></a>{% endif %}
+      <span x-show="files.length" class="formwork-file-name" :title="names" x-cloak><span x-text="nameParts[0]"></span><span x-text="nameParts[1]"></span></span>
     </span>
     <span class="shrink-0 text-[calc(0.75em/0.875)] text-base-content/50" x-show="files.length" x-text="size" x-cloak></span>
     {% if widget.accept_display or widget.max_size_display %}<span class="shrink-0 text-[calc(0.75em/0.875)] text-base-content/50" x-show="empty"{% if widget.is_initial %} x-cloak{% endif %}>{{ widget.accept_display }}{% if widget.accept_display and widget.max_size_display %} · {% endif %}{{ widget.max_size_text }}</span>{% endif %}
