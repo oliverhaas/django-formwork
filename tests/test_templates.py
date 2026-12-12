@@ -744,6 +744,22 @@ def test_a_compact_row_shows_the_label_links_once_in_the_label_column():
     assert row.select_one(".formwork-compact-label > .formwork-label-links a") is not None
 
 
+def test_a_compact_row_shows_the_help_text_as_a_tooltip_on_the_label_and_an_error_as_a_tooltip():
+    class F(FormworkForm):
+        vat_id = forms.CharField(help_text="As on the invoice.")
+
+    row = BeautifulSoup(str(F(data={"vat_id": ""}).as_compact()), "html.parser").select_one(".formwork-compact-row")
+
+    tip = row.select_one(".formwork-compact-label .tooltip-content[role=tooltip]")
+    assert (tip["id"], tip.get_text()) == ("id_vat_id_helptext", "As on the invoice.")
+    assert len(row.select("#id_vat_id_helptext")) == 1
+    assert "id_vat_id_helptext" in row.select_one("input[name=vat_id]")["aria-describedby"].split()
+    assert row.select(".formwork-compact-value details") == []
+    assert row.select_one(".formwork-compact-value .tooltip-error .formwork-errors").get_text(strip=True) == (
+        "This field is required."
+    )
+
+
 class _ControlForm(FormworkForm):
     name = forms.CharField()
     level = forms.ChoiceField(choices=[("junior", "Junior"), ("senior", "Senior")], widget=forms.RadioSelect)

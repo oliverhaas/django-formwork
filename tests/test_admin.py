@@ -833,6 +833,20 @@ def test_a_compact_fieldset_puts_each_label_beside_its_field(admin_client, catal
     assert created.select_one(".formwork-compact-label").get_text(strip=True) == "Created"
 
 
+def test_a_compact_fieldset_shows_each_help_text_as_a_tooltip_on_the_label(admin_client, catalog, monkeypatch):
+    monkeypatch.setattr(
+        site.get_model_admin(Item), "fieldsets", [(None, {"fields": ["name", "created"], "classes": ["compact"]})]
+    )
+    monkeypatch.setattr(Item._meta.get_field("name"), "help_text", "As printed on the label.")
+    monkeypatch.setattr(Item._meta.get_field("created"), "help_text", "When the item was added.")
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "change", catalog.alpha.pk)).content, "html.parser")
+
+    tips = [tip.get_text() for tip in soup.select(".formwork-compact-label .tooltip-content[role=tooltip]")]
+    assert tips == ["As printed on the label.", "When the item was added."]
+    assert soup.select(".formwork-compact-value .label") == []
+
+
 def test_a_compact_fieldset_of_a_stacked_inline_lists_its_fields(admin_client, catalog, monkeypatch):
     Review.objects.create(item=catalog.alpha, author="Ann", rating=4)
     monkeypatch.setattr(ReviewInline, "fieldsets", [(None, {"fields": ["author", "rating"], "classes": ["compact"]})])

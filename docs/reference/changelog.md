@@ -6,10 +6,13 @@
 
 - `as_compact()` renders a `FormworkForm` or `FormworkModelForm` as a line per
   field, with the label beside the field, for a form with many fields to read
-  at a glance. A field shows its box only under the pointer or with the focus.
-  In the admin, `"compact"` in a fieldset's `classes` lists its fields the same
-  way, also in a `StackedInline`. The Edit and Add links of a relation show
-  there as icons next to the label.
+  at a glance. A field shows its box only under the pointer or with the focus,
+  and its text lines up with the text of the other lines, also for a switch, a
+  checkbox, a list of radios and an error. A help text shows as an info icon
+  after the label, with the text in a tooltip. In the admin, `"compact"` in a
+  fieldset's `classes` lists its fields the same way, also in a
+  `StackedInline`. The Edit and Add links of a relation show there as icons
+  next to the label.
 
 ### Changed
 

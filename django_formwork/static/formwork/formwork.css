@@ -293,6 +293,8 @@ fieldset.fieldset > details.formwork-disclosure {
    @layer utilities, and the box of a Display has utility classes. */
 .formwork-compact {
     --formwork-compact-line: var(--border) solid color-mix(in oklch, var(--color-base-content) 5%, #0000);
+    /* From the edge of a field's box to its text. */
+    --formwork-compact-inset: calc(0.75rem + var(--border));
     container-type: inline-size;
 }
 
@@ -318,7 +320,8 @@ fieldset.fieldset > details.formwork-disclosure {
     display: flex;
     align-items: start;
     column-gap: 0.75rem;
-    padding-top: 0.5rem;
+    /* Above its field, on the edge of the field's text. */
+    padding: 0.5rem var(--formwork-compact-inset) 0;
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
@@ -354,6 +357,35 @@ fieldset.fieldset > details.formwork-disclosure {
     }
 }
 
+/* The help text: a tooltip from the start of the label column, so it
+   stays inside a narrow form, with its arrow on the info icon.  It also
+   opens while the field has the focus, for the keyboard. */
+.formwork-help-tip {
+    > .icon {
+        color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+        vertical-align: -0.125em;
+        cursor: help;
+    }
+
+    > .tooltip-content {
+        min-width: 100%;
+        max-width: min(20rem, 100cqi);
+        text-align: start;
+    }
+
+    &::after {
+        inset-inline: auto calc(0.5em - 0.3125rem);
+    }
+}
+
+.formwork-compact-row:focus-within .formwork-help-tip {
+    > .tooltip-content,
+    &::after {
+        opacity: 1;
+        --tt-pos: 0rem;
+    }
+}
+
 @container (min-width: 30rem) {
     .formwork-compact-row {
         grid-template-columns: min(11rem, 38%) minmax(0, 1fr);
@@ -361,7 +393,7 @@ fieldset.fieldset > details.formwork-disclosure {
 
     /* On the line of the value's text. */
     .formwork-compact-label {
-        padding-block: 0.625rem;
+        padding: 0.625rem 0;
     }
 }
 
@@ -392,6 +424,22 @@ fieldset.fieldset > details.formwork-disclosure {
 
 .formwork-compact-value > .fieldset {
     padding-block: 0;
+}
+
+/* A control without a box, such as a switch, a checkbox or a list of
+   radios, and an error under a field, start where the text in a box
+   starts, so the column has one edge. */
+:is(.formwork-compact-value > .fieldset, .formwork-compact-value > .fieldset > .tooltip) > :is(
+    details.formwork-disclosure,
+    label:has(> .toggle),
+    input[type="checkbox"],
+    .checkbox-single,
+    .rating,
+    input[type="range"],
+    div:has(> div > label > input:is([type="checkbox"], [type="radio"]))
+) {
+    margin-inline-start: var(--formwork-compact-inset);
+    max-width: calc(100% - var(--formwork-compact-inset));
 }
 
 /* A field at rest: the row under the pointer or with the focus shows its
@@ -432,7 +480,7 @@ fieldset.fieldset > details.formwork-disclosure {
 .formwork-compact-text,
 .formwork-compact-value .formwork-display {
     min-height: 2.5rem;
-    padding: 0.625rem calc(0.75rem + var(--border));
+    padding: 0.625rem var(--formwork-compact-inset);
     background: none;
     font-size: var(--text-sm);
     font-weight: inherit;

@@ -60,8 +60,11 @@ A `FormworkForm` or `FormworkModelForm` also has `as_compact()`: a line per
 field, with the label beside the rest of the field group, for a form with many
 fields. A field shows its box only under the pointer or with the focus, so the
 lines read as a list of values. A changed field and a field with an error keep
-their box, and a disabled field never shows one. A form wide enough fills two
-columns of lines. `template_name_compact` names the template, by default
+their box, and a disabled field never shows one. A help text shows as an info
+icon after the label, with the text in a tooltip, so every line has the same
+height. Without a help text under the field, an error shows as a tooltip when
+`error_display` is `"auto"`. A form wide enough fills two columns of lines.
+`template_name_compact` names the template, by default
 `formwork/forms/compact.html`.
 
 To place the fields yourself, render `{{ field.as_field_group() }}` for each

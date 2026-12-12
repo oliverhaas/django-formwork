@@ -315,7 +315,8 @@ fieldsets = [
 
 In a compact fieldset, a field shows its box only under the pointer or with the focus, as
 in [editable columns](#editable-columns). A changed field and a field with an error keep
-their box. The Edit and Add links of a relation show as icons at the end of its label. A
+their box. A help text shows as an info icon after the label, with the text in a tooltip.
+The Edit and Add links of a relation show as icons at the end of its label. A
 fieldset wide enough for two lines side by side fills two columns. The fieldsets of a
 `StackedInline` take `"compact"` too.
 

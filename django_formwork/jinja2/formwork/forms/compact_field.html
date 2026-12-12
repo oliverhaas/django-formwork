@@ -1,8 +1,10 @@
 {#- A line of the compact layout: the field's label, and beside it the rest of its field group. as_compact() renders
-    a line per field, as does an admin fieldset with "compact" in its classes. -#}
-{% if field.is_hidden %}{{ field }}{% else %}{% set label_elsewhere = true %}{% set links_elsewhere = true %}
+    a line per field, as does an admin fieldset with "compact" in its classes. The help text is a tooltip on the
+    label, so a line keeps its height. -#}
+{% if field.is_hidden %}{{ field }}{% else %}{% set label_elsewhere = true %}{% set links_elsewhere = true %}{% set help_elsewhere = true %}
+{%- macro label_tag() %}{% if field.label %}<label{% if field.auto_id %} id="{{ field.auto_id }}_label"{% endif %}{% if field.id_for_label %} for="{{ field.id_for_label }}"{% endif %}>{{ field.label }}{% if field.is_mandatory and not field.field.disabled %} <span class="text-error" aria-hidden="true">*</span>{% endif %}</label>{% endif %}{% endmacro %}
 <div class="formwork-compact-row" data-field="{{ field.name }}"{% if field.field.disabled %} data-disabled{% endif %}>
-  <div class="formwork-compact-label">{% if field.label %}<label{% if field.auto_id %} id="{{ field.auto_id }}_label"{% endif %}{% if field.id_for_label %} for="{{ field.id_for_label }}"{% endif %}>{{ field.label }}{% if field.is_mandatory and not field.field.disabled %} <span class="text-error" aria-hidden="true">*</span>{% endif %}</label>{% endif %}{% with links = field.label_links %}{% if links %}<span class="formwork-label-links">{{ links }}</span>{% endif %}{% endwith %}</div>
+  <div class="formwork-compact-label">{% if field.help_text %}<span class="formwork-help-tip tooltip tooltip-start">{{ label_tag() }} <i class="icon icon-info" aria-hidden="true"></i><span class="tooltip-content" role="tooltip"{% if field.auto_id %} id="{{ field.auto_id }}_helptext"{% endif %}>{{ field.help_text }}</span></span>{% else %}{{ label_tag() }}{% endif %}{% with links = field.label_links %}{% if links %}<span class="formwork-label-links">{{ links }}</span>{% endif %}{% endwith %}</div>
   <div class="formwork-compact-value">{% include "formwork/forms/field.html" %}</div>
 </div>
 {% endif %}

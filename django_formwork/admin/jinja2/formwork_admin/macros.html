@@ -421,8 +421,8 @@
 {% for row in fieldset.rows %}{% for cell in row if not cell.is_hidden %}
 {% if cell.field is not none %}{{ cell.field.render("formwork/forms/compact_field.html") }}{% else %}
 <div class="formwork-compact-row" data-field="{{ cell.name }}">
-  <div class="formwork-compact-label"><span>{{ cell.readonly.label }}</span></div>
-  <div class="formwork-compact-value"><div class="formwork-compact-text">{{ cell.readonly.contents }}</div>{% if cell.readonly.help_text %}<p class="label">{{ cell.readonly.help_text }}</p>{% endif %}</div>
+  <div class="formwork-compact-label">{% if cell.readonly.help_text %}<span class="formwork-help-tip tooltip tooltip-start"><span>{{ cell.readonly.label }}</span> <i class="icon icon-info" aria-hidden="true"></i><span class="tooltip-content" role="tooltip">{{ cell.readonly.help_text }}</span></span>{% else %}<span>{{ cell.readonly.label }}</span>{% endif %}</div>
+  <div class="formwork-compact-value"><div class="formwork-compact-text">{{ cell.readonly.contents }}</div></div>
 </div>
 {% endif %}
 {% endfor %}{% endfor %}
