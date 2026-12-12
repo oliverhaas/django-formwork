@@ -87,6 +87,8 @@ class ReadonlyField:
     contents: SafeString
     help_text: str = ""
     is_readonly: bool = True
+    #: The ``help_display`` of the form that shows the value.
+    help_display: str = "auto"
 
 
 @dataclass
@@ -306,16 +308,20 @@ def _rows(
     model_admin: Any,
 ) -> list[list[AdminField]]:
     rows = []
+    help_display = getattr(form, "help_display", "auto")
     for line in fields:
         names = line if isinstance(line, list | tuple) else (line,)
         row = []
         for name in names:
             if isinstance(form.fields.get(field_name(name)), DisplayField):
-                row.append(AdminField(readonly=_shown(form[field_name(name)], model_admin)))
+                shown = _shown(form[field_name(name)], model_admin)
             elif name in readonly or name not in form.fields:
-                row.append(AdminField(readonly=readonly_field(name, obj, model_admin, form._meta.model)))
+                shown = readonly_field(name, obj, model_admin, form._meta.model)
             else:
                 row.append(AdminField(field=form[name]))
+                continue
+            shown.help_display = help_display
+            row.append(AdminField(readonly=shown))
         rows.append(row)
     return rows
 

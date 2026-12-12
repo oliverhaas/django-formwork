@@ -321,7 +321,9 @@ fieldset wide enough for two lines side by side fills two columns. The fieldsets
 `StackedInline` take `"compact"` too.
 
 After a failed save, each field error shows under its field, as in Django's admin. A
-`form` whose `Meta.error_display` is set keeps that display.
+`form` whose `Meta.error_display` is set keeps that display. A `form` whose
+[`Meta.help_display`](forms.md#help_display) is set shows its help texts that way in every
+fieldset, the help texts of read-only values included.
 
 On the change page, a field whose value differs from the saved object gets the accent
 color, in the inlines as well, so the changes are plain to see before the save. After a
@@ -595,6 +597,10 @@ a list with many editable columns still reads as a table, a field shows its box 
 row under the pointer or with the focus. In the other rows its value shows as text, lined
 up with the column header, and the icons of a select or a date hide. A date and its time
 share one line, so a row stays one field high.
+
+The header of an editable column shows the field's help text as an info icon, with the
+text in a tooltip below the header. A read-only column shows none: a model's help text
+often says how to fill a field in.
 
 ![The event list with editable columns](../img/admin/changelist-editable.webp)
 

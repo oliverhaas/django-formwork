@@ -13,6 +13,19 @@
   fieldset's `classes` lists its fields the same way, also in a
   `StackedInline`. The Edit and Add links of a relation show there as icons
   next to the label.
+- `help_display` on a form's `Meta`, or as an argument, picks where help texts
+  show: `"inline"` under the field, `"tooltip"` on an info icon after the
+  label, or `"auto"`, the default, which is a tooltip in `as_compact()` and
+  inline elsewhere. `as_table()` puts the tooltip on the row header. In the
+  admin, a `form` with `Meta.help_display` shows its help texts that way in
+  every fieldset, read-only values included. The tooltip opens under the
+  pointer and while the field has the focus, and a screen reader still reads
+  the help text with the field.
+- In the admin list, the header of an editable column shows the field's help
+  text as an info icon with a tooltip, as a formset table does. A formset
+  table's header tooltip now also opens on the label, starts where the label
+  starts, so it stays inside a narrow table, and keeps the markup of a help
+  text built with `format_html()`.
 
 ### Changed
 

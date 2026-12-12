@@ -174,6 +174,51 @@
     }
 }
 
+/* A help text as a tooltip (formwork/forms/help_tip.html): an info icon after
+   the label. The tooltip starts where the label starts, so it stays inside a
+   narrow form, and its arrow points at the icon. */
+.formwork-help-tip {
+    > .icon {
+        color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+        vertical-align: -0.125em;
+        cursor: help;
+    }
+
+    > .tooltip-content {
+        min-width: 100%;
+        max-width: min(20rem, 100cqi);
+        text-align: start;
+    }
+
+    &::after {
+        inset-inline: auto calc(0.5em - 0.3125rem);
+    }
+}
+
+/* As a field's label row, the tip keeps the row's flex layout, with the icon
+   next to the label. It fits its content, which keeps the arrow at the icon in
+   a table cell. Unlayered, so it beats DaisyUI's .tooltip display. */
+.fieldset-legend.formwork-help-tip {
+    display: flex;
+    width: fit-content;
+    justify-content: flex-start;
+    gap: 0.25rem;
+}
+
+/* The tip also opens while its field has the focus, for the keyboard. */
+:is(
+    .formwork-compact-row:focus-within .formwork-help-tip,
+    fieldset.fieldset:focus-within > .formwork-help-tip,
+    fieldset.fieldset:focus-within > .tooltip > .formwork-help-tip,
+    tr:focus-within > th[scope="row"] > .formwork-help-tip
+) {
+    > .tooltip-content,
+    &::after {
+        opacity: 1;
+        --tt-pos: 0rem;
+    }
+}
+
 /* Select / SelectMultiple (floating=True): the trigger always shows a value
    or "Select...", so the label always floats.  DaisyUI floats it only when no
    input in the wrapper shows its placeholder, and the panel's search input
@@ -354,35 +399,6 @@ fieldset.fieldset > details.formwork-disclosure {
 
     .formwork-label-link-text {
         display: none;
-    }
-}
-
-/* The help text: a tooltip from the start of the label column, so it
-   stays inside a narrow form, with its arrow on the info icon.  It also
-   opens while the field has the focus, for the keyboard. */
-.formwork-help-tip {
-    > .icon {
-        color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
-        vertical-align: -0.125em;
-        cursor: help;
-    }
-
-    > .tooltip-content {
-        min-width: 100%;
-        max-width: min(20rem, 100cqi);
-        text-align: start;
-    }
-
-    &::after {
-        inset-inline: auto calc(0.5em - 0.3125rem);
-    }
-}
-
-.formwork-compact-row:focus-within .formwork-help-tip {
-    > .tooltip-content,
-    &::after {
-        opacity: 1;
-        --tt-pos: 0rem;
     }
 }
 

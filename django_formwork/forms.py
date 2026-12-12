@@ -59,7 +59,8 @@ __all__ = [
 
 _M = TypeVar("_M", bound=Model)
 
-_ERROR_DISPLAY_CHOICES = ("auto", "inline", "tooltip")
+#: The values of ``error_display`` and ``help_display``.
+_DISPLAY_CHOICES = ("auto", "inline", "tooltip")
 
 #: Hidden input carrying the form prefix so the save endpoint can rebind the
 #: same field namespace the row was rendered with.
@@ -73,10 +74,11 @@ UNCHANGED_INPUT_NAME = "_formwork_unchanged"
 def _check_meta(cls: type) -> None:
     """Fail at import on a ``Meta`` option that would otherwise fail per request or not at all."""
     meta = getattr(cls, "Meta", None)
-    error_display = getattr(meta, "error_display", "auto")
-    if error_display not in _ERROR_DISPLAY_CHOICES:
-        msg = f"{cls.__name__}.Meta.error_display must be one of {_ERROR_DISPLAY_CHOICES}, got {error_display!r}"
-        raise ImproperlyConfigured(msg)
+    for option in ("error_display", "help_display"):
+        value = getattr(meta, option, "auto")
+        if value not in _DISPLAY_CHOICES:
+            msg = f"{cls.__name__}.Meta.{option} must be one of {_DISPLAY_CHOICES}, got {value!r}"
+            raise ImproperlyConfigured(msg)
     # Only where Meta sets it: a factory-built subclass can narrow the fields an inherited list names.
     mandatory = vars(meta).get("mandatory", ()) if meta is not None else ()
     if isinstance(mandatory, str):
@@ -118,21 +120,28 @@ class FormworkModelFormMetaclass(ModelFormMetaclass):
         return cls
 
 
-class _ErrorDisplayFormMixin:
-    """Form-level choice of how field errors render: ``auto``, ``inline`` or ``tooltip``.
+class _DisplayFormMixin:
+    """Form-level choice of where field errors and help texts render: ``auto``, ``inline`` or ``tooltip``.
 
-    ``auto`` resolves per field in ``formwork/forms/field.html``: inline when
-    the field has help text, a tooltip when it does not.
+    ``error_display="auto"`` resolves per field in ``formwork/forms/field.html``: inline when the field shows its
+    help text under it, a tooltip when it does not. ``help_display="auto"`` resolves per layout: a tooltip on the
+    label in ``as_compact()``, under the field in the others.
     """
 
-    def __init__(self, *args: Any, error_display: str | None = None, **kwargs: Any) -> None:
+    def __init__(
+        self, *args: Any, error_display: str | None = None, help_display: str | None = None, **kwargs: Any
+    ) -> None:
+        meta = getattr(type(self), "Meta", None)
         if error_display is None:
-            meta = getattr(type(self), "Meta", None)
             error_display = getattr(meta, "error_display", "auto")
-        if error_display not in _ERROR_DISPLAY_CHOICES:
-            msg = f"error_display must be one of {_ERROR_DISPLAY_CHOICES}, got {error_display!r}"
-            raise ImproperlyConfigured(msg)
+        if help_display is None:
+            help_display = getattr(meta, "help_display", "auto")
+        for option, value in (("error_display", error_display), ("help_display", help_display)):
+            if value not in _DISPLAY_CHOICES:
+                msg = f"{option} must be one of {_DISPLAY_CHOICES}, got {value!r}"
+                raise ImproperlyConfigured(msg)
         self.error_display: str = error_display
+        self.help_display: str = help_display
         super().__init__(*args, **kwargs)
 
 
@@ -590,7 +599,7 @@ class FormworkForm(
     CompactRenderMixin,
     RowRenderMixin,
     _MandatoryFormMixin,
-    _ErrorDisplayFormMixin,
+    _DisplayFormMixin,
     _DirtyOnlyFormMixin,
     AsyncFormMixin,
     Form,
@@ -621,8 +630,13 @@ class FormworkForm(
     to skip field validators on fields the user did not change.
 
     ``Meta.error_display`` (or the ``error_display`` kwarg) picks where field
-    errors render: ``"auto"`` (default) puts them inline when the field has
-    help text and in a DaisyUI tooltip when it does not; ``"inline"`` and
+    errors render: ``"auto"`` (default) puts them inline when the field shows
+    its help text under it and in a DaisyUI tooltip when it does not;
+    ``"inline"`` and ``"tooltip"`` force one placement.
+
+    ``Meta.help_display`` (or the ``help_display`` kwarg) picks where help
+    texts render: ``"auto"`` (default) puts them in a tooltip on the label in
+    ``as_compact()`` and under the field elsewhere; ``"inline"`` and
     ``"tooltip"`` force one placement.
 
     Required fields carry a red asterisk.  ``Meta.mandatory`` names fields
@@ -638,7 +652,7 @@ class FormworkModelForm(
     CompactRenderMixin,
     RowRenderMixin,
     _MandatoryFormMixin,
-    _ErrorDisplayFormMixin,
+    _DisplayFormMixin,
     _DirtyOnlyModelFormMixin,
     AsyncModelFormMixin,
     _GenericModelForm[_M],
@@ -657,8 +671,8 @@ class FormworkModelForm(
     with a changed field stays validated, so the compound check still runs.
     Requires the bound model to inherit :class:`~django_formwork.FormworkModel`.
 
-    ``Meta.error_display`` and ``Meta.mandatory`` work as on
-    :class:`FormworkForm`.
+    ``Meta.error_display``, ``Meta.help_display`` and ``Meta.mandatory`` work
+    as on :class:`FormworkForm`.
     """
 
     default_renderer = FormworkRenderer

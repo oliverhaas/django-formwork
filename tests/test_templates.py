@@ -6,6 +6,7 @@ import jinja2
 import pytest
 from bs4 import BeautifulSoup
 from django import forms
+from django.core.exceptions import ImproperlyConfigured
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template import Context, Template
 from django.test import override_settings
@@ -14,7 +15,7 @@ from django.utils.html import format_html
 from django_formwork.fields import DisplayField
 from django_formwork.forms import FormworkForm
 from django_formwork.renderers import FormworkRenderer, engine
-from django_formwork.widgets import Select
+from django_formwork.widgets import Select, ToggleInput
 
 
 def render_html(form):
@@ -758,6 +759,66 @@ def test_a_compact_row_shows_the_help_text_as_a_tooltip_on_the_label_and_an_erro
     assert row.select_one(".formwork-compact-value .tooltip-error .formwork-errors").get_text(strip=True) == (
         "This field is required."
     )
+
+
+@pytest.mark.parametrize(
+    ("field", "control", "name"),
+    [
+        (forms.CharField(required=False, help_text="As on the invoice."), "input[name=f]", "label[for=id_f]"),
+        (
+            forms.ChoiceField(
+                choices=[("a", "A")], widget=forms.RadioSelect, required=False, help_text="As on the invoice."
+            ),
+            "fieldset#id_f_field",
+            "fieldset[aria-labelledby=id_f_label] #id_f_label",
+        ),
+        (
+            forms.BooleanField(required=False, widget=ToggleInput, help_text="As on the invoice."),
+            "input[name=f]",
+            "label[for=id_f]",
+        ),
+    ],
+    ids=["label", "legend", "toggle"],
+)
+def test_help_display_tooltip_shows_the_help_text_on_the_label_and_keeps_it_out_of_the_name(field, control, name):
+    form_class = type("F", (FormworkForm,), {"f": field})
+
+    soup = BeautifulSoup(str(form_class(help_display="tooltip").as_div()), "html.parser")
+
+    tip = soup.select_one(".formwork-help-tip > .tooltip-content[role=tooltip]")
+    assert (tip["id"], tip.get_text()) == ("id_f_helptext", "As on the invoice.")
+    assert len(soup.select("#id_f_helptext")) == 1
+    assert soup.select("details") == []
+    assert "id_f_helptext" in soup.select_one(control)["aria-describedby"].split()
+    assert soup.select_one(name).get_text(strip=True) == "F"
+
+
+def test_help_display_inline_keeps_the_help_text_under_the_field_of_a_compact_form():
+    class F(FormworkForm):
+        vat_id = forms.CharField(help_text="As on the invoice.")
+
+    row = BeautifulSoup(str(F(help_display="inline").as_compact()), "html.parser").select_one(".formwork-compact-row")
+
+    assert row.select(".formwork-help-tip") == []
+    assert row.select_one(".formwork-compact-value details #id_vat_id_helptext").get_text() == "As on the invoice."
+
+
+def test_help_display_tooltip_shows_the_help_text_on_the_row_header_of_a_table_form():
+    class F(FormworkForm):
+        vat_id = forms.CharField(help_text="As on the invoice.")
+
+    soup = BeautifulSoup(str(F(help_display="tooltip").as_table()), "html.parser")
+
+    assert soup.select_one("th .tooltip-content#id_vat_id_helptext").get_text() == "As on the invoice."
+    assert soup.select("td details") == []
+
+
+def test_an_unknown_help_display_fails_when_python_creates_the_form_class():
+    with pytest.raises(ImproperlyConfigured, match="help_display"):
+
+        class F(FormworkForm):
+            class Meta:
+                help_display = "popover"
 
 
 class _ControlForm(FormworkForm):

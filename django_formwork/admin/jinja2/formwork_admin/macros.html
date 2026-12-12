@@ -1,4 +1,5 @@
 {# Pieces every admin page shares. Import with {% import "formwork_admin/macros.html" as m %}. #}
+{% from "formwork/forms/help_tip.html" import help_tip %}
 
 {% macro page_header(title, subtitle=None, icon_name=None) %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -34,11 +35,13 @@
 {%- if field.errors %}<div popover="manual" class="tooltip tooltip-error tooltip-bottom" data-cell-error><div class="tooltip-content formwork-errors" role="tooltip"{% if field.auto_id %} id="{{ field.auto_id }}_error"{% endif %}>{% for error in field.errors %}<p>{{ error }}</p>{% endfor %}</div></div>{% endif %}
 {%- endmacro %}
 
+{#- A read-only value with its label and help text, which shows as a field's does under the form's help_display. #}
 {% macro readonly(ro) %}
+{% set tip = ro.help_text and ro.help_display == "tooltip" %}
 <fieldset class="fieldset">
-  <span class="fieldset-legend">{{ ro.label }}</span>
+  {% if tip %}{% call help_tip(ro.help_text, tag="div", classes="fieldset-legend") %}<span>{{ ro.label }}</span>{% endcall %}{% else %}<span class="fieldset-legend">{{ ro.label }}</span>{% endif %}
   <div class="min-h-10 py-2.5 text-sm wrap-anywhere">{{ ro.contents }}</div>
-  {% if ro.help_text %}<p class="label">{{ ro.help_text }}</p>{% endif %}
+  {% if ro.help_text and not tip %}<p class="label">{{ ro.help_text }}</p>{% endif %}
 </fieldset>
 {% endmacro %}
 
@@ -420,9 +423,10 @@
 <div class="formwork-compact"><div class="formwork-compact-rows">
 {% for row in fieldset.rows %}{% for cell in row if not cell.is_hidden %}
 {% if cell.field is not none %}{{ cell.field.render("formwork/forms/compact_field.html") }}{% else %}
+{% set ro = cell.readonly %}{% set tip = ro.help_text and ro.help_display != "inline" %}
 <div class="formwork-compact-row" data-field="{{ cell.name }}">
-  <div class="formwork-compact-label">{% if cell.readonly.help_text %}<span class="formwork-help-tip tooltip tooltip-start"><span>{{ cell.readonly.label }}</span> <i class="icon icon-info" aria-hidden="true"></i><span class="tooltip-content" role="tooltip">{{ cell.readonly.help_text }}</span></span>{% else %}<span>{{ cell.readonly.label }}</span>{% endif %}</div>
-  <div class="formwork-compact-value"><div class="formwork-compact-text">{{ cell.readonly.contents }}</div></div>
+  <div class="formwork-compact-label">{% if tip %}{% call help_tip(ro.help_text) %}<span>{{ ro.label }}</span>{% endcall %}{% else %}<span>{{ ro.label }}</span>{% endif %}</div>
+  <div class="formwork-compact-value"><div class="formwork-compact-text">{{ ro.contents }}</div>{% if ro.help_text and not tip %}<p class="label">{{ ro.help_text }}</p>{% endif %}</div>
 </div>
 {% endif %}
 {% endfor %}{% endfor %}

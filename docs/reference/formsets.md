@@ -124,7 +124,8 @@ def task_edit_all(request):
 ```
 
 - **Header.** Each column has the field's label, a red asterisk for a required field,
-  and the help text in a tooltip on an info icon.
+  and the help text in a tooltip on an info icon. The tooltip opens below the header.
+  A screen reader reads the help text with each cell's control, not with the header.
 - **Cells.** A row has one cell per visible field. A disabled field shows as text:
   the instance's `get_<field>_display()`, else the instance's value (a
   comma-separated list for a many-to-many field), else the labels of the chosen

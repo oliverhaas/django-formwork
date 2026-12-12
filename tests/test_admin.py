@@ -1941,6 +1941,32 @@ def test_a_form_that_sets_its_error_display_keeps_it(admin_client, catalog, monk
     assert "required" in tooltip.get_text()
 
 
+def test_a_form_that_sets_its_help_display_shows_each_help_text_as_a_tooltip(admin_client, catalog, monkeypatch):
+    class TooltipForm(FormworkModelForm):
+        class Meta:
+            help_display = "tooltip"
+
+    monkeypatch.setattr(site.get_model_admin(Item), "form", TooltipForm)
+    monkeypatch.setattr(Item._meta.get_field("name"), "help_text", "As printed on the label.")
+    monkeypatch.setattr(Item._meta.get_field("created"), "help_text", "When the item was added.")
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "change", catalog.alpha.pk)).content, "html.parser")
+
+    tips = {tip.get_text() for tip in soup.select("#item_form .formwork-help-tip > .tooltip-content")}
+    assert tips == {"As printed on the label.", "When the item was added."}
+    assert soup.select("#item_form details.formwork-disclosure, #item_form p.label") == []
+
+
+def test_an_editable_column_shows_its_help_text_as_a_tooltip_on_its_header(admin_client, catalog, monkeypatch):
+    monkeypatch.setattr(Item._meta.get_field("quantity"), "help_text", "Units in stock.")
+    monkeypatch.setattr(Item._meta.get_field("name"), "help_text", "As printed on the label.")
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser")
+
+    tips = soup.select("#changelist-table thead .formwork-help-tip > .tooltip-content")
+    assert [(tip.get_text(), tip["aria-hidden"]) for tip in tips] == [("Units in stock.", "true")]
+
+
 def test_datetime_field_saves_the_day_and_the_time_it_posts(admin_client, catalog, monkeypatch):
     fields = ["name", "slug", "category", "status", "price", "quantity", "available_from"]
     monkeypatch.setattr(site.get_model_admin(Item), "fieldsets", [(None, {"fields": fields})])

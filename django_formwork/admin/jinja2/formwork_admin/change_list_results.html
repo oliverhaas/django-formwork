@@ -1,4 +1,5 @@
 {% import "formwork_admin/macros.html" as m %}
+{% from "formwork/forms/help_tip.html" import help_tip %}
 {% set editable = formset is not none %}
 {# Columns that don't fit hide from the right behind a toggle; the first and the link columns stay. #}
 {% set collapsible = cl.columns|length > 1 %}
@@ -119,6 +120,7 @@
             {% endif %}
             {% for column in cl.columns %}
             <th class="group/th{% if column.numeric %} text-right{% endif %}" data-col{% if loop.first or column.linked %} data-pin{% endif %}{% if column.indent %} data-indent{% endif %}{% if column.direction %} aria-sort="{{ "ascending" if column.direction == "asc" else "descending" }}"{% endif %}>
+              {% set header -%}
               {% if column.sort_url %}
               <span class="inline-flex items-center gap-1.5 whitespace-nowrap align-middle{% if column.numeric %} flex-row-reverse{% endif %}">
                 <a {{ m.list_link(column.sort_url) }} class="group inline-flex items-center gap-1 transition-colors hover:text-base-content{% if column.numeric %} flex-row-reverse{% endif %}{% if column.direction %} text-base-content{% endif %}">
@@ -137,6 +139,9 @@
               {% else %}
               <span class="whitespace-nowrap">{{ column.label }}</span>
               {% endif %}
+              {%- endset %}
+              {#- The help text of an editable column, which each of its cells also gives to a screen reader. #}
+              {% if column.help_text %}{% call help_tip(column.help_text, classes="tooltip-bottom", hidden=true, align="end" if column.numeric else "start") %}{{ header }}{% endcall %}{% else %}{{ header }}{% endif %}
             </th>
             {% endfor %}
             {#- columns.js keeps room for the details' toggles and never hides them. #}

@@ -62,7 +62,8 @@ fields. A field shows its box only under the pointer or with the focus, so the
 lines read as a list of values. A changed field and a field with an error keep
 their box, and a disabled field never shows one. A help text shows as an info
 icon after the label, with the text in a tooltip, so every line has the same
-height. Without a help text under the field, an error shows as a tooltip when
+height; [`help_display`](#help_display) `"inline"` puts it under the field
+instead. Without a help text under the field, an error shows as a tooltip when
 `error_display` is `"auto"`. A form wide enough fills two columns of lines.
 `template_name_compact` names the template, by default
 `formwork/forms/compact.html`.
@@ -92,8 +93,8 @@ search exists in every worker before the first request. A single
 `include("django_formwork.urls")` serves all of them. Registration raises
 `ImproperlyConfigured` for a widget without `search_decorator`: pass an auth
 decorator such as `login_required`, or `None` for a public endpoint. A bad `Meta`
-option fails the same way, when Python creates the class: an `error_display`
-other than `"auto"`, `"inline"` or `"tooltip"`, a `mandatory` that is a string or
+option fails the same way, when Python creates the class: an `error_display` or
+`help_display` other than `"auto"`, `"inline"` or `"tooltip"`, a `mandatory` that is a string or
 names a field the form lacks, and `validate_dirty_only` on a model without
 `get_dirty_fields()`. See
 [Views](views.md#server-side-search) for the endpoint and the
@@ -197,6 +198,37 @@ Use `"inline"` for inline table-row editing, dense multi-column layouts, or
 forms where the help text must stay reachable while an error shows, and
 `"tooltip"` for fields with room around them. A plain `forms.Form` rendered by
 `FormworkRenderer` uses `"auto"`.
+
+## help_display
+
+`help_display` picks where help texts render:
+
+| Value | Placement |
+|---|---|
+| `"auto"` (default) | in a tooltip in `as_compact()`, under the field in the other layouts |
+| `"inline"` | under every field |
+| `"tooltip"` | in a tooltip on an info icon after every label |
+
+Set it on the Meta class or per instantiation, as `error_display`:
+
+```python
+class ProfileForm(FormworkForm):
+    class Meta:
+        help_display = "tooltip"
+
+
+# or
+form = ProfileForm(help_display="tooltip")
+```
+
+The tooltip opens while the pointer is on the label or the icon, and while the
+field has the focus. The help text stays the control's description, so a screen
+reader reads it with the field in either display. A field without a label shows
+its help text under the field. `as_table()` puts the tooltip on the label in the
+row header.
+
+With `error_display` `"auto"`, a field whose help text is in a tooltip shows its
+errors in a tooltip too, under the field while it has the focus.
 
 ## validate_dirty_only
 
