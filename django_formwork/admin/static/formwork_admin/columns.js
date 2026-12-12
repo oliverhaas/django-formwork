@@ -378,4 +378,20 @@
   document.addEventListener("click", (event) => {
     if (event.target.closest?.(`${TABLE} [data-col-toggle] button`)) toggle();
   });
+
+  // A header's help tip opens inside the table's box, which clips it. It moves back from the box's
+  // edge, and its tail keeps pointing at the icon. admin.css lifts its header over the pinned columns.
+  const TIP_MARGIN = 8;
+  const fitTip = (event) => {
+    const tip = event.target.closest?.(`${TABLE} > thead .formwork-help-tip`);
+    const box = document.getElementById("changelist-scroll")?.getBoundingClientRect();
+    const content = tip?.querySelector(":scope > .tooltip-content");
+    if (!box || !content) return;
+    content.style.removeProperty("--tt-trans");
+    const rect = content.getBoundingClientRect();
+    const shift = Math.min(0, box.right - TIP_MARGIN - rect.right) || Math.max(0, box.left + TIP_MARGIN - rect.left);
+    if (shift) content.style.setProperty("--tt-trans", `${shift}px`);
+  };
+  document.addEventListener("pointerover", fitTip, { passive: true });
+  document.addEventListener("focusin", fitTip);
 })();

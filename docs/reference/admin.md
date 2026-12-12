@@ -568,6 +568,11 @@ does, so a sorted link opens the same order in both admins. `o=2.-1` sorts by co
 then by column 1 descending. While the list has actions, the checkbox is column 0. A
 column outside `sortable_by` is left out of the sort.
 
+A header shows the field's help text as an info icon, with the text in a tooltip below the
+header. The tooltip opens under the pointer and while the sort link has the focus. A screen
+reader reads the help text as the description of the sort link, or of the header when the
+column does not sort.
+
 When the columns of `list_display` do not fit the width of the list, the list hides
 columns from the right and shows a "+N" button at the end of the header. The checkbox,
 the first column and the columns of `list_display_links` always show. The tooltip of
@@ -597,10 +602,6 @@ a list with many editable columns still reads as a table, a field shows its box 
 row under the pointer or with the focus. In the other rows its value shows as text, lined
 up with the column header, and the icons of a select or a date hide. A date and its time
 share one line, so a row stays one field high.
-
-The header of an editable column shows the field's help text as an info icon, with the
-text in a tooltip below the header. A read-only column shows none: a model's help text
-often says how to fill a field in.
 
 ![The event list with editable columns](../img/admin/changelist-editable.webp)
 

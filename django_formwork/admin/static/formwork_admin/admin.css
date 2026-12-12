@@ -171,6 +171,12 @@ tr:not(:hover, :focus-within) > :is([data-editable], [data-tabular] tbody:not([d
   }
 }
 
+/* A header with its help tip open lies over the pinned columns and the column toggle, which
+   columns.js lifts over the other header cells. */
+#changelist-table > thead > tr > th[data-col]:has(> .formwork-help-tip:is(:hover, :focus-within)) {
+  z-index: 4;
+}
+
 /* The changelist's column toggle stays hidden until columns.js finds columns that don't fit.
    Without the script, the table scrolls sideways as in Django's admin. */
 #changelist-table [data-col-toggle] {

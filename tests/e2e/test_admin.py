@@ -469,6 +469,31 @@ def test_columns_that_do_not_fit_hide_behind_a_toggle(admin_page, live_server, k
     assert admin_page.errors == []
 
 
+def test_a_header_help_tip_opens_over_the_column_toggle_inside_the_list(admin_page, live_server, kitchen, monkeypatch):
+    for name in ("name", "category", "status", "price", "quantity"):
+        monkeypatch.setattr(
+            Item._meta.get_field(name), "help_text", "As printed on the shelf label and in the catalog."
+        )
+    Item.objects.create(name="Kettle", category=kitchen)
+    admin_page.set_viewport_size({"width": 480, "height": 800})
+    admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
+    expect(admin_page.locator("#changelist-table [data-col-toggle] button")).to_be_visible()
+    tip = admin_page.locator("#changelist-table thead th[data-col]:visible").last.locator(".formwork-help-tip")
+
+    tip.locator(".icon-info").hover()
+
+    content = tip.locator(".tooltip-content")
+    expect(content).to_have_css("opacity", "1")
+    box = admin_page.locator("#changelist-scroll").bounding_box()
+    rect = content.bounding_box()
+    assert box["x"] <= rect["x"]
+    assert rect["x"] + rect["width"] <= box["x"] + box["width"]
+    end = [rect["x"] + rect["width"] - 4, rect["y"] + rect["height"] / 2]
+    on_top = "(el, [x, y]) => { el.style.pointerEvents = 'auto'; return el.contains(document.elementFromPoint(x, y)); }"
+    assert content.evaluate(on_top, end)
+    assert admin_page.errors == []
+
+
 def test_a_sort_keeps_the_fit_and_leaves_the_pinned_columns_rules_alone(admin_page, live_server, kitchen):
     """A change to the pins' rules restyles every cell, so measuring the sorted rows keeps them."""
     for name in ("Kettle", "Toaster"):

@@ -21,11 +21,12 @@
   every fieldset, read-only values included. The tooltip opens under the
   pointer and while the field has the focus, and a screen reader still reads
   the help text with the field.
-- In the admin list, the header of an editable column shows the field's help
-  text as an info icon with a tooltip, as a formset table does. A formset
-  table's header tooltip now also opens on the label, starts where the label
-  starts, so it stays inside a narrow table, and keeps the markup of a help
-  text built with `format_html()`.
+- In the admin list, a column header shows the field's help text as an info
+  icon with a tooltip, as a formset table does. A formset table's header
+  tooltip now also opens on the label, starts where the label starts, so it
+  stays inside a narrow table, and keeps the markup of a help text built with
+  `format_html()`. In both, a screen reader reads the help text as the
+  description of the header, so a column of read-only values gives it too.
 
 ### Changed
 

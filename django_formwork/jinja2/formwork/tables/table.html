@@ -10,9 +10,11 @@
       <thead class="text-xs">
         <tr>
           {% for header in headers %}
-          <th class="whitespace-nowrap"{% if header.indent %} data-indent{% endif %}>
+          {#- The help text also describes the header: a cell that shows a value has no control to describe. #}
+          {% set help_id = formset.prefix ~ "-" ~ header.name ~ "-help" if header.help_text else "" %}
+          <th class="whitespace-nowrap"{% if header.indent %} data-indent{% endif %}{% if help_id %} aria-describedby="{{ help_id }}"{% endif %}>
             {%- set label %}{{ header.label|capfirst }}{% if header.required %} <span class="text-error" aria-hidden="true">*</span>{% endif %}{% endset %}
-            {%- if header.help_text %}{% call help_tip(header.help_text, classes="tooltip-bottom", hidden=true) %}{{ label }}{% endcall %}{% else %}{{ label }}{% endif -%}
+            {%- if header.help_text %}{% call help_tip(header.help_text, id=help_id, classes="tooltip-bottom", hidden=true) %}{{ label }}{% endcall %}{% else %}{{ label }}{% endif -%}
           </th>
           {% endfor %}
           {% if actions %}<th class="w-px"><span class="sr-only">{{ _("Actions") }}</span></th>{% endif %}

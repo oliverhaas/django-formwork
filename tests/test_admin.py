@@ -1957,14 +1957,19 @@ def test_a_form_that_sets_its_help_display_shows_each_help_text_as_a_tooltip(adm
     assert soup.select("#item_form details.formwork-disclosure, #item_form p.label") == []
 
 
-def test_an_editable_column_shows_its_help_text_as_a_tooltip_on_its_header(admin_client, catalog, monkeypatch):
+def test_a_column_shows_its_help_text_as_a_tooltip_on_its_header(admin_client, catalog, monkeypatch):
     monkeypatch.setattr(Item._meta.get_field("quantity"), "help_text", "Units in stock.")
     monkeypatch.setattr(Item._meta.get_field("name"), "help_text", "As printed on the label.")
 
     soup = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser")
 
     tips = soup.select("#changelist-table thead .formwork-help-tip > .tooltip-content")
-    assert [(tip.get_text(), tip["aria-hidden"]) for tip in tips] == [("Units in stock.", "true")]
+    assert [(tip.get_text(), tip["aria-hidden"]) for tip in tips] == [
+        ("As printed on the label.", "true"),
+        ("Units in stock.", "true"),
+    ]
+    described = [soup.select_one(f'[aria-describedby="{tip["id"]}"]') for tip in tips]
+    assert [element.get_text(strip=True) for element in described] == ["Name", "Quantity"]
 
 
 def test_datetime_field_saves_the_day_and_the_time_it_posts(admin_client, catalog, monkeypatch):

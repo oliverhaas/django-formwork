@@ -606,9 +606,7 @@ class ChangeList:
                 "priority": None,
                 "numeric": self.is_numeric(entry),
                 "linked": entry in self.links,
-                # An editable column explains its input in a tooltip. A model's help text often says how to fill a
-                # field in, which a read-only column does not need.
-                "help_text": bound_field.help_text if editable else "",
+                "help_text": bound_field.help_text,
                 # A boxed widget sets its value in from the cell's edge, and the header lines up with the value.
                 "indent": editable
                 and getattr(bound_field.field.widget, "input_type", None) not in {"checkbox", "radio"},

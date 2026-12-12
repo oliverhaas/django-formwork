@@ -119,11 +119,13 @@
             </th>
             {% endif %}
             {% for column in cl.columns %}
-            <th class="group/th{% if column.numeric %} text-right{% endif %}" data-col{% if loop.first or column.linked %} data-pin{% endif %}{% if column.indent %} data-indent{% endif %}{% if column.direction %} aria-sort="{{ "ascending" if column.direction == "asc" else "descending" }}"{% endif %}>
+            {#- The help text describes the sort link, which opens its tooltip on focus, or else the header. #}
+            {% set help_id = "changelist-" ~ column.name ~ "-help" if column.help_text else "" %}
+            <th class="group/th{% if column.numeric %} text-right{% endif %}" data-col{% if loop.first or column.linked %} data-pin{% endif %}{% if column.indent %} data-indent{% endif %}{% if column.direction %} aria-sort="{{ "ascending" if column.direction == "asc" else "descending" }}"{% endif %}{% if help_id and not column.sort_url %} aria-describedby="{{ help_id }}"{% endif %}>
               {% set header -%}
               {% if column.sort_url %}
               <span class="inline-flex items-center gap-1.5 whitespace-nowrap align-middle{% if column.numeric %} flex-row-reverse{% endif %}">
-                <a {{ m.list_link(column.sort_url) }} class="group inline-flex items-center gap-1 transition-colors hover:text-base-content{% if column.numeric %} flex-row-reverse{% endif %}{% if column.direction %} text-base-content{% endif %}">
+                <a {{ m.list_link(column.sort_url) }} class="group inline-flex items-center gap-1 transition-colors hover:text-base-content{% if column.numeric %} flex-row-reverse{% endif %}{% if column.direction %} text-base-content{% endif %}"{% if help_id %} aria-describedby="{{ help_id }}"{% endif %}>
                   {{ column.label }}
                   {% if column.direction == "asc" %}{{ icon("arrow-up", "size-3.5 text-primary") }}
                   {% elif column.direction == "desc" %}{{ icon("arrow-down", "size-3.5 text-primary") }}
@@ -140,8 +142,7 @@
               <span class="whitespace-nowrap">{{ column.label }}</span>
               {% endif %}
               {%- endset %}
-              {#- The help text of an editable column, which each of its cells also gives to a screen reader. #}
-              {% if column.help_text %}{% call help_tip(column.help_text, classes="tooltip-bottom", hidden=true, align="end" if column.numeric else "start") %}{{ header }}{% endcall %}{% else %}{{ header }}{% endif %}
+              {% if column.help_text %}{% call help_tip(column.help_text, id=help_id, classes="tooltip-bottom", hidden=true, align="end" if column.numeric else "start") %}{{ header }}{% endcall %}{% else %}{{ header }}{% endif %}
             </th>
             {% endfor %}
             {#- columns.js keeps room for the details' toggles and never hides them. #}
