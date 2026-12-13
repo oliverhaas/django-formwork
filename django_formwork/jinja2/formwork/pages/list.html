@@ -12,7 +12,7 @@
 <div class="card overflow-hidden card-border border-base-300 bg-base-100 shadow-sm">
   {% block toolbar %}
   {% if filter_form %}
-  <form method="get" role="search" class="flex flex-wrap items-end gap-x-3 gap-y-2 border-b-(length:--border) border-base-300 px-4 py-3 [&_.fieldset]:py-0">
+  <form method="get" role="search" class="flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-base-300 px-4 py-3 [&_.fieldset]:py-0">
     {% for field in filter_form %}
     <div class="min-w-0 flex-1 basis-48">{{ field.as_field_group() }}</div>
     {% endfor %}
@@ -40,7 +40,7 @@
   {% endif %}
   {% endblock %}
   {% if page_obj and page_obj.paginator.count %}
-  <div class="flex flex-wrap items-center justify-between gap-3 border-t-(length:--border) border-base-300 px-4 py-3">
+  <div class="flex flex-wrap items-center justify-between gap-3 border-t border-base-300 px-4 py-3">
     <p class="text-sm text-base-content/60 tabular-nums">
       {{ _("%(start)s–%(end)s of %(total)s", start=page_obj.start_index(), end=page_obj.end_index(), total=page_obj.paginator.count) }}
     </p>

@@ -47,7 +47,7 @@
   <div role="alert" class="alert alert-error alert-soft mx-4 mt-4">{{ icon("circle-exclamation-point", "size-5") }}<span>{{ inline.non_form_errors|join(" ") }}</span></div>
   {% endif %}
 
-  <div class="divide-y-(length:--border) divide-base-300" x-ref="rows">
+  <div class="divide-y divide-base-300" x-ref="rows">
     {% for admin_form in inline %}{{ item(admin_form, inline, can_delete) }}{% endfor %}
   </div>
   <template x-ref="empty">{{ item(inline.empty_form, inline, can_delete) }}</template>
@@ -57,7 +57,7 @@
   </p>
 
   {% if inline.has_add_permission or inline.pager %}
-  <div class="flex flex-wrap items-center gap-3 border-t-(length:--border) border-base-300 py-2 pr-6 pl-3"{% if not inline.pager %} x-show="canAdd"{% endif %}>
+  <div class="flex flex-wrap items-center gap-3 border-t border-base-300 py-2 pr-6 pl-3"{% if not inline.pager %} x-show="canAdd"{% endif %}>
     {% if inline.has_add_permission %}<button type="button" class="btn btn-ghost btn-sm text-primary" @click="add()"{% if inline.pager %} x-show="canAdd"{% endif %}>{{ icon("plus") }} {{ _("Add another %(name)s", name=inline.verbose_name) }}</button>{% endif %}
     {{ m.inline_pager(inline) }}
   </div>

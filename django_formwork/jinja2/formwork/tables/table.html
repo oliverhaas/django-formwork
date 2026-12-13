@@ -30,7 +30,7 @@
     {{ empty_text }}
   </p>
   {% if empty_row or footer %}
-  <div class="flex flex-wrap items-center gap-3 border-t-(length:--border) border-base-300 py-2{% if flush %} pr-4 pl-3{% endif %}"{% if not footer %} x-show="canAdd"{% endif %}>
+  <div class="flex flex-wrap items-center gap-3 border-t border-base-300 py-2{% if flush %} pr-4 pl-3{% endif %}"{% if not footer %} x-show="canAdd"{% endif %}>
     {% if empty_row %}<button type="button" class="btn btn-ghost btn-sm text-primary" @click="add()"{% if footer %} x-show="canAdd"{% endif %}><i class="icon icon-plus size-4" aria-hidden="true"></i> {{ add_text }}</button>{% endif %}
     {{ footer }}
   </div>

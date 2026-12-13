@@ -8,7 +8,7 @@
     <div class="card-body gap-4">
       {% block form %}{{ form }}{% endblock %}
     </div>
-    <div class="flex flex-wrap items-center justify-end gap-2 border-t-(length:--border) border-base-300 px-6 py-4">
+    <div class="flex flex-wrap items-center justify-end gap-2 border-t border-base-300 px-6 py-4">
       {% block form_actions %}
       {% set cancel = cancel_url or (view.success_url if view else "") %}
       {% if cancel %}<a href="{{ cancel }}" class="btn btn-ghost">{{ _("Cancel") }}</a>{% endif %}

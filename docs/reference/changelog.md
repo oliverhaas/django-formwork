@@ -43,11 +43,20 @@
   a file as the icon of its kind and its name, and an empty value as a dimmed
   `-`. A choice used to show as a larger badge in the color of its place in
   the choices, without `list_badges`, and a file as its full storage path.
-- With a theme whose borders are 2px wide, such as cupcake, the cards and the
-  lines between their sections were 1px wide, so they did not match the fields
-  and tables. They now take the theme's `--border` width: the cards use
-  DaisyUI's `card-border`, and the lines use `border-t-(length:--border)`
-  and its siblings. Themes with 1px borders look the same as before.
+- With a theme other than `light` and `dark`, the admin, the page layouts and
+  the widgets kept parts of the look of those two: 1px lines in a theme with
+  2px borders such as `cupcake`, shadows in a flat theme such as `corporate`,
+  and small rounded corners in a theme with square ones such as `cyberpunk`.
+  They now take the theme's `--border`, `--depth` and `--radius-*` values, and
+  the cards use DaisyUI's `card-border`. `formwork.css` sets Tailwind's bare
+  `border`, `divide-x`, `divide-y` and `ring` classes to `--border` and fades
+  the `shadow-*`, `inset-shadow-*` and `drop-shadow-*` classes with `--depth`,
+  so a project's own templates follow the theme as well. A class with its own
+  width or shadow color, such as `border-2` or `shadow-black/5`, keeps it. The
+  `light` and `dark` themes look the same as before. See
+  [Themes and Layout](theming.md).
+- The checkerboard behind an image preview takes the theme's `base-300` and
+  `base-100` colors, so it is no longer bright in a dark theme.
 - The lists of the admin (the apps on the index page, the history panel, the
   exports, the selected objects of an action, the search fields and indexes of
   the list info) use DaisyUI's `list` and `list-row`. Their

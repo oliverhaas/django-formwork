@@ -31,6 +31,34 @@
   themes: all;
 }
 
+/* Tailwind's lines and shadows take the DaisyUI theme's tokens, as DaisyUI's own components do: a bare
+   border, divide or ring is --border wide, and every shadow fades with --depth, so a flat theme (depth 0)
+   has none. A width, a shadow color or an opacity in the class (border-2, shadow-black/5, shadow-lg/20) is
+   used as written. */
+@theme inline {
+  --default-border-width: var(--border, 1px);
+  --default-ring-width: var(--border, 1px);
+
+  --shadow: 0 1px 3px 0 rgb(0 0 0 / calc(var(--depth, 1) * 0.1)), 0 1px 2px -1px rgb(0 0 0 / calc(var(--depth, 1) * 0.1));
+  --shadow-2xs: 0 1px rgb(0 0 0 / calc(var(--depth, 1) * 0.05));
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / calc(var(--depth, 1) * 0.05));
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / calc(var(--depth, 1) * 0.1)), 0 1px 2px -1px rgb(0 0 0 / calc(var(--depth, 1) * 0.1));
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / calc(var(--depth, 1) * 0.1)), 0 2px 4px -2px rgb(0 0 0 / calc(var(--depth, 1) * 0.1));
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / calc(var(--depth, 1) * 0.1)), 0 4px 6px -4px rgb(0 0 0 / calc(var(--depth, 1) * 0.1));
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / calc(var(--depth, 1) * 0.1)), 0 8px 10px -6px rgb(0 0 0 / calc(var(--depth, 1) * 0.1));
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / calc(var(--depth, 1) * 0.25));
+  --shadow-inner: inset 0 2px 4px 0 rgb(0 0 0 / calc(var(--depth, 1) * 0.05));
+  --inset-shadow-2xs: inset 0 1px rgb(0 0 0 / calc(var(--depth, 1) * 0.05));
+  --inset-shadow-xs: inset 0 1px 1px rgb(0 0 0 / calc(var(--depth, 1) * 0.05));
+  --inset-shadow-sm: inset 0 2px 4px rgb(0 0 0 / calc(var(--depth, 1) * 0.05));
+  --drop-shadow-xs: 0 1px 1px rgb(0 0 0 / calc(var(--depth, 1) * 0.05));
+  --drop-shadow-sm: 0 1px 2px rgb(0 0 0 / calc(var(--depth, 1) * 0.15));
+  --drop-shadow-md: 0 3px 3px rgb(0 0 0 / calc(var(--depth, 1) * 0.12));
+  --drop-shadow-lg: 0 4px 4px rgb(0 0 0 / calc(var(--depth, 1) * 0.15));
+  --drop-shadow-xl: 0 9px 7px rgb(0 0 0 / calc(var(--depth, 1) * 0.1));
+  --drop-shadow-2xl: 0 25px 25px rgb(0 0 0 / calc(var(--depth, 1) * 0.15));
+}
+
 /* Formwork's templates, the widget classes (class strings in Python) and the widget scripts.  Paths resolve
    against this file. */
 @source "../../jinja2/";
@@ -81,7 +109,7 @@
 
 /* Checkerboard behind image previews, so transparent areas show. */
 @utility bg-transparency-checkerboard {
-    background: repeating-conic-gradient(#e5e5e5 0 25%, #ffffff 0 50%) top left / 16px 16px;
+    background: repeating-conic-gradient(var(--color-base-300) 0 25%, var(--color-base-100) 0 50%) top left / 16px 16px;
 }
 
 /* DaisyUI's .fieldset uses display:grid.  The UA default min-width:min-content
@@ -842,7 +870,6 @@ details.formwork-select-multiple[open] > summary.formwork-placeholder,
 details.formwork-select > summary.formwork-placeholder:focus,
 details.formwork-select > summary.formwork-placeholder:focus-within,
 details.formwork-select[open] > summary.formwork-placeholder {
-    color: rgba(0, 0, 0, 0.5); /* fallback for browsers without color-mix() */
     color: color-mix(in oklab, currentColor 50%, transparent);
 }
 
@@ -958,8 +985,8 @@ details.formwork-select[open] > summary.formwork-placeholder {
 .formwork-chips:focus-within {
     box-shadow:
         0 4px 0 2px var(--color-base-100),
-        0 10px 15px -3px rgb(0 0 0 / 0.1),
-        0 4px 6px -4px rgb(0 0 0 / 0.1);
+        0 10px 15px -3px rgb(0 0 0 / calc(var(--depth, 1) * 0.1)),
+        0 4px 6px -4px rgb(0 0 0 / calc(var(--depth, 1) * 0.1));
     position: relative;
     z-index: 3;
     height: auto;
@@ -1295,12 +1322,12 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="h
 }
 
 .color-picker-bar::-webkit-slider-runnable-track {
-    @apply h-3 rounded-full inset-ring inset-ring-base-content/10;
+    @apply h-3 rounded-full inset-ring-(length:--border) inset-ring-base-content/10;
     background: var(--color-picker-track);
 }
 
 .color-picker-bar::-moz-range-track {
-    @apply h-3 rounded-full inset-ring inset-ring-base-content/10;
+    @apply h-3 rounded-full inset-ring-(length:--border) inset-ring-base-content/10;
     background: var(--color-picker-track);
 }
 
@@ -1427,14 +1454,12 @@ fieldset:disabled details.formwork-select-multiple {
    Select / SelectMultiple: Alpine toggles .formwork-placeholder on the summary. */
 select:has(> option[value=""]:checked),
 .formwork-placeholder {
-    color: rgba(0, 0, 0, 0.5); /* fallback for browsers without color-mix() */
     color: color-mix(in oklab, currentColor 50%, transparent);
 }
 
 /* Placeholder option in the native dropdown: an explicit color, so the
    browser renders it gray (options don't inherit from <select>). */
 select > option[value=""] {
-    color: rgba(0, 0, 0, 0.5); /* fallback */
     color: color-mix(in oklab, currentColor 50%, transparent);
 }
 
@@ -1568,7 +1593,6 @@ input.combobox-input {
 /* Upload prompt icon, sized via font-size (iconx icons use 1em). */
 .dropzone-prompt-icon {
     @apply mx-auto text-[2.5rem];
-    color: #9ca3af; /* fallback for browsers without color-mix() */
     color: color-mix(in oklab, var(--color-base-content) 40%, var(--color-base-100));
 }
 
@@ -1595,7 +1619,6 @@ input.combobox-input {
 /* File icon in preview area, sized via font-size for iconx. */
 .dropzone-file-icon {
     @apply text-[2.5rem];
-    color: #9ca3af; /* fallback for browsers without color-mix() */
     color: color-mix(in oklab, var(--color-base-content) 40%, var(--color-base-100));
 }
 
@@ -1949,9 +1972,8 @@ tbody > tr[data-has-details] > td:not([data-formwork-field]) {
 /* Error highlights inside the overlay: transparent text (inherited from
    highlights div) so only the background colour shows through. */
 .validated-textarea-highlights mark {
-    @apply rounded-sm;
+    @apply rounded-field;
     color: transparent;
-    background-color: rgba(239, 68, 68, 0.2); /* fallback for browsers without color-mix() */
     background-color: color-mix(in oklab, var(--color-error) 20%, transparent);
 }
 

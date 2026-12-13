@@ -5,7 +5,7 @@
 <div class="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
   <div class="flex min-w-0 items-center gap-3">
     {% if icon_name %}
-    <span class="hidden size-11 shrink-0 place-items-center rounded-box bg-linear-to-b from-primary/11 to-primary/4 text-primary inset-ring inset-ring-primary/9 sm:grid">{{ icon(icon_name, "size-5") }}</span>
+    <span class="hidden size-11 shrink-0 place-items-center rounded-box bg-linear-to-b from-primary/11 to-primary/4 text-primary inset-ring-(length:--border) inset-ring-primary/9 sm:grid">{{ icon(icon_name, "size-5") }}</span>
     {% endif %}
     <div class="min-w-0">
       <h1 class="text-2xl font-semibold tracking-tight text-balance wrap-break-word">{{ title }}</h1>
@@ -224,7 +224,7 @@
     fills the body. Without ``submit`` the footer only leads back, for a deletion that cannot go ahead. #}
 {% macro confirm_card(title, lead, icon_name, tone, back_url, submit=none, submit_icon=none) %}
 {% set tones = {"error": "bg-error/10 text-error", "warning": "bg-warning/15 text-warning", "primary": "bg-primary/10 text-primary"} %}
-<div class="card card-border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/5">
+<div class="card card-border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/[calc(var(--depth)*5%)]">
   <div class="card-body gap-6 p-6 sm:p-8">
     <div class="flex items-start gap-4">
       <span class="grid size-12 shrink-0 place-items-center rounded-full {{ tones[tone] }}">{{ icon(icon_name, "size-5") }}</span>
@@ -236,7 +236,7 @@
     {{ caller() }}
   </div>
   {#- The confirming button comes first, as Save does on the change form. #}
-  <div class="flex flex-wrap items-center gap-2 rounded-b-box border-t-(length:--border) border-base-300 bg-base-200/50 px-6 py-4 sm:px-8" data-confirm-buttons>
+  <div class="flex flex-wrap items-center gap-2 rounded-b-box border-t border-base-300 bg-base-200/50 px-6 py-4 sm:px-8" data-confirm-buttons>
     {% if submit %}
     <button type="submit" class="btn {{ "btn-error" if tone == "error" else "btn-primary" }}">{% if submit_icon %}{{ icon(submit_icon) }}{% endif %}{{ submit }}</button>
     <a href="{{ back_url }}" class="btn btn-ghost">{{ _("Cancel") }}</a>
@@ -299,7 +299,7 @@
 {% macro selected_objects(caption, objects, more, icon_name) %}
 <div>
   {% if caption %}<p class="mb-2 text-sm font-medium">{{ caption }}</p>{% endif %}
-  <ul class="list rounded-box border-(length:--border) border-base-300">
+  <ul class="list rounded-box border border-base-300">
     {% for obj, href in objects %}
     <li class="list-row items-center gap-3 px-4 py-2.5">
       <span class="flex shrink-0 text-base-content/40">{{ icon(icon_name) }}</span>
@@ -324,10 +324,10 @@
 <div aria-hidden="true" class="pointer-events-none fixed inset-0 bg-[radial-gradient(currentColor_1px,transparent_1.5px)] bg-size-[20px_20px] bg-center text-base-content/12 mask-radial-[min(100vw,57rem)_min(78vh,39rem)] mask-radial-at-[50%_45%] mask-radial-from-55% mask-radial-to-100%"></div>
 <main class="relative grid min-h-screen grid-rows-[1fr_auto_1fr] justify-items-center px-4 py-12">
   <div class="mb-6 flex flex-col items-center gap-3 self-end text-center">
-    <span class="grid size-12 place-items-center rounded-box bg-primary bg-linear-to-b from-white/20 to-transparent text-primary-content shadow-md inset-shadow-2xs shadow-primary/30 inset-shadow-white/25">{{ icon("layout-dashboard", "size-6") }}</span>
+    <span class="grid size-12 place-items-center rounded-box bg-primary bg-linear-to-b from-white/[calc(var(--depth)*20%)] to-transparent text-primary-content shadow-md inset-shadow-2xs shadow-primary/[calc(var(--depth)*30%)] inset-shadow-white/[calc(var(--depth)*25%)]">{{ icon("layout-dashboard", "size-6") }}</span>
     <p class="text-lg font-semibold tracking-tight">{{ site_header }}</p>
   </div>
-  <div class="card w-full max-w-sm card-border border-base-300 bg-base-100/80 shadow-xl inset-shadow-2xs shadow-black/5 inset-shadow-white/5 backdrop-blur-md">
+  <div class="card w-full max-w-sm card-border border-base-300 bg-base-100/80 shadow-xl inset-shadow-2xs shadow-black/[calc(var(--depth)*5%)] inset-shadow-white/[calc(var(--depth)*5%)] backdrop-blur-md">
     <div class="card-body gap-5 p-6 sm:p-8">{{ caller() }}</div>
   </div>
 </main>
@@ -446,16 +446,16 @@
 {% if errors %}<span class="badge badge-error badge-soft badge-sm ml-auto">{{ _("Errors") }}</span>{% endif %}
 {% endset %}
 {% if inline.collapsible %}
-<details id="{{ inline.prefix }}-group" class="card group/inline scroll-mt-20 card-border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/5"{% if inline.is_tabular %} data-tabular{% endif %}{% if errors or (inline.pager and inline.pager.requested) %} open{% endif %}{% if inline.prepopulated_fields %} x-data="formworkInline" data-prepopulated="{{ inline.prepopulated_fields|tojson_attr }}"{% endif %}>
+<details id="{{ inline.prefix }}-group" class="card group/inline scroll-mt-20 card-border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/[calc(var(--depth)*5%)]"{% if inline.is_tabular %} data-tabular{% endif %}{% if errors or (inline.pager and inline.pager.requested) %} open{% endif %}{% if inline.prepopulated_fields %} x-data="formworkInline" data-prepopulated="{{ inline.prepopulated_fields|tojson_attr }}"{% endif %}>
   <summary class="flex cursor-pointer list-none items-center gap-2 px-6 py-4 select-none [&::-webkit-details-marker]:hidden">
     {{ title }}
     {{ icon("chevron-down", "size-4 text-base-content/50 transition-transform group-open/inline:rotate-180" ~ ("" if errors else " ml-auto")) }}
   </summary>
-  <div class="border-t-(length:--border) border-base-300">{{ caller() }}</div>
+  <div class="border-t border-base-300">{{ caller() }}</div>
 </details>
 {% else %}
-<section id="{{ inline.prefix }}-group" class="card scroll-mt-20 card-border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/5"{% if inline.is_tabular %} data-tabular{% endif %}{% if inline.prepopulated_fields %} x-data="formworkInline" data-prepopulated="{{ inline.prepopulated_fields|tojson_attr }}"{% endif %}>
-  <header class="flex items-center gap-2 border-b-(length:--border) border-base-300 px-6 py-4">{{ title }}</header>
+<section id="{{ inline.prefix }}-group" class="card scroll-mt-20 card-border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/[calc(var(--depth)*5%)]"{% if inline.is_tabular %} data-tabular{% endif %}{% if inline.prepopulated_fields %} x-data="formworkInline" data-prepopulated="{{ inline.prepopulated_fields|tojson_attr }}"{% endif %}>
+  <header class="flex items-center gap-2 border-b border-base-300 px-6 py-4">{{ title }}</header>
   {{ caller() }}
 </section>
 {% endif %}
@@ -481,7 +481,7 @@
 {% macro fieldset_card(fieldset) %}
 {% set has_rows = fieldset.rows|length %}
 {% if fieldset.collapsible %}
-<details class="card group/fs card-border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/5"{% if fieldset.has_errors %} open{% endif %}>
+<details class="card group/fs card-border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/[calc(var(--depth)*5%)]"{% if fieldset.has_errors %} open{% endif %}>
   <summary class="flex cursor-pointer list-none items-center gap-3 px-6 py-4 select-none [&::-webkit-details-marker]:hidden">
     <span class="min-w-0 flex-1">
       <span class="block font-semibold">{{ fieldset.name or _("More") }}</span>
@@ -490,12 +490,12 @@
     {% if fieldset.has_errors %}<span class="badge badge-error badge-soft badge-sm">{{ _("Errors") }}</span>{% endif %}
     {{ icon("chevron-down", "size-4 text-base-content/50 transition-transform group-open/fs:rotate-180") }}
   </summary>
-  <div class="border-t-(length:--border) border-base-300 px-6 {{ "py-3" if fieldset.compact else "pt-2 pb-5" }}">{{ fieldset_body(fieldset) }}</div>
+  <div class="border-t border-base-300 px-6 {{ "py-3" if fieldset.compact else "pt-2 pb-5" }}">{{ fieldset_body(fieldset) }}</div>
 </details>
 {% else %}
-<section class="card card-border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/5">
+<section class="card card-border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/[calc(var(--depth)*5%)]">
   {% if fieldset.name %}
-  <header class="border-b-(length:--border) border-base-300 px-6 py-4">
+  <header class="border-b border-base-300 px-6 py-4">
     <h2 class="font-semibold">{{ fieldset.name }}</h2>
     {% if fieldset.description %}<p class="mt-0.5 text-sm text-base-content/60">{{ fieldset.description }}</p>{% endif %}
   </header>

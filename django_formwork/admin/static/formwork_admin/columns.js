@@ -18,8 +18,9 @@
  */
 (() => {
   const KEY = "formwork-admin-columns";
-  const SHADOW = "light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.55))";
-  const UNDER = "light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3))";
+  // The shadows of the pinned columns and the stuck header fade with the theme's --depth, as Tailwind's do.
+  const SHADOW = "light-dark(rgb(0 0 0 / calc(var(--depth, 1) * 0.14)), rgb(0 0 0 / calc(var(--depth, 1) * 0.55)))";
+  const UNDER = "light-dark(rgb(0 0 0 / calc(var(--depth, 1) * 0.06)), rgb(0 0 0 / calc(var(--depth, 1) * 0.3)))";
   const TABLE = "#changelist-table";
   // A row's details span every column, so no column rule applies to them.
   const ROWS = `${TABLE} > :is(thead, tbody) > tr:not([data-empty], [data-row-details])`;
