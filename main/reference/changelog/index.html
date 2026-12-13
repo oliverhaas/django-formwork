@@ -1714,6 +1714,9 @@
   stays inside a narrow table, and keeps the markup of a help text built with
   <code>format_html()</code>. In both, a screen reader reads the help text as the
   description of the header, so a column of read-only values gives it too.</li>
+<li><code>formwork/pages/list.html</code> has a <code>table</code> block that holds the table and the
+  empty state, so a list can show an editable formset, such as
+  <code>formset.as_rows(save_url)</code>, between its filters and its pages.</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
@@ -1765,6 +1768,11 @@
 <li>A <code>DisplayField</code> showed a date, a time or a number as Python prints it, such
   as <code>2025-08-19 17:10:00+00:00</code>. It now shows it in the active time zone and
   locale format, as a <code>DisplayField</code> with <code>max_lines</code> already did.</li>
+<li>With <code>CsrfViewMiddleware</code> on, each change in a row of
+  <code>formset.as_rows(save_url)</code> was refused with a 403, because the row posts
+  no CSRF token. A page that extends <code>formwork/base.html</code> now sends the token
+  in a header with each htmx request; see
+  <a href="../formsets/#saving-a-row">Saving a row</a> for other pages.</li>
 </ul>
 <h2 id="011-2026-12-06">0.1.1 (2026-12-06)<a class="headerlink" href="#011-2026-12-06" title="Permanent link">&para;</a></h2>
 <h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">&para;</a></h3>
