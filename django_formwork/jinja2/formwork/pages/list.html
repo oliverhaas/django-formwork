@@ -6,7 +6,8 @@
     {% block row %}<td><a class="link" href="{{ object.get_absolute_url() }}">{{ object }}</a></td><td class="text-right tabular-nums">{{ object.size }}</td>{% endblock %}
 
     A "filter_form" in the context renders as a GET form above the table, so the filters land in the URL; the page
-    links keep them. #}
+    links keep them. The "table" block holds the table and the empty state: an editable table puts
+    formset.as_rows(save_url, flush=True) there. #}
 {% block content %}
 <div class="card overflow-hidden border border-base-300 bg-base-100 shadow-sm">
   {% block toolbar %}
@@ -22,6 +23,7 @@
   </form>
   {% endif %}
   {% endblock %}
+  {% block table %}
   {% if object_list %}
   <div class="overflow-x-auto">
     <table class="table whitespace-nowrap">
@@ -36,6 +38,7 @@
   {% else %}
   {% block empty %}{{ empty_state(_("Nothing here yet")) }}{% endblock %}
   {% endif %}
+  {% endblock %}
   {% if page_obj and page_obj.paginator.count %}
   <div class="flex flex-wrap items-center justify-between gap-3 border-t border-base-300 px-4 py-3">
     <p class="text-sm text-base-content/60 tabular-nums">

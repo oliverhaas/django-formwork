@@ -152,6 +152,25 @@ filters go in the URL. Clear shows while a filter has a value. With
 links keep the filters. A list without rows shows "Nothing here yet"; the
 `empty` block changes that.
 
+The `table` block holds the table and the empty state. A list whose cells are
+edited in place puts an editable formset there, and keeps the filters and the
+pages around it:
+
+```html
+{% extends "formwork/pages/list.html" %}
+
+{% block table %}
+{% if page_obj.paginator.count %}
+{{ formset.as_rows(url("company_row_save"), flush=True) }}
+{% else %}
+{{ empty_state("No companies match these filters", icon="search") }}
+{% endif %}
+{% endblock %}
+```
+
+The example's company list (`examples/full/crm`) is a page of this kind; see
+[Saving a row](formsets.md#saving-a-row).
+
 ### Form
 
 `formwork/pages/form.html` is the page of a `CreateView` or an `UpdateView`. It

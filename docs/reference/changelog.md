@@ -27,6 +27,9 @@
   stays inside a narrow table, and keeps the markup of a help text built with
   `format_html()`. In both, a screen reader reads the help text as the
   description of the header, so a column of read-only values gives it too.
+- `formwork/pages/list.html` has a `table` block that holds the table and the
+  empty state, so a list can show an editable formset, such as
+  `formset.as_rows(save_url)`, between its filters and its pages.
 
 ### Changed
 
@@ -78,6 +81,11 @@
 - A `DisplayField` showed a date, a time or a number as Python prints it, such
   as `2025-08-19 17:10:00+00:00`. It now shows it in the active time zone and
   locale format, as a `DisplayField` with `max_lines` already did.
+- With `CsrfViewMiddleware` on, each change in a row of
+  `formset.as_rows(save_url)` was refused with a 403, because the row posts
+  no CSRF token. A page that extends `formwork/base.html` now sends the token
+  in a header with each htmx request; see
+  [Saving a row](formsets.md#saving-a-row) for other pages.
 
 ## 0.1.1 (2026-12-06)
 

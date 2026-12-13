@@ -3,7 +3,9 @@
 {#- The page a project's pages extend through formwork/base_site.html: a top bar with the site's name, its links and
     the menus, the page's heading, the content, and the messages as toasts. On a narrow screen the links go into a
     menu under the bar, which a followed link closes. The root color fills the scrollbar gutter. The macros of formwork/components.html are
-    imported here, so the blocks of a page that extends this template call them without an import. #}
+    imported here, so the blocks of a page that extends this template call them without an import. An htmx request
+    sends the CSRF token in a header, so a post from outside a form, such as a row of formset.as_rows(save_url),
+    passes Django's check. #}
 <html lang="{{ get_language() or "en" }}" class="[scrollbar-gutter:stable] [--root-bg:var(--color-base-200)]">
 <head>
   <meta charset="utf-8">
@@ -21,7 +23,7 @@
   {% block head %}{% endblock %}
   {% block formwork_head %}{{ formwork_head("dist.css") }}{% endblock %}
 </head>
-<body class="flex min-h-screen flex-col bg-base-200 text-base-content antialiased">
+<body class="flex min-h-screen flex-col bg-base-200 text-base-content antialiased"{% if csrf_token is defined %} hx-headers:inherited='{{ {"X-CSRFToken": csrf_token|string}|tojson }}'{% endif %}>
 <a href="#content" class="btn btn-primary btn-sm fixed start-3 top-3 z-50 -translate-y-16 focus:translate-y-0">{{ _("Skip to main content") }}</a>
 <header class="sticky top-0 z-30 border-b border-base-300 bg-base-100" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
   <div class="mx-auto flex h-16 w-full max-w-7xl items-center gap-x-6 px-4 lg:px-8">
