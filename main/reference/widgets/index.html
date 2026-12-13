@@ -3116,9 +3116,11 @@ size on the server as well.</p>
 <hr />
 <h2 id="display">Display<a class="headerlink" href="#display" title="Permanent link">&para;</a></h2>
 <p><strong>Parent class:</strong> <code>forms.Widget</code></p>
-<p>A value the user cannot change, in the box of a filled field. It posts nothing.
-<a href="../forms/#displayfield"><code>DisplayField</code></a> uses it and reads the value from the form's
-instance. On another field, set <code>disabled=True</code>. Each item is a string or a
+<p>A value the user cannot change, as text without a box. The text starts where
+the label starts, and in <code>as_compact()</code> it lines up with the text in the boxes of
+the other fields. It posts nothing. <a href="../forms/#displayfield"><code>DisplayField</code></a> uses it
+and reads the value from the form's instance. For a field that the user cannot
+change for now, set <code>disabled=True</code> instead: it keeps its box, greyed out. Each item is a string or a
 <code>ChoiceLabel</code>; with <code>badges=True</code>, each item is a badge in its <code>color</code>. With
 <code>max_lines</code>, from 1 to 10, the items run as text cut to that many lines, with a
 <code>[more]</code> toggle for the rest.</p>

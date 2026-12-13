@@ -2027,11 +2027,14 @@ fields that are read more often than changed:</p>
 </span></code></pre></div>
 <p>In a compact fieldset, a field shows its box only under the pointer or with the focus, as
 in <a href="#editable-columns">editable columns</a>. A changed field and a field with an error keep
-their box. The Edit and Add links of a relation show as icons at the end of its label. A
+their box. A help text shows as an info icon after the label, with the text in a tooltip.
+The Edit and Add links of a relation show as icons at the end of its label. A
 fieldset wide enough for two lines side by side fills two columns. The fieldsets of a
 <code>StackedInline</code> take <code>"compact"</code> too.</p>
 <p>After a failed save, each field error shows under its field, as in Django's admin. A
-<code>form</code> whose <code>Meta.error_display</code> is set keeps that display.</p>
+<code>form</code> whose <code>Meta.error_display</code> is set keeps that display. A <code>form</code> whose
+<a href="../forms/#help_display"><code>Meta.help_display</code></a> is set shows its help texts that way in every
+fieldset, the help texts of read-only values included.</p>
 <p>On the change page, a field whose value differs from the saved object gets the accent
 color, in the inlines as well, so the changes are plain to see before the save. After a
 failed save, every changed field stays marked, the ones with an error in the error
@@ -2295,6 +2298,10 @@ and no header shows a sort, as in Django. The <code>o</code> parameter numbers t
 does, so a sorted link opens the same order in both admins. <code>o=2.-1</code> sorts by column 2,
 then by column 1 descending. While the list has actions, the checkbox is column 0. A
 column outside <code>sortable_by</code> is left out of the sort.</p>
+<p>A header shows the field's help text as an info icon, with the text in a tooltip below the
+header. The tooltip opens under the pointer and while the sort link has the focus. A screen
+reader reads the help text as the description of the sort link, or of the header when the
+column does not sort.</p>
 <p>When the columns of <code>list_display</code> do not fit the width of the list, the list hides
 columns from the right and shows a "+N" button at the end of the header. The checkbox,
 the first column and the columns of <code>list_display_links</code> always show. The tooltip of

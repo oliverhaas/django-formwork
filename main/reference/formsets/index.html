@@ -1289,7 +1289,9 @@ add a row. Put it in a <code>&lt;form&gt;</code> and save it as any other formse
 </span></code></pre></div>
 <ul>
 <li><strong>Header.</strong> Each column has the field's label, a red asterisk for a required field,
-  and the help text in a tooltip on an info icon.</li>
+  and the help text in a tooltip on an info icon. The tooltip opens below the header.
+  A screen reader reads the help text as the header's description, and with each
+  cell's control.</li>
 <li><strong>Cells.</strong> A row has one cell per visible field. A disabled field shows as text:
   the instance's <code>get_&lt;field&gt;_display()</code>, else the instance's value (a
   comma-separated list for a many-to-many field), else the labels of the chosen

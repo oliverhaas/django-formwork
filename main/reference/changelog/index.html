@@ -1693,13 +1693,35 @@
 <ul>
 <li><code>as_compact()</code> renders a <code>FormworkForm</code> or <code>FormworkModelForm</code> as a line per
   field, with the label beside the field, for a form with many fields to read
-  at a glance. A field shows its box only under the pointer or with the focus.
-  In the admin, <code>"compact"</code> in a fieldset's <code>classes</code> lists its fields the same
-  way, also in a <code>StackedInline</code>. The Edit and Add links of a relation show
-  there as icons next to the label.</li>
+  at a glance. A field shows its box only under the pointer or with the focus,
+  and its text lines up with the text of the other lines, also for a switch, a
+  checkbox, a list of radios and an error. A help text shows as an info icon
+  after the label, with the text in a tooltip. In the admin, <code>"compact"</code> in a
+  fieldset's <code>classes</code> lists its fields the same way, also in a
+  <code>StackedInline</code>. The Edit and Add links of a relation show there as icons
+  next to the label.</li>
+<li><code>help_display</code> on a form's <code>Meta</code>, or as an argument, picks where help texts
+  show: <code>"inline"</code> under the field, <code>"tooltip"</code> on an info icon after the
+  label, or <code>"auto"</code>, the default, which is a tooltip in <code>as_compact()</code> and
+  inline elsewhere. <code>as_table()</code> puts the tooltip on the row header. In the
+  admin, a <code>form</code> with <code>Meta.help_display</code> shows its help texts that way in
+  every fieldset, read-only values included. The tooltip opens under the
+  pointer and while the field has the focus, and a screen reader still reads
+  the help text with the field.</li>
+<li>In the admin list, a column header shows the field's help text as an info
+  icon with a tooltip, as a formset table does. A formset table's header
+  tooltip now also opens on the label, starts where the label starts, so it
+  stays inside a narrow table, and keeps the markup of a help text built with
+  <code>format_html()</code>. In both, a screen reader reads the help text as the
+  description of the header, so a column of read-only values gives it too.</li>
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
+<li>A <code>DisplayField</code>, and another field with the <code>Display</code> widget, shows its value
+  as text without the grey box, so it no longer looks like a disabled field. The
+  text starts where the label starts, as a read-only field in the admin does,
+  and in <code>as_compact()</code> it still lines up with the text in the boxes. A field
+  with <code>disabled=True</code> keeps its grey box.</li>
 <li>A read-only field in the admin shows its value as the list does: a choice
   as a small badge in the color of <code>list_badges</code>, the same as its select shows,
   a file as the icon of its kind and its name, and an empty value as a dimmed
@@ -1740,6 +1762,9 @@
 <li>A <code>ComboBox</code> that shows the icon of its value wrapped a long value over
   several lines inside the input. The value now stays on one line, ends in an
   ellipsis and shows whole on hover.</li>
+<li>A <code>DisplayField</code> showed a date, a time or a number as Python prints it, such
+  as <code>2025-08-19 17:10:00+00:00</code>. It now shows it in the active time zone and
+  locale format, as a <code>DisplayField</code> with <code>max_lines</code> already did.</li>
 </ul>
 <h2 id="011-2026-12-06">0.1.1 (2026-12-06)<a class="headerlink" href="#011-2026-12-06" title="Permanent link">&para;</a></h2>
 <h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">&para;</a></h3>
