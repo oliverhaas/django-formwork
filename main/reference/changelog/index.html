@@ -1730,6 +1730,15 @@
   a file as the icon of its kind and its name, and an empty value as a dimmed
   <code>-</code>. A choice used to show as a larger badge in the color of its place in
   the choices, without <code>list_badges</code>, and a file as its full storage path.</li>
+<li>With a theme whose borders are 2px wide, such as cupcake, the cards and the
+  lines between their sections were 1px wide, so they did not match the fields
+  and tables. They now take the theme's <code>--border</code> width: the cards use
+  DaisyUI's <code>card-border</code>, and the lines use <code>border-t-(length:--border)</code>
+  and its siblings. Themes with 1px borders look the same as before.</li>
+<li>The lists of the admin (the apps on the index page, the history panel, the
+  exports, the selected objects of an action, the search fields and indexes of
+  the list info) use DaisyUI's <code>list</code> and <code>list-row</code>. Their
+  lines now stop short of the box edges and take the theme's line color.</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
