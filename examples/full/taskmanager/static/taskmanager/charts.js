@@ -18,6 +18,13 @@
     return `rgba(${r}, ${g}, ${b}, ${alpha === undefined ? 1 : alpha / 100})`;
   }
 
+  // A theme length, such as --radius-field, in pixels.
+  function length(name) {
+    const root = getComputedStyle(document.documentElement);
+    const value = root.getPropertyValue(name).trim();
+    return parseFloat(value) * (value.endsWith("rem") ? parseFloat(root.fontSize) : 1) || 0;
+  }
+
   function resolve(value) {
     if (typeof value === "string") return TOKEN.test(value) ? color(value) : value;
     if (Array.isArray(value)) return value.map(resolve);
@@ -107,7 +114,8 @@
     // The template has the legend, as text.
     defaults.plugins.legend.display = false;
     Object.assign(defaults.plugins.tooltip, { enabled: false, external: tooltip });
-    defaults.elements.bar.borderRadius = 3;
+    // The bars take the theme's field corners. Chart.js shrinks a radius that does not fit a narrow bar.
+    defaults.elements.bar.borderRadius = length("--radius-field");
     defaults.elements.line.borderWidth = 2;
     defaults.elements.line.tension = 0.3;
     defaults.elements.point.radius = 0;

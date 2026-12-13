@@ -10,7 +10,7 @@
   {{ csrf_input }}
   <fieldset class="min-w-0">
     <legend class="sr-only">Your addresses</legend>
-    <div class="list rounded-box border-(length:--border) border-base-300">
+    <div class="list rounded-box border border-base-300">
       {% for radio in emailaddress_radios %}
       {% set address = radio.emailaddress %}
       <label for="{{ radio.id }}" class="list-row cursor-pointer items-center gap-3 px-4 py-3 has-checked:bg-primary/5">

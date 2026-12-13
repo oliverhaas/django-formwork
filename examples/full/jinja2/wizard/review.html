@@ -16,7 +16,7 @@
       {% for section_title, rows in review_data %}
         <div>
           <h2 class="text-sm font-semibold mb-2">{{ section_title }}</h2>
-          <dl class="list rounded-box border-(length:--border) border-base-300 bg-base-200/50">
+          <dl class="list rounded-box border border-base-300 bg-base-200/50">
             {% for label, value in rows %}
               <div class="list-row grid-cols-[140px_1fr] gap-4 px-4 py-2.5">
                 <dt class="text-base-content/60">{{ label }}</dt>

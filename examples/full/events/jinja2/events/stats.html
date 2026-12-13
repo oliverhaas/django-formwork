@@ -1,20 +1,20 @@
 {# The figures over the event list (EventAdmin.list_top). stats_skeleton.html has the same boxes, and
 the lines under the figures truncate, so the card keeps its height when it loads. #}
 {% import "charts/macros.html" as charts %}
-<div class="card card-border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/5">
+<div class="card card-border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/[calc(var(--depth)*5%)]">
   <div class="grid xl:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
-    <dl class="grid grid-cols-2 border-base-300 max-xl:border-b-(length:--border) md:max-xl:grid-cols-4 xl:border-e-(length:--border)">
-      <div class="border-e-(length:--border) border-b-(length:--border) border-base-300 p-4 sm:p-5 md:max-xl:border-b-0">
+    <dl class="grid grid-cols-2 border-base-300 max-xl:border-b md:max-xl:grid-cols-4 xl:border-e">
+      <div class="border-e border-b border-base-300 p-4 sm:p-5 md:max-xl:border-b-0">
         <dt class="truncate text-sm text-base-content/60">Events</dt>
         <dd class="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{{ events }}</dd>
         <dd class="mt-1 truncate text-sm text-base-content/60">{{ upcoming }} upcoming</dd>
       </div>
-      <div class="border-b-(length:--border) border-base-300 p-4 sm:p-5 md:max-xl:border-e-(length:--border) md:max-xl:border-b-0">
+      <div class="border-b border-base-300 p-4 sm:p-5 md:max-xl:border-e md:max-xl:border-b-0">
         <dt class="truncate text-sm text-base-content/60">Registrations</dt>
         <dd class="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{{ taken }}</dd>
         <dd class="mt-1 truncate text-sm text-base-content/60">{{ waitlist }} on the wait list</dd>
       </div>
-      <div class="border-e-(length:--border) border-base-300 p-4 sm:p-5">
+      <div class="border-e border-base-300 p-4 sm:p-5">
         <dt class="truncate text-sm text-base-content/60">Upcoming seats</dt>
         <dd class="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{% if filled is none %}&#8211;{% else %}{{ filled }}%{% endif %}</dd>
         <dd class="mt-1.5"><progress class="progress progress-primary block h-1.5" value="{{ filled or 0 }}" max="100" aria-label="Upcoming seats taken"></progress></dd>
@@ -31,8 +31,8 @@ the lines under the figures truncate, so the card keeps its height when it loads
       <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <figcaption class="truncate text-sm leading-5 font-medium">Registrations by event month</figcaption>
         <ul class="flex h-5 shrink-0 items-center gap-4 text-xs text-base-content/60" aria-hidden="true">
-          <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-xs bg-base-content/25"></span>Held</li>
-          <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-xs bg-primary"></span>Upcoming</li>
+          <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-field bg-base-content/25"></span>Held</li>
+          <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-field bg-primary"></span>Upcoming</li>
         </ul>
       </div>
       {% if chart %}
