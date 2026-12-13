@@ -30,6 +30,11 @@
 
 ### Changed
 
+- A `DisplayField`, and another field with the `Display` widget, shows its value
+  as text without the grey box, so it no longer looks like a disabled field. The
+  text starts where the label starts, as a read-only field in the admin does,
+  and in `as_compact()` it still lines up with the text in the boxes. A field
+  with `disabled=True` keeps its grey box.
 - A read-only field in the admin shows its value as the list does: a choice
   as a small badge in the color of `list_badges`, the same as its select shows,
   a file as the icon of its kind and its name, and an empty value as a dimmed

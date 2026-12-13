@@ -335,7 +335,7 @@ fieldset.fieldset > details.formwork-disclosure {
    DaisyUI table's, and at rest a field drops its border, fill and icons,
    as in the admin's list and tabular inlines.
    Unlayered, as the field's .fieldset and .label are DaisyUI's, in
-   @layer utilities, and the box of a Display has utility classes. */
+   @layer utilities, and a Display has utility classes. */
 .formwork-compact {
     --formwork-compact-line: var(--border) solid color-mix(in oklch, var(--color-base-content) 5%, #0000);
     /* From the edge of a field's box to its text. */
@@ -461,9 +461,10 @@ fieldset.fieldset > details.formwork-disclosure {
 /* A field at rest: the row under the pointer or with the focus shows its
    box, and so does a changed or invalid field.  An empty field shows
    nothing at rest, so its placeholder goes too.  The box keeps its size,
-   so the line does not move.  A disabled field stays at rest, and shows
-   its value as a read-only value does. */
-:is(.formwork-compact-row:not(:hover, :focus-within), .formwork-compact-row[data-disabled]) > .formwork-compact-value > .fieldset:not(.formwork-dirty, :has([aria-invalid="true"])) {
+   so the line does not move.  A disabled field shows its grey box under
+   the pointer, as in a stacked form, and its value at rest in the color
+   of the others. */
+.formwork-compact-row:not(:hover, :focus-within) > .formwork-compact-value > .fieldset:not(.formwork-dirty, :has([aria-invalid="true"])) {
     & :is(input:not([type="hidden"], [type="checkbox"], [type="radio"]):not(.input *, .formwork-input *, .date-picker-label *, .dropdown-content *), .input, .formwork-input, .date-picker-label, textarea, select, details:not([open]) > summary) {
         border-color: #0000;
         background-color: #0000;
@@ -486,9 +487,8 @@ fieldset.fieldset > details.formwork-disclosure {
     }
 }
 
-.formwork-compact-row[data-disabled] > .formwork-compact-value :is(input, textarea, select, .input, .formwork-input, .date-picker-label, summary) {
+.formwork-compact-row[data-disabled]:not(:hover, :focus-within) > .formwork-compact-value :is(input, textarea, select, .input, .formwork-input, .date-picker-label, summary) {
     color: var(--color-base-content);
-    cursor: default;
 }
 
 /* A value without a box, a read-only field's: its text lines up with the
@@ -497,9 +497,7 @@ fieldset.fieldset > details.formwork-disclosure {
 .formwork-compact-value .formwork-display {
     min-height: 2.5rem;
     padding: 0.625rem var(--formwork-compact-inset);
-    background: none;
     font-size: var(--text-sm);
-    font-weight: inherit;
     line-height: var(--text-sm--line-height);
     overflow-wrap: anywhere;
 }

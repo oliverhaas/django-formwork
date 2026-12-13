@@ -60,7 +60,9 @@ A `FormworkForm` or `FormworkModelForm` also has `as_compact()`: a line per
 field, with the label beside the rest of the field group, for a form with many
 fields. A field shows its box only under the pointer or with the focus, so the
 lines read as a list of values. A changed field and a field with an error keep
-their box, and a disabled field never shows one. A help text shows as an info
+their box. A disabled field shows its grey box under the pointer, and a
+[`DisplayField`](#displayfield) never shows one: its text lines up with the text in
+the boxes. A help text shows as an info
 icon after the label, with the text in a tooltip, so every line has the same
 height; [`help_display`](#help_display) `"inline"` puts it under the field
 instead. Without a help text under the field, an error shows as a tooltip when
@@ -500,7 +502,7 @@ never changes the value: `FormworkForm` and `FormworkModelForm` leave the field 
 `DisplayField` with the name of a model field keeps that field out of `save()`. A plain
 Django form puts `None` in `cleaned_data` for it, so use a formwork form.
 
-`max_lines` cuts a long value to that many lines, from 1 to 10, in its box and in a
+`max_lines` cuts a long value to that many lines, from 1 to 10, in a form and in a
 table cell. A `[more]` toggle under the last line shows the rest. The toggle shows only
 when the value has more lines, and keeps its room either way, so the column keeps its
 width:

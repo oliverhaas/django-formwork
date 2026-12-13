@@ -930,9 +930,11 @@ stored one.
 
 **Parent class:** `forms.Widget`
 
-A value the user cannot change, in the box of a filled field. It posts nothing.
-[`DisplayField`](forms.md#displayfield) uses it and reads the value from the form's
-instance. On another field, set `disabled=True`. Each item is a string or a
+A value the user cannot change, as text without a box. The text starts where
+the label starts, and in `as_compact()` it lines up with the text in the boxes of
+the other fields. It posts nothing. [`DisplayField`](forms.md#displayfield) uses it
+and reads the value from the form's instance. For a field that the user cannot
+change for now, set `disabled=True` instead: it keeps its box, greyed out. Each item is a string or a
 `ChoiceLabel`; with `badges=True`, each item is a badge in its `color`. With
 `max_lines`, from 1 to 10, the items run as text cut to that many lines, with a
 `[more]` toggle for the rest.
