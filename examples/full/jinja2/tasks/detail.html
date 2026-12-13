@@ -19,7 +19,7 @@
 {% block content %}
 {#- On a phone the details follow the description; from lg on they get their own column. #}
 <div class="grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_22rem] gap-6 items-start">
-  <article class="card bg-base-100 border border-base-300 min-w-0">
+  <article class="card bg-base-100 card-border border-base-300 min-w-0">
     <div class="card-body p-6 lg:p-8 gap-5">
       {% if task.cover_image %}
         <img src="{{ task.cover_image.url }}" alt="" class="rounded-box w-full max-h-72 object-cover">
@@ -38,7 +38,7 @@
   </article>
 
   <aside class="grid gap-4 lg:col-start-2 lg:row-span-2">
-    <section aria-labelledby="details-heading" class="card bg-base-100 border border-base-300">
+    <section aria-labelledby="details-heading" class="card bg-base-100 card-border border-base-300">
       <div class="card-body p-5 gap-1">
         <h2 id="details-heading" class="font-semibold mb-1">Details</h2>
         <form id="details_form" novalidate method="post" class="grid gap-2"
@@ -48,7 +48,7 @@
           {{ csrf_input }}
           {{ details }}
         </form>
-        <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm border-t border-base-300 pt-4 mt-3">
+        <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm border-t-(length:--border) border-base-300 pt-4 mt-3">
           <dt class="text-base-content/60">Reminder</dt>
           <dd class="text-end">{{ task.remind_at|date("M j, H:i") or "None" }}</dd>
           <dt class="text-base-content/60">Rating</dt>
@@ -65,7 +65,7 @@
     </a>
   </aside>
 
-  <section id="discussion" aria-labelledby="activity-heading" class="card bg-base-100 border border-base-300 min-w-0">
+  <section id="discussion" aria-labelledby="activity-heading" class="card bg-base-100 card-border border-base-300 min-w-0">
     <div class="card-body p-6 lg:p-8 gap-6">
       <h2 id="activity-heading" class="font-semibold">Activity</h2>
       {#- A save in the side column sends a task-changed event, and the list reloads. #}
@@ -106,7 +106,7 @@
 
       <form method="post" action="{{ url('task_comment', task.pk) }}" novalidate
             hx-post="{{ url('task_comment', task.pk) }}" hx-select="#discussion" hx-target="#discussion" hx-swap="outerMorph"
-            class="flex gap-3 border-t border-base-300 pt-6">
+            class="flex gap-3 border-t-(length:--border) border-base-300 pt-6">
         {{ csrf_input }}
         {{ avatar(me, me, size="size-8") }}
         <div class="min-w-0 flex-1">

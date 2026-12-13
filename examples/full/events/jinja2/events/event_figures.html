@@ -1,17 +1,17 @@
 {# The figures over an event's fields (EventAdmin.change_top). #}
-<dl class="card grid grid-cols-2 border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/5 md:grid-cols-4">
-  <div class="border-e border-b border-base-300 p-4 sm:p-5 md:border-b-0">
+<dl class="card grid grid-cols-2 card-border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/5 md:grid-cols-4">
+  <div class="border-e-(length:--border) border-b-(length:--border) border-base-300 p-4 sm:p-5 md:border-b-0">
     <dt class="truncate text-sm text-base-content/60">Seats taken</dt>
     <dd class="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{{ taken }}{% if capacity %}<span class="text-lg font-medium text-base-content/50"> / {{ capacity }}</span>{% endif %}</dd>
     {% if capacity %}<dd class="mt-1.5"><progress class="progress progress-primary block h-1.5" value="{{ filled }}" max="100" aria-label="Seats taken"></progress></dd>{% endif %}
     <dd class="mt-1.5 truncate text-sm text-base-content/60">{% if capacity %}{{ left }} left{% else %}No seat limit{% endif %}</dd>
   </div>
-  <div class="border-b border-base-300 p-4 sm:p-5 md:border-e md:border-b-0">
+  <div class="border-b-(length:--border) border-base-300 p-4 sm:p-5 md:border-e-(length:--border) md:border-b-0">
     <dt class="truncate text-sm text-base-content/60">Wait list</dt>
     <dd class="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{{ waitlist }}</dd>
     <dd class="mt-1.5 truncate text-sm text-base-content/60">{{ cancelled }} cancelled</dd>
   </div>
-  <div class="border-e border-base-300 p-4 sm:p-5">
+  <div class="border-e-(length:--border) border-base-300 p-4 sm:p-5">
     {% if upcoming %}
     <dt class="truncate text-sm text-base-content/60">Starts in</dt>
     <dd class="mt-1 truncate text-3xl font-semibold tracking-tight">{{ starts_in }}</dd>

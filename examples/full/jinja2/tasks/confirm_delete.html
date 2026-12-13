@@ -14,7 +14,7 @@
 {#- The admin's confirmation card: the question, what goes with the task, then the deleting button first. #}
 <form method="post" class="max-w-xl">
   {{ csrf_input }}
-  <div class="card bg-base-100 border border-base-300">
+  <div class="card bg-base-100 card-border border-base-300">
     <div class="card-body p-6 sm:p-8">
       <div class="flex items-start gap-4">
         <span class="grid size-12 shrink-0 place-items-center rounded-full bg-error/10 text-error">
@@ -29,7 +29,7 @@
         </div>
       </div>
     </div>
-    <div class="flex flex-wrap items-center gap-2 rounded-b-box border-t border-base-300 bg-base-200/50 px-6 py-4 sm:px-8">
+    <div class="flex flex-wrap items-center gap-2 rounded-b-box border-t-(length:--border) border-base-300 bg-base-200/50 px-6 py-4 sm:px-8">
       <button type="submit" class="btn btn-error gap-2"><i class="icon icon-trash size-4"></i> Delete task</button>
       <a href="{{ task.get_absolute_url() }}" class="btn btn-ghost">Cancel</a>
     </div>

@@ -19,9 +19,9 @@
 {#- The whole profile in one form, a line per field: as_compact() fills two columns once the card is wide enough. #}
 <form method="post" novalidate data-formwork-dirty>
   {{ csrf_input }}
-  <div class="card bg-base-100 border border-base-300">
+  <div class="card bg-base-100 card-border border-base-300">
     <div class="px-6 py-5 sm:px-8">{{ form.as_compact() }}</div>
-    <div class="flex flex-wrap items-center gap-2 rounded-b-box border-t border-base-300 bg-base-200/50 px-6 py-4 sm:px-8">
+    <div class="flex flex-wrap items-center gap-2 rounded-b-box border-t-(length:--border) border-base-300 bg-base-200/50 px-6 py-4 sm:px-8">
       <button type="submit" class="btn btn-primary gap-2">
         <i class="icon icon-check size-4"></i> Save
       </button>

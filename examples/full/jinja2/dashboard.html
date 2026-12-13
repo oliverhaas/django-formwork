@@ -46,7 +46,7 @@
 {% block content %}
 {#- Ticking a task and adding one both morph this whole block from the response. #}
 <div id="my-work" class="grid lg:grid-cols-[minmax(0,1fr)_22rem] gap-6 items-start">
-  <div class="card bg-base-100 border border-base-300">
+  <div class="card bg-base-100 card-border border-base-300">
     {% if not me %}
       <div class="card-body items-center text-center py-16">
         <i class="icon icon-user-round size-10 text-base-content/30"></i>
@@ -57,7 +57,7 @@
     {% else %}
       {% for key, label, tasks in groups %}
         {% if tasks %}
-          <section aria-labelledby="group-{{ key }}" class="border-b border-base-300 last:border-b-0">
+          <section aria-labelledby="group-{{ key }}" class="border-b-(length:--border) border-base-300 last:border-b-0">
             <h2 id="group-{{ key }}" class="flex items-center gap-2 px-5 pt-4 pb-2 text-sm font-semibold {% if key == 'overdue' %}text-error{% endif %}">
               {{ label }} <span class="badge badge-sm badge-ghost tabular-nums">{{ tasks|length }}</span>
             </h2>
@@ -73,7 +73,7 @@
         </div>
       {% endif %}
       {% if done %}
-        <section aria-labelledby="group-done" class="border-t border-base-300 bg-base-200/40 rounded-b-box">
+        <section aria-labelledby="group-done" class="border-t-(length:--border) border-base-300 bg-base-200/40 rounded-b-box">
           <h2 id="group-done" class="flex items-center gap-2 px-5 pt-4 pb-2 text-sm font-semibold text-base-content/60">
             Done this week <span class="badge badge-sm badge-ghost tabular-nums">{{ done|length }}</span>
           </h2>
@@ -84,7 +84,7 @@
   </div>
 
   <div class="grid gap-6">
-    <div class="card bg-base-100 border border-base-300">
+    <div class="card bg-base-100 card-border border-base-300">
       <form method="post" novalidate class="card-body p-5 gap-1"
             hx-post="{{ url('dashboard') }}" hx-select="#my-work" hx-target="#my-work" hx-swap="outerMorph"
             hx-on::after:request="if (ctx.response.raw.redirected) this.reset()">
@@ -98,7 +98,7 @@
       </form>
     </div>
 
-    <section aria-labelledby="feed-heading" class="card bg-base-100 border border-base-300">
+    <section aria-labelledby="feed-heading" class="card bg-base-100 card-border border-base-300">
       <div class="card-body p-5 gap-3">
         <h2 id="feed-heading" class="font-semibold">Team activity</h2>
         {% if feed %}
