@@ -22,6 +22,8 @@ app_patterns = [
     path("wizard/", views.wizard, name="wizard"),
     path("wizard/confirm/", views.wizard_confirm, name="wizard_confirm"),
     path("companies/", crm_views.company_list, name="company_list"),
+    path("companies/row/", crm_views.CompanyRowSave.as_view(), name="company_row_save"),
+    path("companies/cell/", crm_views.CompanyCell.as_view(), name="company_cell"),
     path("companies/<int:pk>/", crm_views.company_detail, name="company_detail"),
     path("settings/", views.settings_page, name="settings"),
 ]
