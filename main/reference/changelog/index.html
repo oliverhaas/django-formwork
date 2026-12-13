@@ -1730,11 +1730,20 @@
   a file as the icon of its kind and its name, and an empty value as a dimmed
   <code>-</code>. A choice used to show as a larger badge in the color of its place in
   the choices, without <code>list_badges</code>, and a file as its full storage path.</li>
-<li>With a theme whose borders are 2px wide, such as cupcake, the cards and the
-  lines between their sections were 1px wide, so they did not match the fields
-  and tables. They now take the theme's <code>--border</code> width: the cards use
-  DaisyUI's <code>card-border</code>, and the lines use <code>border-t-(length:--border)</code>
-  and its siblings. Themes with 1px borders look the same as before.</li>
+<li>With a theme other than <code>light</code> and <code>dark</code>, the admin, the page layouts and
+  the widgets kept parts of the look of those two: 1px lines in a theme with
+  2px borders such as <code>cupcake</code>, shadows in a flat theme such as <code>corporate</code>,
+  and small rounded corners in a theme with square ones such as <code>cyberpunk</code>.
+  They now take the theme's <code>--border</code>, <code>--depth</code> and <code>--radius-*</code> values, and
+  the cards use DaisyUI's <code>card-border</code>. <code>formwork.css</code> sets Tailwind's bare
+  <code>border</code>, <code>divide-x</code>, <code>divide-y</code> and <code>ring</code> classes to <code>--border</code> and fades
+  the <code>shadow-*</code>, <code>inset-shadow-*</code> and <code>drop-shadow-*</code> classes with <code>--depth</code>,
+  so a project's own templates follow the theme as well. A class with its own
+  width or shadow color, such as <code>border-2</code> or <code>shadow-black/5</code>, keeps it. The
+  <code>light</code> and <code>dark</code> themes look the same as before. See
+  <a href="../theming/">Themes and Layout</a>.</li>
+<li>The checkerboard behind an image preview takes the theme's <code>base-300</code> and
+  <code>base-100</code> colors, so it is no longer bright in a dark theme.</li>
 <li>The lists of the admin (the apps on the index page, the history panel, the
   exports, the selected objects of an action, the search fields and indexes of
   the list info) use DaisyUI's <code>list</code> and <code>list-row</code>. Their

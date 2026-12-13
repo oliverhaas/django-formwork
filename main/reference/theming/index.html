@@ -1000,9 +1000,43 @@
 
 
 <h1 id="themes-and-layout">Themes and Layout<a class="headerlink" href="#themes-and-layout" title="Permanent link">&para;</a></h1>
-<p>Formwork's templates and styles use DaisyUI's semantic colors, such as
-<code>primary</code>, <code>base-100</code> and <code>error</code>, and no fixed colors. A DaisyUI theme
-therefore recolors every widget, light and dark themes alike.</p>
+<p>Formwork's templates and styles take their colors, lines, corners and shadows
+from the DaisyUI theme, so a theme restyles every widget and page:</p>
+<table>
+<thead>
+<tr>
+<th>Theme value</th>
+<th>What follows it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--color-*</code></td>
+<td>Every color. Templates use DaisyUI's semantic colors, such as <code>primary</code>, <code>base-100</code> and <code>error</code>, and no fixed colors.</td>
+</tr>
+<tr>
+<td><code>--border</code></td>
+<td>The width of every line: fields, cards, tables and the lines between rows and sections.</td>
+</tr>
+<tr>
+<td><code>--radius-box</code>, <code>--radius-field</code>, <code>--radius-selector</code></td>
+<td>The corners of cards and popovers, of fields, buttons and small swatches, and of checkboxes and badges.</td>
+</tr>
+<tr>
+<td><code>--depth</code></td>
+<td>Every shadow, and the light on top of cards and buttons. A theme with depth 0, such as <code>corporate</code>, is flat.</td>
+</tr>
+<tr>
+<td><code>--size-field</code>, <code>--size-selector</code></td>
+<td>The height of fields and buttons. See <a href="#density">Density</a>.</td>
+</tr>
+</tbody>
+</table>
+<p><code>formwork.css</code> sets Tailwind's bare <code>border</code>, <code>divide-x</code>, <code>divide-y</code> and <code>ring</code>
+classes to the theme's <code>--border</code> width, and fades the <code>shadow-*</code>,
+<code>inset-shadow-*</code> and <code>drop-shadow-*</code> classes with <code>--depth</code>. Your own templates
+then follow the theme too. A class with its own width or shadow color, such as
+<code>border-2</code> or <code>shadow-black/5</code>, keeps it.</p>
 <h2 id="pick-a-theme">Pick a theme<a class="headerlink" href="#pick-a-theme" title="Permanent link">&para;</a></h2>
 <p><code>formwork.css</code> loads every DaisyUI theme. A page without <code>data-theme</code> shows the
 <code>light</code> theme, or <code>dark</code> when the browser prefers a dark color scheme. Set
