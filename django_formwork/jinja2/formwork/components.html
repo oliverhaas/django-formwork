@@ -137,7 +137,7 @@
 
 {#- A figure on a dashboard, a link when it has an href. -#}
 {% macro stat(label, value, icon="", note="", href="") -%}
-<{% if href %}a href="{{ href }}"{% else %}div{% endif %} class="card border border-base-300 bg-base-100 shadow-sm{% if href %} transition-colors hover:border-primary/40{% endif %}">
+<{% if href %}a href="{{ href }}"{% else %}div{% endif %} class="card card-border border-base-300 bg-base-100 shadow-sm{% if href %} transition-colors hover:border-primary/40{% endif %}">
   <div class="card-body flex-row items-start justify-between gap-4 p-5">
     <div class="min-w-0">
       <p class="truncate text-sm text-base-content/60">{{ label }}</p>

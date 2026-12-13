@@ -28,7 +28,7 @@
             hx-get="{{ url(model_admin.url_name("info")) }}" hx-trigger="click once" hx-target="#changelist-info-body" hx-swap="innerHTML">{{ icon("info", "size-5") }}</button>
     <dialog id="changelist-info" class="modal modal-bottom backdrop-blur-[3px] sm:modal-middle" x-ref="info" aria-labelledby="changelist-info-title">
       <div class="modal-box max-w-3xl p-0">
-        <div class="sticky top-0 z-10 flex items-start gap-3 border-b border-base-300 bg-base-100 px-6 py-4">
+        <div class="sticky top-0 z-10 flex items-start gap-3 border-b-(length:--border) border-base-300 bg-base-100 px-6 py-4">
           <div class="min-w-0 flex-1">
             <h2 id="changelist-info-title" class="text-lg font-semibold">{{ opts.verbose_name_plural|capfirst }}</h2>
             <code class="font-mono text-xs text-base-content/55">{{ opts.label }}</code>

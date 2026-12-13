@@ -1205,7 +1205,7 @@ class AuthorAdmin(admin.ModelAdmin):
 
 {% block content %}
 {{ m.page_header(title, icon_name=model_admin.get_icon()) }}
-<div class="card border border-base-300 bg-base-100 p-6">{{ count }} authors</div>
+<div class="card card-border border-base-300 bg-base-100 p-6">{{ count }} authors</div>
 {% endblock %}
 ```
 

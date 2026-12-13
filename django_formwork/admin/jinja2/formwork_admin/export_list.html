@@ -1,12 +1,12 @@
 {% set format_icons = {"csv": "file-text", "xlsx": "file-spreadsheet", "json": "file-braces"} %}
-<div id="exports" class="card border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/5"{% if polling %} hx-get="{{ request.path }}" hx-trigger="every 2s" hx-target="this" hx-swap="outerMorph"{% endif %}>
+<div id="exports" class="card card-border border-base-300 bg-base-100 shadow-sm inset-shadow-2xs inset-shadow-white/5"{% if polling %} hx-get="{{ request.path }}" hx-trigger="every 2s" hx-target="this" hx-swap="outerMorph"{% endif %}>
   {% if rows %}
-  <ol class="divide-y divide-base-200">
+  <ol class="list">
     {% for row in rows %}
     {% set job = row.job %}
-    <li class="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3.5">
+    <li class="list-row items-center gap-3 px-5 py-3.5">
       <span class="grid size-9 shrink-0 place-items-center rounded-field bg-base-200 text-base-content/70">{{ icon(format_icons.get(job.format, "file"), "size-4") }}</span>
-      <div class="min-w-0 flex-1">
+      <div class="list-col-grow min-w-0">
         <p class="truncate text-sm font-medium">
           {% if row.changelist_url %}<a href="{{ row.changelist_url }}" class="link">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}
           {% if job.query %}<span class="badge badge-ghost badge-sm ml-1 align-middle">{{ _("filtered") }}</span>{% endif %}

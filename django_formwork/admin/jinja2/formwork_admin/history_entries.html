@@ -1,11 +1,11 @@
 {#- The entries of one page of history, as <li> items, and a button that loads the next page in its place. #}
 {% import "formwork_admin/macros.html" as m %}
 {% for entry in history_entries %}
-<li class="flex gap-3 py-3 first:pt-0 last:pb-0">
+<li class="list-row gap-3 px-4 py-3">
   <span class="grid size-6 shrink-0 place-items-center rounded-full {{ {"add": "bg-success/15 text-success", "change": "bg-info/15 text-info", "delete": "bg-error/15 text-error"}[entry.action] }}">
     {{ icon({"add": "plus", "change": "pencil", "delete": "trash"}[entry.action], "size-3.5") }}
   </span>
-  <div class="min-w-0 flex-1">
+  <div class="list-col-grow min-w-0">
     <p class="flex min-h-6 flex-wrap items-center gap-x-1.5 text-xs text-base-content/60">
       <span class="font-medium text-base-content/80">{{ entry.user or _("Unknown user") }}</span>
       <time datetime="{{ entry.time.isoformat() }}" title="{{ entry.time|datetime }}">{{ entry.time|ago }}</time>
@@ -31,8 +31,8 @@
 </li>
 {% endfor %}
 {% if history_next_url %}
-<li class="pt-3">
-  <button type="button" class="btn btn-ghost btn-sm w-full" hx-get="{{ history_next_url }}" hx-target="closest li" hx-swap="outerHTML">
+<li class="list-row px-4 py-3">
+  <button type="button" class="list-col-grow btn btn-ghost btn-sm w-full" hx-get="{{ history_next_url }}" hx-target="closest li" hx-swap="outerHTML">
     {{ icon("chevron-down") }} {{ _("Show older") }}
   </button>
 </li>
