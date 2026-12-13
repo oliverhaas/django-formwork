@@ -354,7 +354,7 @@ fieldset.fieldset > details.formwork-disclosure {
     grid-template-columns: minmax(0, 1fr);
     column-gap: 1rem;
     align-items: start;
-    padding-block: 0.25rem;
+    padding-block: 0.125rem;
 }
 
 .formwork-compact-row + .formwork-compact-row {
