@@ -12,6 +12,7 @@ from django.template import Context, Template
 from django.test import override_settings
 from django.utils.html import format_html
 
+from django_formwork._cdn import ALPINE_SCRIPT, HTMX_SCRIPTS
 from django_formwork.fields import DisplayField
 from django_formwork.forms import FormworkForm
 from django_formwork.renderers import FormworkRenderer, engine
@@ -538,6 +539,31 @@ def test_formwork_head_links_the_stylesheets_then_loads_htmx_formwork_and_alpine
     assert (scripts[2].get("type"), scripts[3].has_attr("defer")) == ("module", True)
 
 
+@pytest.mark.parametrize(
+    ("local_scripts", "srcs"),
+    [
+        (False, [*HTMX_SCRIPTS, "/static/formwork/formwork.js", ALPINE_SCRIPT]),
+        (
+            True,
+            [
+                "/static/formwork/vendor/htmx/htmx.min.js",
+                "/static/formwork/vendor/htmx/ext/hx-alpine-compat.min.js",
+                "/static/formwork/formwork.js",
+                "/static/formwork/vendor/alpinejs/cdn.min.js",
+            ],
+        ),
+    ],
+)
+def test_formwork_head_loads_htmx_and_alpine_from_formworks_static_files_with_local_scripts(
+    settings, local_scripts, srcs
+):
+    settings.FORMWORK_LOCAL_SCRIPTS = local_scripts
+
+    html = Template("{% load formwork %}{% formwork_head %}").render(Context())
+
+    assert [script["src"] for script in BeautifulSoup(html, "html.parser").find_all("script")] == srcs
+
+
 class _ChangedForm(FormworkForm):
     name = forms.CharField(initial="Ada")
     city = forms.CharField(initial="Oslo")
@@ -601,7 +627,7 @@ def test_a_widget_puts_its_label_links_in_the_label_row_outside_the_label(widget
         venue = forms.ChoiceField(choices=[("hall", "Hall")], widget=type("Linked", (_LabelLinks, widget), {}))
 
     fieldset = BeautifulSoup(str(F(initial={"venue": "hall"})["venue"].as_field_group()), "html.parser").find(
-        "fieldset"
+        "fieldset",
     )
 
     assert [a["href"] for a in fieldset.select(":scope > .formwork-label-links a")] == ["/venue/hall/"]
@@ -738,7 +764,7 @@ def test_a_compact_row_shows_the_label_links_once_in_the_label_column():
         venue = forms.ChoiceField(choices=[("hall", "Hall")], widget=type("Linked", (_LabelLinks, Select), {}))
 
     row = BeautifulSoup(str(F(initial={"venue": "hall"}).as_compact()), "html.parser").select_one(
-        ".formwork-compact-row"
+        ".formwork-compact-row",
     )
 
     assert [a["href"] for a in row.select("a")] == ["/venue/hall/"]
@@ -767,7 +793,10 @@ def test_a_compact_row_shows_the_help_text_as_a_tooltip_on_the_label_and_an_erro
         (forms.CharField(required=False, help_text="As on the invoice."), "input[name=f]", "label[for=id_f]"),
         (
             forms.ChoiceField(
-                choices=[("a", "A")], widget=forms.RadioSelect, required=False, help_text="As on the invoice."
+                choices=[("a", "A")],
+                widget=forms.RadioSelect,
+                required=False,
+                help_text="As on the invoice.",
             ),
             "fieldset#id_f_field",
             "fieldset[aria-labelledby=id_f_label] #id_f_label",

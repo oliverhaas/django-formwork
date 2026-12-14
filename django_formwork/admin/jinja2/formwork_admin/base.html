@@ -37,7 +37,7 @@
   {% endfor %}
   {% block extrastyle %}{% endblock %}
   {% for src in scripts %}
-  <script src="{{ src if "//" in src else static(src) }}"></script>
+  <script src="{{ src }}"></script>
   {% endfor %}
   {#- Classic scripts, so they fit the changelist's columns and its filters while the page parses. #}
   <script src="{{ static("formwork_admin/columns.js") }}"></script>

@@ -138,7 +138,8 @@ width, so the numbers in a column line up. To use another face, set
 ### 5. Scripts
 
 The site loads htmx 4, its Alpine bridge, its preload extension and Alpine.js from a
-CDN. To serve them yourself, override `scripts` (htmx and its extensions) and
+CDN. `FORMWORK_LOCAL_SCRIPTS = True` loads the same builds from formwork's static
+files instead. To load other builds, override `scripts` (htmx and its extensions) and
 `alpine_script` on your site class.
 
 ## The site
@@ -150,8 +151,8 @@ changes the module name). Attributes of `AdminSite` that Django's site does not 
 | Attribute | Default | Description |
 |---|---|---|
 | `stylesheets` | `("formwork/formwork-dist.css",)` | Static paths of the built CSS. |
-| `scripts` | htmx 4, `hx-alpine-compat` and `hx-preload` | Scripts loaded before the admin's own. |
-| `alpine_script` | Alpine.js 3.17 | Loaded last, with `defer`. |
+| `scripts` | htmx 4, `hx-alpine-compat` and `hx-preload` | Static paths or URLs of the scripts loaded before the admin's own. |
+| `alpine_script` | Alpine.js 3.17 | URL of Alpine.js, loaded last with `defer`. |
 | `favicon` | `"formwork_admin/favicon.svg"` | Static path or URL of the icon in the browser tab. `None` links no icon. |
 | `themes` | `("light", "dark")` | The light and the dark theme. The theme menu's Light and Dark show them, and System picks one by the browser's color scheme. |
 | `history` | `ModelHistory()` | Where the history goes; see [History](#history). |

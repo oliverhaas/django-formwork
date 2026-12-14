@@ -35,6 +35,7 @@ from django.utils.html import format_html
 from django_nplus1.exceptions import NPlus1Error
 
 from django_formwork import DisplayField, __version__, admin
+from django_formwork._cdn import ALPINE_SCRIPT, HTMX_PRELOAD_SCRIPT, HTMX_SCRIPTS
 from django_formwork.admin import ActionLocation, site
 from django_formwork.admin.checks import check_model_admin
 from django_formwork.admin.contenttypes import GenericStackedInline
@@ -285,6 +286,39 @@ def test_default_scripts_are_the_htmx_and_alpine_versions_the_tests_run():
 
     assert set(re.findall(r"htmx\.org@([^/]+)/", " ".join(admin.AdminSite.scripts))) == {pins["htmx.org"]}
     assert re.findall(r"alpinejs@([^/]+)/", admin.AdminSite.alpine_script) == [pins["alpinejs"]]
+
+
+@pytest.mark.parametrize(
+    ("local_scripts", "srcs"),
+    [
+        (False, [*HTMX_SCRIPTS, HTMX_PRELOAD_SCRIPT, ALPINE_SCRIPT]),
+        (
+            True,
+            [
+                "/static/formwork/vendor/htmx/htmx.min.js",
+                "/static/formwork/vendor/htmx/ext/hx-alpine-compat.min.js",
+                "/static/formwork/vendor/htmx/ext/hx-preload.min.js",
+                "/static/formwork/vendor/alpinejs/cdn.min.js",
+            ],
+        ),
+    ],
+)
+def test_pages_load_htmx_and_alpine_from_formworks_static_files_with_local_scripts(
+    client, settings, local_scripts, srcs
+):
+    settings.FORMWORK_LOCAL_SCRIPTS = local_scripts
+
+    soup = BeautifulSoup(client.get(reverse("admin:login")).content, "html.parser")
+
+    assert [script["src"] for script in soup.find_all("script", src=re.compile(r"htmx|alpinejs"))] == srcs
+
+
+def test_a_script_the_site_names_by_static_path_loads_from_static_files(client, monkeypatch):
+    monkeypatch.setattr(site, "scripts", ("vendor/htmx.js",))
+
+    soup = BeautifulSoup(client.get(reverse("admin:login")).content, "html.parser")
+
+    assert soup.find("script", src=re.compile("htmx"))["src"] == "/static/vendor/htmx.js"
 
 
 def test_login_page_redirects_a_signed_in_user(admin_client):

@@ -1,9 +1,13 @@
+import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+from django_formwork._cdn import LOCAL_COPIES
 
 
 @pytest.mark.unit
@@ -118,3 +122,18 @@ def test_import_without_django_setup():
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("cdn_url", list(LOCAL_COPIES))
+def test_formworks_copy_of_each_script_is_the_npm_build_the_tests_run(cdn_url):
+    """The copy behind FORMWORK_LOCAL_SCRIPTS is the file the CDN serves, which is the one npm installs."""
+    repo = Path(__file__).parent.parent
+    package, version, dist_path = re.fullmatch(r"https://[^/]+/(?:npm/)?([^@]+)@([^/]+)/dist/(.+)", cdn_url).groups()
+    installed = repo / "node_modules" / package
+    if not installed.exists():
+        pytest.skip("Run npm ci to compare the copies with the npm builds")
+
+    assert json.loads((installed / "package.json").read_text())["version"] == version
+    copy = repo / "django_formwork" / "static" / LOCAL_COPIES[cdn_url]
+    assert copy.read_bytes() == (installed / "dist" / dist_path).read_bytes()
