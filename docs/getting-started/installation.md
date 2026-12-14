@@ -142,7 +142,7 @@ To load other builds, or to load the widget scripts per form, write the tags out
 <script src="https://unpkg.com/htmx.org@4.0.2/dist/htmx.min.js"></script>
 <script src="https://unpkg.com/htmx.org@4.0.2/dist/ext/hx-alpine-compat.min.js"></script>
 {% formwork_js %}
-<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/cdn.min.js"></script>
 ```
 
 1. htmx comes first, because the formwork modules register htmx extensions.
