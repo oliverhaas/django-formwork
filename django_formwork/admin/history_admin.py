@@ -177,7 +177,7 @@ class HistoryAdmin(ModelAdmin):
                 return str(row.history_object)
             name = self.source.name(row, row.history_entry) or f"#{row.history_entry.object_id}"
             return format_html(
-                '<span class="text-base-content/60">{}</span> <span class="text-xs text-base-content/50">({})</span>',
+                '<span class="text-base-content/(--formwork-muted)">{}</span> <span class="text-xs text-base-content/(--formwork-muted)">({})</span>',
                 name,
                 _("deleted"),
             )
@@ -188,7 +188,9 @@ class HistoryAdmin(ModelAdmin):
         def action(row: Any) -> Any:
             label, color = ACTIONS[row.history_entry.action]
             return format_html(
-                '<span class="badge badge-sm whitespace-nowrap badge-soft badge-{}">{}</span>', color, label
+                '<span class="badge badge-sm whitespace-nowrap badge-soft badge-{}">{}</span>',
+                color,
+                label,
             )
 
         def changes(row: Any) -> Any:

@@ -922,7 +922,7 @@ def test_a_read_only_choice_shows_the_badge_of_the_list_and_an_empty_value_is_di
     empty = soup.select_one("[data-field=available_from] .formwork-compact-text > span")
     assert badge.get_text() == "Archived"
     assert {"badge-sm", "badge-warning"} <= set(badge["class"])
-    assert (empty.get_text(), empty["class"]) == ("-", ["text-base-content/35"])
+    assert (empty.get_text(), empty["class"]) == ("-", ["text-base-content/(--formwork-muted)"])
 
 
 @pytest.mark.parametrize(

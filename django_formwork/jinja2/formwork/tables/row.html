@@ -38,10 +38,10 @@
       {{ hidden }}
       <div class="flex h-10 items-center justify-end gap-0.5">
         {% if link %}
-        <a href="{{ link }}" class="btn btn-ghost btn-sm btn-square text-base-content/60" title="{{ _("Open") }}" aria-label="{{ _("Open") }}"><i class="icon icon-square-arrow-out-up-right size-4" aria-hidden="true"></i></a>
+        <a href="{{ link }}" class="btn btn-ghost btn-sm btn-square text-base-content/(--formwork-muted)" title="{{ _("Open") }}" aria-label="{{ _("Open") }}"><i class="icon icon-square-arrow-out-up-right size-4" aria-hidden="true"></i></a>
         {% endif %}
         {% if new %}
-        <button type="button" class="btn btn-ghost btn-sm btn-square text-base-content/60 hover:text-error" x-show="canRemove" @click="remove($el)" title="{{ _("Remove") }}" aria-label="{{ _("Remove") }}"><i class="icon icon-x size-4" aria-hidden="true"></i></button>
+        <button type="button" class="btn btn-ghost btn-sm btn-square text-base-content/(--formwork-muted) hover:text-error" x-show="canRemove" @click="remove($el)" title="{{ _("Remove") }}" aria-label="{{ _("Remove") }}"><i class="icon icon-x size-4" aria-hidden="true"></i></button>
         {% elif deletion_field %}
         {% with df = deletion_field %}
         <label class="btn btn-ghost btn-error btn-sm btn-square has-checked:btn-active" title="{{ _("Delete") }}" data-formwork-field{% if df.value() %} data-formwork-changed data-formwork-initial="[]"{% endif %}>
@@ -60,7 +60,7 @@
       {#- The morph keeps a details' open state; the id holds the row's, so the state stays with its row. #}
       <div class="flex h-10 items-center justify-end">
         <details id="{{ details_id }}-toggle" class="[&[open]_[data-chevron]]:rotate-180" data-row-toggle>
-          <summary class="btn btn-ghost btn-sm btn-square list-none text-base-content/60 [&::-webkit-details-marker]:hidden" aria-controls="{{ details_id }}" title="{{ _("Details") }}" aria-label="{{ _("Details") }}">
+          <summary class="btn btn-ghost btn-sm btn-square list-none text-base-content/(--formwork-muted) [&::-webkit-details-marker]:hidden" aria-controls="{{ details_id }}" title="{{ _("Details") }}" aria-label="{{ _("Details") }}">
             <i data-chevron class="icon icon-chevron-down size-4 transition-transform motion-reduce:transition-none" aria-hidden="true"></i>
           </summary>
         </details>
