@@ -33,6 +33,10 @@
 
 ### Changed
 
+- The checked card of a `CardRadioSelect` or `CardCheckboxSelectMultiple` gets
+  a primary border and a light primary tint instead of a solid primary fill, so
+  a description on it stays readable. The label starts at the left, after the
+  radio or checkbox, instead of in the middle of the card.
 - A `DisplayField`, and another field with the `Display` widget, shows its value
   as text without the grey box, so it no longer looks like a disabled field. The
   text starts where the label starts, as a read-only field in the admin does,
@@ -73,6 +77,13 @@
 - A long site name in the top bar made the page wider than a phone screen, so
   it scrolled sideways and cut off the menu button. The name now shrinks and
   ends in an ellipsis, and shows in full as a tooltip (#122).
+- `CardRadioSelect` and `CardCheckboxSelectMultiple` kept all cards in one row
+  from the `lg` breakpoint on, so in a narrow container, such as a sidebar form,
+  the labels broke mid-word and the row overflowed. The cards now wrap into as
+  many columns as the container fits (#120).
+- `CardRadioSelect` and `CardCheckboxSelectMultiple` showed only the text of a
+  `ChoiceLabel`. Each card now shows the choice's icon and its description too,
+  as the other choice widgets do (#123).
 - In a `Select`, `SelectMultiple` or `ComboBox` list that scrolls, the options
   and the search field grew by the width of the scrollbar when a search or the
   typed text left fewer results than fill the list. The list now reserves its
