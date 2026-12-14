@@ -1797,6 +1797,15 @@
   no CSRF token. A page that extends <code>formwork/base.html</code> now sends the token
   in a header with each htmx request; see
   <a href="../formsets/#saving-a-row">Saving a row</a> for other pages.</li>
+<li>In the admin, a <code>list_filter</code> entry naming a plain field (such as a <code>CharField</code>
+  without <code>choices</code> or an <code>IntegerField</code>) rendered an unstyled text input with its
+  label above it and matched only an exact typed value. It now renders a floating
+  select of the field's distinct values, with an entry for empty values (<code>NULL</code> or
+  <code>""</code>) under the admin's <code>empty_value_display</code> and facet counts, keeping the
+  <code>?field=value</code> query parameter.</li>
+<li><code>django_formwork.admin.paginator</code> emitted a deprecation warning on Django 6.2
+  because it imported <code>cached_property</code> from <code>django.utils.functional</code>. It now
+  uses <code>functools.cached_property</code>.</li>
 </ul>
 <h2 id="011-2026-12-06">0.1.1 (2026-12-06)<a class="headerlink" href="#011-2026-12-06" title="Permanent link">&para;</a></h2>
 <h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">&para;</a></h3>
