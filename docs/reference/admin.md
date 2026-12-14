@@ -475,7 +475,9 @@ a POST checks for `_refresh` first.
 The filter bar is a django-filter `FilterSet` that the admin builds from `list_filter`.
 An entry can be:
 
-- a field name. Choices, booleans and relations get a dropdown, dates a range picker.
+- a field name. Choices, booleans, relations and plain fields get a dropdown (plain
+  fields list their distinct values, with an entry under the admin's
+  `empty_value_display` when empty rows exist), dates a range picker.
   Its calendar has the ranges of Django's date filter: Today, Past 7 days, This month
   and This year. A nullable date adds No date and Has date.
 - a `SimpleListFilter` subclass, as in Django.
@@ -528,6 +530,7 @@ both admins:
 | Relations | `owner__id__exact=3`, `owner__isnull=True` |
 | Dates | `created__gte=2026-01-01&created__lt=2026-02-01`, `created__isnull=True` |
 | `EmptyFieldListFilter` | `website__isempty=1` |
+| Plain fields | `country=DE`, `country__isnull=True` |
 | `SimpleListFilter` | its `parameter_name` |
 
 A date filter also reads `__lte` and the `__year`, `__month` and `__day` of
