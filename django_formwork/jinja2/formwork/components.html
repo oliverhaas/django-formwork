@@ -1,11 +1,12 @@
 {#- The pieces of formwork/base.html and the page shells, as macros. base.html imports them with the page's context,
     so a page that extends it calls them without an import. -#}
 
-{#- The site's name and icon at the start of the top bar, linking to href, a URL or a URL name. -#}
+{#- The site's name and icon at the start of the top bar, linking to href, a URL or a URL name. A long name
+    shrinks and ends in an ellipsis when the top bar runs out of room. -#}
 {% macro brand(name, icon="box", href="/") -%}
-<a href="{{ href if "/" in href else url(href) }}" class="flex min-w-0 shrink-0 items-center gap-2.5">
+<a href="{{ href if "/" in href else url(href) }}" class="flex min-w-0 items-center gap-2.5">
   <span class="grid size-8 shrink-0 place-items-center rounded-field bg-primary text-primary-content"><i class="icon icon-{{ icon }} size-5" aria-hidden="true"></i></span>
-  <span class="truncate text-lg font-bold tracking-tight">{{ name }}</span>
+  <span class="truncate text-lg font-bold tracking-tight" title="{{ name }}">{{ name }}</span>
 </a>
 {%- endmacro %}
 

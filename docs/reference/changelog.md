@@ -70,6 +70,9 @@
 
 ### Fixed
 
+- A long site name in the top bar made the page wider than a phone screen, so
+  it scrolled sideways and cut off the menu button. The name now shrinks and
+  ends in an ellipsis, and shows in full as a tooltip (#122).
 - In a `Select`, `SelectMultiple` or `ComboBox` list that scrolls, the options
   and the search field grew by the width of the scrollbar when a search or the
   typed text left fewer results than fill the list. The list now reserves its

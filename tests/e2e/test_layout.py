@@ -41,3 +41,16 @@ def test_menu_button_shows_the_links_on_a_narrow_screen(page, live_server, close
     expect(link).to_be_visible()
     close(page)
     expect(link).to_be_hidden()
+
+
+@pytest.mark.e2e
+def test_long_site_name_shrinks_instead_of_widening_the_page(page, live_server):
+    """On a phone a long site name ends in an ellipsis, so the page fits the screen and the menu button stays on it."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    _navigate(page, live_server, "/layout/?brand=Klassenkamerad:in%20Treffpunkt%20Nord")
+    width = page.evaluate("document.documentElement.clientWidth")
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+    menu = page.get_by_role("button", name="Menu").bounding_box()
+    assert menu["x"] + menu["width"] <= width
+    name = page.get_by_title("Klassenkamerad:in Treffpunkt Nord")
+    assert name.evaluate("el => el.scrollWidth > el.clientWidth")
