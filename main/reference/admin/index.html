@@ -1848,7 +1848,8 @@ width, so the numbers in a column line up. To use another face, set
 </span></code></pre></div>
 <h3 id="5-scripts">5. Scripts<a class="headerlink" href="#5-scripts" title="Permanent link">&para;</a></h3>
 <p>The site loads htmx 4, its Alpine bridge, its preload extension and Alpine.js from a
-CDN. To serve them yourself, override <code>scripts</code> (htmx and its extensions) and
+CDN. <code>FORMWORK_LOCAL_SCRIPTS = True</code> loads the same builds from formwork's static
+files instead. To load other builds, override <code>scripts</code> (htmx and its extensions) and
 <code>alpine_script</code> on your site class.</p>
 <h2 id="the-site">The site<a class="headerlink" href="#the-site" title="Permanent link">&para;</a></h2>
 <p><code>django_formwork.admin.site</code> is the default site. <code>FORMWORK_ADMIN_SITE</code> names its class,
@@ -1871,12 +1872,12 @@ changes the module name). Attributes of <code>AdminSite</code> that Django's sit
 <tr>
 <td><code>scripts</code></td>
 <td>htmx 4, <code>hx-alpine-compat</code> and <code>hx-preload</code></td>
-<td>Scripts loaded before the admin's own.</td>
+<td>Static paths or URLs of the scripts loaded before the admin's own.</td>
 </tr>
 <tr>
 <td><code>alpine_script</code></td>
 <td>Alpine.js 3.17</td>
-<td>Loaded last, with <code>defer</code>.</td>
+<td>URL of Alpine.js, loaded last with <code>defer</code>.</td>
 </tr>
 <tr>
 <td><code>favicon</code></td>
