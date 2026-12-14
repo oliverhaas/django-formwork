@@ -126,7 +126,15 @@ The dynamic widgets (dropdowns, server-side search, password reveal, steppers, d
 
 Each argument is a static path or a URL. The tag loads htmx and Alpine.js from their CDNs, in the versions that formwork's tests run. A module or `defer` script of your own that registers an Alpine component goes before the tag, so that its `alpine:init` listener exists when Alpine starts.
 
-To serve htmx and Alpine.js from your own static files, or to load the widget scripts per form, write the tags out in this order:
+To load the same builds from your own server, for a Content Security Policy that allows only your own scripts or a site without internet access, set:
+
+```python
+FORMWORK_LOCAL_SCRIPTS = True
+```
+
+formwork ships them in its static files, under `formwork/vendor/`, and `{% formwork_head %}` and the [admin](../reference/admin.md#5-scripts) then link those copies. `collectstatic` copies them with the rest of formwork's static files.
+
+To load other builds, or to load the widget scripts per form, write the tags out in this order:
 
 ```html
 {% load formwork static %}

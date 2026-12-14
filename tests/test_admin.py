@@ -102,7 +102,11 @@ def catalog():
     )
     alpha.tags.add(sale)
     beta = Item.objects.create(
-        name="Beta lamp", category=office, status=Item.Status.DRAFT, quantity=50, website="https://example.com"
+        name="Beta lamp",
+        category=office,
+        status=Item.Status.DRAFT,
+        quantity=50,
+        website="https://example.com",
     )
     lid = Part.objects.create(item=alpha, name="Lid", quantity=1)
     editors = Group.objects.create(name="Editors")
@@ -283,6 +287,54 @@ def test_default_scripts_are_the_htmx_and_alpine_versions_the_tests_run():
     assert re.findall(r"alpinejs@([^/]+)/", admin.AdminSite.alpine_script) == [pins["alpinejs"]]
 
 
+_CDN = "https://unpkg.com/htmx.org@4.0.2/dist"
+_LOCAL = "/static/formwork/vendor"
+
+
+@pytest.mark.parametrize(
+    ("local_scripts", "srcs"),
+    [
+        (
+            False,
+            [
+                f"{_CDN}/htmx.min.js",
+                f"{_CDN}/ext/hx-alpine-compat.min.js",
+                f"{_CDN}/ext/hx-preload.min.js",
+                "https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js",
+            ],
+        ),
+        (
+            True,
+            [
+                f"{_LOCAL}/htmx/htmx.min.js",
+                f"{_LOCAL}/htmx/ext/hx-alpine-compat.min.js",
+                f"{_LOCAL}/htmx/ext/hx-preload.min.js",
+                f"{_LOCAL}/alpinejs/cdn.min.js",
+            ],
+        ),
+    ],
+)
+def test_pages_load_htmx_and_alpine_from_formworks_static_files_with_local_scripts(
+    client,
+    settings,
+    local_scripts,
+    srcs,
+):
+    settings.FORMWORK_LOCAL_SCRIPTS = local_scripts
+
+    soup = BeautifulSoup(client.get(reverse("admin:login")).content, "html.parser")
+
+    assert [script["src"] for script in soup.find_all("script", src=re.compile(r"htmx|alpinejs"))] == srcs
+
+
+def test_a_script_the_site_names_by_static_path_loads_from_static_files(client, monkeypatch):
+    monkeypatch.setattr(site, "scripts", ("vendor/htmx.js",))
+
+    soup = BeautifulSoup(client.get(reverse("admin:login")).content, "html.parser")
+
+    assert soup.find("script", src=re.compile("htmx"))["src"] == "/static/vendor/htmx.js"
+
+
 def test_login_page_redirects_a_signed_in_user(admin_client):
     response = admin_client.get(reverse("admin:login"))
 
@@ -352,7 +404,9 @@ def test_changelist_accepts_django_list_filter_tuples(admin_client, catalog, mon
 
 def test_declared_range_filter_reads_min_and_max(admin_client, catalog, monkeypatch):
     monkeypatch.setattr(
-        site.get_model_admin(Item), "list_filter", [django_filters.RangeFilter(field_name="quantity", label="Stock")]
+        site.get_model_admin(Item),
+        "list_filter",
+        [django_filters.RangeFilter(field_name="quantity", label="Stock")],
     )
 
     response = admin_client.get(url(Item, "changelist"), {"quantity__gte": "10"})
@@ -366,7 +420,8 @@ def test_declared_range_filter_reads_min_and_max(admin_client, catalog, monkeypa
 
 
 @pytest.mark.parametrize(
-    ("isnull", "shown", "hidden"), [("True", b"Beta lamp", b"Alpha kettle"), ("False", b"Alpha kettle", b"Beta lamp")]
+    ("isnull", "shown", "hidden"),
+    [("True", b"Beta lamp", b"Alpha kettle"), ("False", b"Alpha kettle", b"Beta lamp")],
 )
 def test_date_filter_picks_the_rows_without_a_date_or_with_one(admin_client, catalog, isnull, shown, hidden):
     response = admin_client.get(url(Item, "changelist"), {"released__isnull": isnull})
@@ -395,7 +450,8 @@ def test_only_a_filter_with_a_value_carries_the_mark(admin_client, catalog, para
 
 def test_clear_all_filters_keeps_the_search(admin_client, catalog):
     soup = BeautifulSoup(
-        admin_client.get(url(Item, "changelist"), {"status__exact": "archived", "q": "kettle"}).content, "html.parser"
+        admin_client.get(url(Item, "changelist"), {"status__exact": "archived", "q": "kettle"}).content,
+        "html.parser",
     )
 
     assert soup.select_one("#changelist-filter-bar a[data-clear-filters]")["href"] == "?q=kettle"
@@ -539,7 +595,11 @@ def test_relation_filters_name_their_empty_option_as_the_others_do(admin_client,
 
 @pytest.mark.parametrize(("name", "offered"), [("category__id__exact", False), ("tags__id__exact", True)])
 def test_relation_filters_offer_rows_without_a_relation_where_the_field_allows_them(
-    admin_client, catalog, monkeypatch, name, offered
+    admin_client,
+    catalog,
+    monkeypatch,
+    name,
+    offered,
 ):
     monkeypatch.setattr(site.get_model_admin(Item), "empty_value_display", "(none)", raising=False)
 
@@ -782,7 +842,9 @@ def test_display_annotation_computes_for_the_page_rows_in_one_query(admin_client
 
 
 def test_display_annotation_shows_in_the_read_only_fields_of_the_form_and_its_inline_rows(
-    admin_client, catalog, monkeypatch
+    admin_client,
+    catalog,
+    monkeypatch,
 ):
     Part.objects.create(item=catalog.alpha, name="Handle")
     monkeypatch.setattr(site.get_model_admin(Item), "fieldsets", None)
@@ -802,7 +864,10 @@ class ItemSummaryForm(FormworkModelForm):
 
 @pytest.mark.parametrize("readonly_fields", [["created"], ["created", "summary"]], ids=["declared", "listed"])
 def test_a_display_field_of_the_admin_form_shows_with_the_read_only_fields(
-    admin_client, catalog, monkeypatch, readonly_fields
+    admin_client,
+    catalog,
+    monkeypatch,
+    readonly_fields,
 ):
     monkeypatch.setattr(site.get_model_admin(Item), "fieldsets", None)
     monkeypatch.setattr(site.get_model_admin(Item), "readonly_fields", readonly_fields)
@@ -835,7 +900,9 @@ def test_a_compact_fieldset_puts_each_label_beside_its_field(admin_client, catal
 
 def test_a_compact_fieldset_shows_each_help_text_as_a_tooltip_on_the_label(admin_client, catalog, monkeypatch):
     monkeypatch.setattr(
-        site.get_model_admin(Item), "fieldsets", [(None, {"fields": ["name", "created"], "classes": ["compact"]})]
+        site.get_model_admin(Item),
+        "fieldsets",
+        [(None, {"fields": ["name", "created"], "classes": ["compact"]})],
     )
     monkeypatch.setattr(Item._meta.get_field("name"), "help_text", "As printed on the label.")
     monkeypatch.setattr(Item._meta.get_field("created"), "help_text", "When the item was added.")
@@ -858,7 +925,9 @@ def test_a_compact_fieldset_of_a_stacked_inline_lists_its_fields(admin_client, c
 
 
 def test_a_read_only_choice_shows_the_badge_of_the_list_and_an_empty_value_is_dimmed(
-    admin_client, catalog, monkeypatch
+    admin_client,
+    catalog,
+    monkeypatch,
 ):
     monkeypatch.setattr(
         site.get_model_admin(Item),
@@ -877,7 +946,9 @@ def test_a_read_only_choice_shows_the_badge_of_the_list_and_an_empty_value_is_di
 
 
 @pytest.mark.parametrize(
-    ("codenames", "name"), [(("view_item", "change_item"), "created"), (("view_item",), "name")], ids=["read", "view"]
+    ("codenames", "name"),
+    [(("view_item", "change_item"), "created"), (("view_item",), "name")],
+    ids=["read", "view"],
 )
 def test_change_form_holds_each_read_only_value_as_a_display_field(rf, django_user_model, catalog, codenames, name):
     user = django_user_model.objects.create_user("staff", is_staff=True)
@@ -967,7 +1038,11 @@ def test_changelist_shows_the_choice_label_in_a_column_that_follows_a_relation(a
     ids=["peers", "manager"],
 )
 def test_changelist_loads_a_relation_of_its_columns_for_all_rows_at_once(
-    admin_client, catalog, monkeypatch, fetch_mode, expectation
+    admin_client,
+    catalog,
+    monkeypatch,
+    fetch_mode,
+    expectation,
 ):
     item_admin = site.get_model_admin(Item)
     monkeypatch.setattr(item_admin, "list_display", ["name", "category", "category__slug"])
@@ -1007,7 +1082,11 @@ def test_page_links_on_a_phone_keep_the_first_current_and_last_page(number, wide
 
 @pytest.mark.parametrize(("per_page", "offered"), [("2", True), ("all", True), ("3", False), ("x", False)])
 def test_changelist_shows_an_offered_page_size_and_keeps_it_in_its_links(
-    admin_client, catalog, monkeypatch, per_page, offered
+    admin_client,
+    catalog,
+    monkeypatch,
+    per_page,
+    offered,
 ):
     """A size the admin does not offer shows the admin's own size, and the links drop it."""
     item_admin = site.get_model_admin(Item)
@@ -1051,7 +1130,11 @@ def test_changelist_offers_no_page_size_while_every_size_shows_all_rows(admin_cl
     ],
 )
 def test_changelist_toolbar_holds_the_actions_and_the_save_the_list_has(
-    admin_client, catalog, monkeypatch, options, parts
+    admin_client,
+    catalog,
+    monkeypatch,
+    options,
+    parts,
 ):
     """A list without actions and without editable cells has no toolbar."""
     item_admin = site.get_model_admin(Item)
@@ -1118,7 +1201,8 @@ def test_changelist_gives_each_row_a_body_with_its_own_id(admin_client, catalog,
 
 
 @pytest.mark.parametrize(
-    ("links", "pinned"), [(("name",), ["Name"]), (("price",), ["Name", "Price"]), (None, ["Name"])]
+    ("links", "pinned"),
+    [(("name",), ["Name"]), (("price",), ["Name", "Price"]), (None, ["Name"])],
 )
 def test_changelist_pins_the_first_and_the_link_columns(admin_client, catalog, monkeypatch, links, pinned):
     monkeypatch.setattr(site.get_model_admin(Item), "list_display_links", links)
@@ -1138,7 +1222,9 @@ def test_empty_changelist_row_spans_every_column(admin_client):
 
 def test_content_morph_gets_the_page_content_only(admin_client, catalog):
     response = admin_client.get(
-        url(Item, "changelist"), {"q": "kettle"}, headers={"HX-Request": "true", "HX-Target": "main#content"}
+        url(Item, "changelist"),
+        {"q": "kettle"},
+        headers={"HX-Request": "true", "HX-Target": "main#content"},
     )
     soup = BeautifulSoup(response.content, "html.parser")
 
@@ -1286,7 +1372,11 @@ def test_action_shows_with_any_one_of_its_permissions(admin_client, catalog, mon
     ids=["view", "change"],
 )
 def test_view_only_user_runs_the_change_form_actions_that_allow_viewing(
-    admin_client, catalog, monkeypatch, permissions, status
+    admin_client,
+    catalog,
+    monkeypatch,
+    permissions,
+    status,
 ):
     monkeypatch.setattr(ItemAdmin, "has_change_permission", lambda self, request, obj=None: False)
     action = status_action(permissions=permissions, location=ActionLocation.CHANGE_FORM)
@@ -1460,7 +1550,8 @@ def test_list_editable_saved_row_keeps_the_layout_of_its_page(admin_client, cata
     """The other rows of the page wrap the name column and add the details column."""
     monkeypatch.setattr(ItemAdmin, "row_details", object_slot())
     Item.objects.create(
-        name="A kettle with a name that runs well past the width of its column", category=catalog.kitchen
+        name="A kettle with a name that runs well past the width of its column",
+        category=catalog.kitchen,
     )
     page = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser")
     listed = page.select_one(f'#changelist-table tr[data-pk="{catalog.beta.pk}"]')
@@ -1520,7 +1611,7 @@ def test_list_editable_error_marks_its_cell(admin_client, catalog):
     soup = BeautifulSoup(admin_client.post(url(Item, "changelist"), data).content, "html.parser")
 
     assert [cell.find("input")["name"] for cell in soup.select("#changelist-table td[data-invalid]")] == [
-        "form-0-quantity"
+        "form-0-quantity",
     ]
 
 
@@ -1705,7 +1796,8 @@ def test_collapse_class_folds_an_inline_until_a_row_has_an_error(admin_client, c
 
 
 @pytest.mark.parametrize(
-    ("inline", "max_num", "name"), [(PartInline, 1, "part"), (ReviewInline, 1, "review"), (ReviewInline, 3, "reviews")]
+    ("inline", "max_num", "name"),
+    [(PartInline, 1, "part"), (ReviewInline, 1, "review"), (ReviewInline, 3, "reviews")],
 )
 def test_inline_of_one_row_at_most_is_named_in_the_singular(admin_client, monkeypatch, inline, max_num, name):
     monkeypatch.setattr(inline, "max_num", max_num)
@@ -1728,7 +1820,9 @@ def shown_pks(response, prefix="parts"):
 
 
 @pytest.mark.parametrize(
-    ("number", "shown"), [("2", [2, 3]), ("99", [4]), ("x", [0, 1])], ids=["page", "past-the-end", "not-a-number"]
+    ("number", "shown"),
+    [("2", [2, 3]), ("99", [4]), ("x", [0, 1])],
+    ids=["page", "past-the-end", "not-a-number"],
 )
 def test_inline_shows_the_saved_rows_of_one_page(admin_client, paged_parts, number, shown):
     response = admin_client.get(url(Item, "change", paged_parts[0].item_id), {"parts-page": number})
@@ -1794,13 +1888,19 @@ def page_two(catalog, parts, **fields):
         }
     beta = catalog.beta
     return item_data(
-        catalog.office, name=beta.name, quantity="50", **management("parts", total=2, initial=2), **rows, **fields
+        catalog.office,
+        name=beta.name,
+        quantity="50",
+        **management("parts", total=2, initial=2),
+        **rows,
+        **fields,
     )
 
 
 def test_paged_inline_saves_the_rows_it_posted_and_keeps_the_other_pages(admin_client, catalog, paged_parts):
     response = admin_client.post(
-        url(Item, "change", catalog.beta.pk), page_two(catalog, paged_parts, **{"parts-1-DELETE": "on"})
+        url(Item, "change", catalog.beta.pk),
+        page_two(catalog, paged_parts, **{"parts-1-DELETE": "on"}),
     )
 
     assert response.status_code == 302
@@ -1821,7 +1921,10 @@ def test_save_and_continue_comes_back_at_the_inline_page(admin_client, catalog, 
 
 
 def test_paged_inline_leaves_the_last_page_the_share_of_max_num_and_the_blank_rows(
-    admin_client, catalog, paged_parts, monkeypatch
+    admin_client,
+    catalog,
+    paged_parts,
+    monkeypatch,
 ):
     monkeypatch.setattr(PartInline, "max_num", 6)
     change = url(Item, "change", catalog.beta.pk)
@@ -1979,7 +2082,12 @@ def test_datetime_field_saves_the_day_and_the_time_it_posts(admin_client, catalo
     admin_client.post(url(Item, "add"), item_data(catalog.office, available_from="2026-03-01T09:30"))
 
     assert Item.objects.get(name="Gamma desk").available_from == datetime(
-        2026, 3, 1, 9, 30, tzinfo=timezone.get_current_timezone()
+        2026,
+        3,
+        1,
+        9,
+        30,
+        tzinfo=timezone.get_current_timezone(),
     )
 
 
@@ -2013,7 +2121,8 @@ def test_datetime_field_keeps_the_seconds_of_a_form_with_errors(admin_client, ca
 
 
 @pytest.mark.parametrize(
-    ("language", "text"), [("en", "2026-03-01 09:30"), ("de", "01.03.2026 09:30"), ("fr", "01/03/2026 09:30")]
+    ("language", "text"),
+    [("en", "2026-03-01 09:30"), ("de", "01.03.2026 09:30"), ("fr", "01/03/2026 09:30")],
 )
 def test_datetime_field_shows_the_languages_input_format(admin_client, catalog, monkeypatch, language, text):
     monkeypatch.setattr(site.get_model_admin(Item), "fieldsets", [(None, {"fields": ["name", "available_from"]})])
@@ -2063,10 +2172,17 @@ def test_change_form_puts_formwork_widgets_in_place_of_djangos(admin_request, mo
     ids=["changelist", "inline"],
 )
 def test_list_and_inline_forms_put_formwork_widgets_in_place_of_djangos(
-    admin_request, monkeypatch, owner, name, form_of
+    admin_request,
+    monkeypatch,
+    owner,
+    name,
+    form_of,
 ):
     form = forms.modelform_factory(
-        owner.model, form=FormworkModelForm, fields="__all__", widgets={name: django_widgets.AdminTextareaWidget}
+        owner.model,
+        form=FormworkModelForm,
+        fields="__all__",
+        widgets={name: django_widgets.AdminTextareaWidget},
     )
     monkeypatch.setattr(owner, "form", form)
 
@@ -2208,7 +2324,8 @@ def test_delete_confirmation_names_both_ends_of_a_many_to_many_row(admin_client,
 
 
 @pytest.mark.parametrize(
-    ("limit", "rows"), [(None, ["kettle", "sale", "Lid"]), (2, ["kettle", "sale", "1 more"]), (0, [])]
+    ("limit", "rows"),
+    [(None, ["kettle", "sale", "Lid"]), (2, ["kettle", "sale", "1 more"]), (0, [])],
 )
 def test_delete_confirmation_lists_objects_up_to_the_max_display(admin_client, catalog, monkeypatch, limit, rows):
     monkeypatch.setattr(site.get_model_admin(Item), "delete_confirmation_max_display", limit)
@@ -2452,7 +2569,7 @@ def mugs(changes):
 
 def history_filters(client):
     return BeautifulSoup(client.get(url(Item, "history_list")).content, "html.parser").select(
-        "#changelist-filter-bar [data-filter-list] > *"
+        "#changelist-filter-bar [data-filter-list] > *",
     )
 
 
@@ -2525,7 +2642,8 @@ def test_view_permission_cannot_run_delete_selected(staff_client, catalog):
     client = staff_client("view_item")
 
     client.post(
-        url(Item, "changelist"), {"action": "delete_selected", "_selected_action": [catalog.beta.pk], "post": "yes"}
+        url(Item, "changelist"),
+        {"action": "delete_selected", "_selected_action": [catalog.beta.pk], "post": "yes"},
     )
 
     assert Item.objects.filter(pk=catalog.beta.pk).exists()
@@ -2581,7 +2699,11 @@ def test_list_top_shows_the_filtered_rows_unsorted(admin_client, catalog, monkey
 
 
 def test_lazy_slot_shows_its_skeleton_and_loads_the_filtered_rows(
-    admin_client, catalog, monkeypatch, settings, tmp_path
+    admin_client,
+    catalog,
+    monkeypatch,
+    settings,
+    tmp_path,
 ):
     (tmp_path / "slot_skeleton.html").write_text("<div data-bars>{{ opts.verbose_name }}</div>")
     settings.TEMPLATES = [{**settings.TEMPLATES[0], "DIRS": [tmp_path]}]
@@ -2646,7 +2768,9 @@ def test_list_slot_that_returns_nothing_is_left_out(admin_client, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("posts", "shown"), [((), True), (("1",), False), (("1", ""), True)], ids=["untouched", "closed", "reopened"]
+    ("posts", "shown"),
+    [((), True), (("1",), False), (("1", ""), True)],
+    ids=["untouched", "closed", "reopened"],
 )
 def test_list_top_is_hidden_while_the_user_has_it_closed(admin_client, catalog, monkeypatch, posts, shown):
     monkeypatch.setattr(ItemAdmin, "list_top", names_slot())
@@ -2663,7 +2787,10 @@ def test_list_top_is_hidden_while_the_user_has_it_closed(admin_client, catalog, 
 
 @pytest.mark.parametrize("options", [{}, {"lazy": True}], ids=["eager", "lazy"])
 def test_closed_list_top_does_not_run_and_loads_the_filtered_rows_when_it_shows(
-    admin_client, catalog, monkeypatch, options
+    admin_client,
+    catalog,
+    monkeypatch,
+    options,
 ):
     runs = []
 
@@ -2821,10 +2948,16 @@ def test_row_details_view_needs_view_permission(staff_client, catalog, monkeypat
 
 
 @pytest.mark.parametrize(
-    ("details", "pk"), [(None, None), (object_slot(lazy=True), 0)], ids=["no-details", "no-object"]
+    ("details", "pk"),
+    [(None, None), (object_slot(lazy=True), 0)],
+    ids=["no-details", "no-object"],
 )
 def test_row_details_view_of_an_admin_without_them_or_a_missing_object_is_not_found(
-    admin_client, catalog, monkeypatch, details, pk
+    admin_client,
+    catalog,
+    monkeypatch,
+    details,
+    pk,
 ):
     monkeypatch.setattr(ItemAdmin, "row_details", details)
     pk = Item.objects.get(name="Alpha kettle").pk if pk is None else pk
@@ -3029,7 +3162,7 @@ def test_lookup_lists_only_the_rows_the_relation_offers(admin_client, catalog, m
 
     picks = BeautifulSoup(response.content, "html.parser").select("[data-popup-pick]")
     assert [json.loads(link["data-popup-pick"]) for link in picks] == [
-        {"value": str(catalog.office.pk), "obj": "Office"}
+        {"value": str(catalog.office.pk), "obj": "Office"},
     ]
 
 
@@ -3182,7 +3315,10 @@ def test_a_failed_list_save_renders_stubs_for_the_fields_without_errors(admin_cl
 
 @pytest.mark.parametrize("stubs", [True, False])
 def test_a_list_select_shows_its_rows_choice_and_its_column_lists_the_options_once_without_stubs(
-    admin_client, stub_list, monkeypatch, stubs
+    admin_client,
+    stub_list,
+    monkeypatch,
+    stubs,
 ):
     monkeypatch.setattr(site.get_model_admin(Item), "list_editable_stubs", stubs)
 
@@ -3222,7 +3358,10 @@ class _OwnCategoryFormSet(FormworkBaseModelFormSet):
 
 @pytest.mark.parametrize("form", [None, _OwnCategoryForm])
 def test_a_list_of_stubs_and_its_relation_filter_run_the_queries_of_the_full_list(
-    admin_client, stub_list, monkeypatch, form
+    admin_client,
+    stub_list,
+    monkeypatch,
+    form,
 ):
     model_admin = site.get_model_admin(Item)
     monkeypatch.setattr(model_admin, "list_filter", ["category"])
@@ -3241,13 +3380,17 @@ def test_a_list_of_stubs_and_its_relation_filter_run_the_queries_of_the_full_lis
 
 
 def test_the_select_stubs_of_a_list_build_the_widget_of_a_value_once_for_all_rows_that_hold_it(
-    admin_client, stub_list, monkeypatch
+    admin_client,
+    stub_list,
+    monkeypatch,
 ):
     """The stub that sizes its column renders apart from the others, so the first rows hold a value in both."""
     built = []
     get_stub_context = Select.get_stub_context
     monkeypatch.setattr(
-        Select, "get_stub_context", lambda select, *args: built.append(args) or get_stub_context(select, *args)
+        Select,
+        "get_stub_context",
+        lambda select, *args: built.append(args) or get_stub_context(select, *args),
     )
 
     def render():
@@ -3301,7 +3444,9 @@ def test_a_column_of_select_stubs_holds_the_labels_of_the_full_select_once(admin
 
 
 def test_the_stub_of_a_row_with_its_own_choices_sizes_its_trigger_with_the_rows_labels(
-    admin_client, stub_list, monkeypatch
+    admin_client,
+    stub_list,
+    monkeypatch,
 ):
     model_admin = site.get_model_admin(Item)
     monkeypatch.setattr(model_admin, "form", _OwnCategoryForm)
@@ -3377,7 +3522,11 @@ def stub_inline(catalog, monkeypatch):
 
 @pytest.mark.parametrize(("attrs", "stubbed"), [({}, True), ({"stubs": False}, False), ({"layout": "stacked"}, False)])
 def test_the_saved_rows_of_a_tabular_inline_render_their_selects_relations_and_date_pickers_as_stubs(
-    admin_client, stub_inline, monkeypatch, attrs, stubbed
+    admin_client,
+    stub_inline,
+    monkeypatch,
+    attrs,
+    stubbed,
 ):
     for name, value in attrs.items():
         monkeypatch.setattr(_ItemRowsInline, name, value)
@@ -3419,7 +3568,8 @@ def test_an_inline_cell_answers_with_the_full_widget_for_the_value_its_stub_hold
 
 
 def test_an_inline_cell_of_a_relation_answers_with_the_select_alone_for_the_values_its_stub_holds(
-    admin_client, stub_inline
+    admin_client,
+    stub_inline,
 ):
     new = Tag.objects.create(name="new")
     query = {"pk": stub_inline.alpha.pk, "prefix": "items-0", "items-0-tags": ["", new.pk]}
@@ -3437,7 +3587,11 @@ def test_an_inline_cell_of_a_relation_answers_with_the_select_alone_for_the_valu
     [("price", "items-0", "alpha"), ("status", "parts-0", "alpha"), ("status", "items-0", "beta")],
 )
 def test_an_inline_cell_of_a_field_the_inline_lacks_or_of_another_objects_row_is_not_found(
-    admin_client, stub_inline, field, prefix, row
+    admin_client,
+    stub_inline,
+    field,
+    prefix,
+    row,
 ):
     query = {"pk": getattr(stub_inline, row).pk, "prefix": prefix}
 
@@ -3446,7 +3600,9 @@ def test_an_inline_cell_of_a_field_the_inline_lacks_or_of_another_objects_row_is
 
 @pytest.mark.parametrize("codenames", [("view_category", "change_item"), ("change_category", "view_item")])
 def test_an_inline_cell_is_refused_to_a_user_who_cannot_change_the_object_or_its_rows(
-    staff_client, stub_inline, codenames
+    staff_client,
+    stub_inline,
+    codenames,
 ):
     client = staff_client(*codenames)
     query = {"pk": stub_inline.alpha.pk, "prefix": "items-0"}
@@ -3555,8 +3711,8 @@ _EDITABLE_CATEGORY = {"list_display": ["name", "category"], "list_editable": ["c
             Category,
             {
                 "inlines": [
-                    type("NameInline", (admin.TabularInline,), {"model": Item, "fields": ["name"], "form": _RowForm})
-                ]
+                    type("NameInline", (admin.TabularInline,), {"model": Item, "fields": ["name"], "form": _RowForm}),
+                ],
             },
             [],
         ),

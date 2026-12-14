@@ -30,6 +30,12 @@
 - `formwork/pages/list.html` has a `table` block that holds the table and the
   empty state, so a list can show an editable formset, such as
   `formset.as_rows(save_url)`, between its filters and its pages.
+- `FORMWORK_LOCAL_SCRIPTS = True` makes `{% formwork_head %}` and the admin
+  load htmx, its Alpine bridge and preload extension, and Alpine.js from
+  formwork's static files instead of unpkg and jsdelivr, for a site whose
+  Content Security Policy allows only its own scripts or that runs without
+  internet access. The package ships the same pinned builds that the CDNs
+  serve (#121).
 
 ### Changed
 

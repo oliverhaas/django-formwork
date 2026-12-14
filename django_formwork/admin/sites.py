@@ -29,6 +29,7 @@ from django.http import (
     HttpResponseRedirect,
 )
 from django.shortcuts import get_object_or_404
+from django.templatetags.static import static
 from django.urls import NoReverseMatch, Resolver404, include, path, re_path, resolve, reverse
 from django.utils.functional import LazyObject, empty
 from django.utils.module_loading import import_string
@@ -39,7 +40,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.common import no_append_slash
 from django.views.decorators.csrf import csrf_protect
 
-from django_formwork._cdn import ALPINE_SCRIPT, HTMX_PRELOAD_SCRIPT, HTMX_SCRIPTS
+from django_formwork._cdn import ALPINE_SCRIPT, HTMX_PRELOAD_SCRIPT, HTMX_SCRIPTS, script_url
 from django_formwork.admin.actions import delete_selected
 from django_formwork.admin.history import ADD, CHANGE, DELETE, Entry, History, ModelHistory
 from django_formwork.admin.jinja import AdminTemplateResponse
@@ -155,7 +156,9 @@ class AdminSite:
     #: Static paths of the compiled CSS: formwork.css and formwork_admin/admin.css built by your Tailwind step.
     stylesheets: Sequence[str] = ("formwork/formwork-dist.css",)
     #: Scripts loaded before formwork's own: htmx, its Alpine bridge and its preload extension.
+    #: Static paths or URLs; ``FORMWORK_LOCAL_SCRIPTS`` swaps these CDN builds for formwork's static copies.
     scripts: Sequence[str] = (*HTMX_SCRIPTS, HTMX_PRELOAD_SCRIPT)
+    #: URL of Alpine.js, loaded last with ``defer``.
     alpine_script = ALPINE_SCRIPT
     #: Static path or URL of the icon in the browser tab; ``None`` links none.
     favicon: str | None = "formwork_admin/favicon.svg"
@@ -281,7 +284,11 @@ class AdminSite:
         return request.user.is_active and request.user.is_staff  # ty: ignore[missing-attribute]
 
     def has_model_permission(
-        self, request: HttpRequest, model: type[models.Model], action: str, obj: models.Model | None = None
+        self,
+        request: HttpRequest,
+        model: type[models.Model],
+        action: str,
+        obj: models.Model | None = None,
     ) -> bool:
         """Whether the user can ``action`` ("view", "add", "change" or "delete") the model, or ``obj`` of it.
 
@@ -291,7 +298,9 @@ class AdminSite:
         return request.user.has_perm(f"{opts.app_label}.{get_permission_codename(action, opts)}")  # ty: ignore[missing-union-attribute]
 
     def admin_view(
-        self, view: Callable[..., HttpResponseBase], cacheable: bool = False
+        self,
+        view: Callable[..., HttpResponseBase],
+        cacheable: bool = False,
     ) -> Callable[..., HttpResponseBase]:
         """``view`` behind the site's permission check, with CSRF protection and, unless ``cacheable``, no caching."""
 
@@ -371,8 +380,8 @@ class AdminSite:
             "is_nav_sidebar_enabled": self.enable_nav_sidebar,
             "is_popup": False,
             "stylesheets": self.stylesheets,
-            "scripts": self.scripts,
-            "alpine_script": self.alpine_script,
+            "scripts": [script_url(src) if "//" in src else static(src) for src in self.scripts],
+            "alpine_script": script_url(self.alpine_script),
             "favicon": self.favicon,
             "themes": self.themes,
             "messages": messages.get_messages(request),
@@ -471,7 +480,10 @@ class AdminSite:
         return actions
 
     def app_index(
-        self, request: HttpRequest, app_label: str, extra_context: dict[str, Any] | None = None
+        self,
+        request: HttpRequest,
+        app_label: str,
+        extra_context: dict[str, Any] | None = None,
     ) -> HttpResponse:
         app_list = self.get_app_list(request, app_label)
         if not app_list:

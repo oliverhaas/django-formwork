@@ -31,6 +31,7 @@ STATICFILES_DIRS = [
     ("htmx", str(_REPO / "node_modules" / "htmx.org" / "dist")),
     ("alpinejs", str(_REPO / "node_modules" / "alpinejs" / "dist")),
 ]
+FORMWORK_LOCAL_SCRIPTS = True
 
 TEMPLATES = [
     {
