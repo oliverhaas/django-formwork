@@ -128,10 +128,7 @@ def test_a_date_filter_preset_filters_the_list(admin_page, live_server, kitchen)
 
 
 def test_a_filter_value_narrows_the_list_until_clear_in_the_menu_resets_it(
-    admin_page,
-    live_server,
-    kitchen,
-    monkeypatch,
+    admin_page, live_server, kitchen, monkeypatch
 ):
     monkeypatch.setattr(site.get_model_admin(Item), "list_filter", [django_filters.RangeFilter(field_name="quantity")])
     monkeypatch.setattr(site.get_model_admin(Item), "show_facets", ShowFacets.NEVER)
@@ -205,10 +202,7 @@ def test_a_filter_picked_from_more_opens_in_the_row_and_stays_while_it_has_a_val
 
 @pytest.mark.parametrize("leave", ["pointer", "keyboard"])
 def test_an_empty_filter_picked_from_more_stays_in_the_row_while_it_has_the_focus(
-    admin_page,
-    live_server,
-    kitchen,
-    leave,
+    admin_page, live_server, kitchen, leave
 ):
     Item.objects.create(name="Kettle", category=kitchen)
     admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
@@ -257,11 +251,7 @@ def test_a_wide_list_shows_three_filters_and_a_narrower_one_shows_those_that_fit
     ],
 )
 def test_a_wide_list_shows_every_filter_with_a_value_and_fills_the_row_up_to_three(
-    admin_page,
-    live_server,
-    kitchen,
-    query,
-    labels,
+    admin_page, live_server, kitchen, query, labels
 ):
     Item.objects.create(name="Kettle", category=kitchen)
     admin_page.set_viewport_size({"width": 1920, "height": 720})
@@ -314,10 +304,7 @@ MANY_FILTERS = [
 
 
 def test_the_more_menu_finds_a_filter_by_name_and_enter_puts_it_in_the_row(
-    admin_page,
-    live_server,
-    kitchen,
-    monkeypatch,
+    admin_page, live_server, kitchen, monkeypatch
 ):
     monkeypatch.setattr(site.get_model_admin(Item), "list_filter", MANY_FILTERS)
     Item.objects.create(name="Kettle", category=kitchen)
@@ -341,10 +328,7 @@ def test_the_more_menu_finds_a_filter_by_name_and_enter_puts_it_in_the_row(
 
 
 def test_a_list_whose_filters_all_fit_keeps_the_counts_switch_behind_an_options_button(
-    admin_page,
-    live_server,
-    kitchen,
-    monkeypatch,
+    admin_page, live_server, kitchen, monkeypatch
 ):
     monkeypatch.setattr(site.get_model_admin(Item), "list_filter", ["status", "is_featured"])
     Item.objects.create(name="Kettle", category=kitchen, status="active")
@@ -376,7 +360,7 @@ def test_the_filters_fit_the_row_in_the_first_frame(admin_page, live_server, kit
         """requestAnimationFrame(() => setTimeout(() => {
             const filters = [...document.querySelectorAll("#changelist-filter-bar [data-filter]")];
             window.firstFrame = filters.filter((filter) => filter.checkVisibility()).length;
-        }))""",
+        }))"""
     )
 
     admin_page.goto(f"{live_server.url}/admin/admin_app/item/", wait_until="commit")
@@ -392,9 +376,7 @@ def test_the_filters_fit_the_row_in_the_first_frame(admin_page, live_server, kit
 
 
 def test_a_page_that_stops_parsing_inside_the_more_menu_fits_the_filters_without_an_error(
-    admin_page,
-    live_server,
-    kitchen,
+    admin_page, live_server, kitchen
 ):
     """A script held inside the More menu lets the next frame come before the parser reaches the menu's count."""
     Item.objects.create(name="Kettle", category=kitchen)
@@ -422,9 +404,7 @@ def test_a_page_that_stops_parsing_inside_the_more_menu_fits_the_filters_without
 
 
 def test_a_list_that_a_link_loads_shows_only_the_filters_that_fit_from_its_first_frame(
-    admin_page,
-    live_server,
-    kitchen,
+    admin_page, live_server, kitchen
 ):
     Item.objects.create(name="Kettle", category=kitchen)
     admin_page.goto(f"{live_server.url}/admin/")
@@ -442,7 +422,7 @@ def test_a_list_that_a_link_loads_shows_only_the_filters_that_fit_from_its_first
     model_list(admin_page).get_by_role("link", name="Items").click()
 
     admin_page.evaluate(
-        "window.swapped.then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))",
+        "window.swapped.then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))"
     )
     expect_filters(admin_page, "Status", "Category")
     assert set(admin_page.evaluate("window.filters")) == {2}
@@ -492,9 +472,7 @@ def test_columns_that_do_not_fit_hide_behind_a_toggle(admin_page, live_server, k
 def test_a_header_help_tip_opens_over_the_column_toggle_inside_the_list(admin_page, live_server, kitchen, monkeypatch):
     for name in ("name", "category", "status", "price", "quantity"):
         monkeypatch.setattr(
-            Item._meta.get_field(name),
-            "help_text",
-            "As printed on the shelf label and in the catalog.",
+            Item._meta.get_field(name), "help_text", "As printed on the shelf label and in the catalog."
         )
     Item.objects.create(name="Kettle", category=kitchen)
     admin_page.set_viewport_size({"width": 480, "height": 800})
@@ -624,9 +602,7 @@ def test_a_saved_row_that_widens_a_column_fits_the_columns_again(admin_page, liv
 
 
 def test_a_list_that_a_link_loads_shows_only_the_columns_that_fit_from_its_first_frame(
-    admin_page,
-    live_server,
-    kitchen,
+    admin_page, live_server, kitchen
 ):
     """No frame of the crossfade to the list shows a column that then hides."""
     Item.objects.create(name="Kettle", category=kitchen)
@@ -647,7 +623,7 @@ def test_a_list_that_a_link_loads_shows_only_the_columns_that_fit_from_its_first
     model_list(admin_page).get_by_role("link", name="Items").click()
 
     admin_page.evaluate(
-        "window.swapped.then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))",
+        "window.swapped.then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))"
     )
     expect(admin_page.locator("#changelist-table thead th", has_text="Released")).to_be_hidden()
     assert len(set(admin_page.evaluate("window.columns"))) == 1
@@ -726,10 +702,7 @@ def test_the_page_size_select_works_after_a_search_adds_all_to_it(admin_page, li
 
 
 def test_selecting_rows_shows_the_controls_after_the_actions_and_moves_no_button(
-    admin_page,
-    live_server,
-    kitchen,
-    monkeypatch,
+    admin_page, live_server, kitchen, monkeypatch
 ):
     """Clear takes its room before a row is selected, and the count keeps the width of its longest text."""
     monkeypatch.setattr(site.get_model_admin(Item), "list_per_page", 9)
@@ -804,10 +777,7 @@ def test_a_list_cell_error_shows_in_a_tooltip_and_keeps_the_row_height(admin_pag
 
 
 def test_an_editable_list_shows_the_fields_of_the_hovered_row_and_of_changed_cells(
-    admin_page,
-    live_server,
-    kitchen,
-    monkeypatch,
+    admin_page, live_server, kitchen, monkeypatch
 ):
     monkeypatch.setattr(site.get_model_admin(Item), "list_editable", ["status", "quantity"])
     Item.objects.create(name="Kettle", category=kitchen, quantity=3)
@@ -841,7 +811,7 @@ def test_an_editable_value_lines_up_with_its_column_header(admin_page, live_serv
     row = admin_page.locator("#changelist-table tbody tr[data-pk]")
     status = row.locator("summary .formwork-autowidth-stack > span:first-child .badge").bounding_box()
     quantity_end = row.locator("[name$=-quantity]").evaluate(
-        "el => el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).borderRightWidth) - parseFloat(getComputedStyle(el).paddingRight)",
+        "el => el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).borderRightWidth) - parseFloat(getComputedStyle(el).paddingRight)"
     )
     featured = row.locator("[name$=-is_featured]").bounding_box()
     status_head = head.get_by_role("link", name="Status").bounding_box()
@@ -1044,9 +1014,7 @@ def test_other_results_ask_before_they_replace_the_changes(admin_page, live_serv
 
 
 def test_a_long_list_scrolls_with_the_page_and_its_toolbar_and_header_stick_under_the_top_bar(
-    admin_page,
-    live_server,
-    kitchen,
+    admin_page, live_server, kitchen
 ):
     Item.objects.bulk_create(Item(name=f"Kettle {i}", category=kitchen) for i in range(40))
     admin_page.set_viewport_size({"width": 1280, "height": 720})
@@ -1071,10 +1039,7 @@ def test_a_long_list_scrolls_with_the_page_and_its_toolbar_and_header_stick_unde
 
 
 def test_a_list_without_a_toolbar_keeps_its_header_color_inside_the_rounded_corners(
-    admin_page,
-    live_server,
-    kitchen,
-    monkeypatch,
+    admin_page, live_server, kitchen, monkeypatch
 ):
     monkeypatch.setattr(ItemAdmin, "actions", None)
     monkeypatch.setattr(ItemAdmin, "list_editable", [])
@@ -1185,10 +1150,7 @@ def test_a_row_with_details_shows_the_pointer_and_no_line_above_them(admin_page,
 
 
 def test_the_top_slot_stays_closed_over_a_reload_and_loads_the_searched_rows_when_it_opens(
-    admin_page,
-    live_server,
-    kitchen,
-    monkeypatch,
+    admin_page, live_server, kitchen, monkeypatch
 ):
     monkeypatch.setattr(ItemAdmin, "list_top", rows_slot())
     for name in ("Kettle", "Toaster", "Kettle lid"):
@@ -1215,10 +1177,7 @@ def test_the_top_slot_stays_closed_over_a_reload_and_loads_the_searched_rows_whe
 
 
 def test_a_lazy_slot_loads_again_for_a_search_and_keeps_its_content_meanwhile(
-    admin_page,
-    live_server,
-    kitchen,
-    monkeypatch,
+    admin_page, live_server, kitchen, monkeypatch
 ):
     monkeypatch.setattr(ItemAdmin, "list_top", rows_slot(lazy=True))
     for name in ("Kettle", "Toaster", "Kettle lid"):
@@ -1356,10 +1315,7 @@ def forbidden(self, request):
 
 @pytest.mark.parametrize("change", ["files", "error"])
 def test_a_sidebar_link_loads_the_whole_page_when_it_needs_new_files_or_fails(
-    admin_page,
-    live_server,
-    monkeypatch,
-    change,
+    admin_page, live_server, monkeypatch, change
 ):
     """A page with files of its own, or an error page, is not morphed into this one."""
     if change == "files":
@@ -1458,7 +1414,7 @@ def test_a_link_under_the_pointer_loads_its_page_before_the_click(admin_page, li
     with admin_page.expect_response(url):
         link.hover()
     admin_page.evaluate(
-        "new MutationObserver(() => { window.busy = true }).observe(document.getElementById('content'), {attributeFilter: ['aria-busy']})",
+        "new MutationObserver(() => { window.busy = true }).observe(document.getElementById('content'), {attributeFilter: ['aria-busy']})"
     )
 
     link.click()
@@ -1489,7 +1445,7 @@ def test_scrollbar_gutter_takes_the_page_color(admin_page, live_server, scheme):
     admin_page.goto(f"{live_server.url}/admin/")
 
     colors = admin_page.evaluate(
-        "[document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor)",
+        "[document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor)"
     )
     assert colors[0] == colors[1]
 
@@ -1512,8 +1468,7 @@ def test_a_category_added_in_the_dialog_is_chosen_and_saved(admin_page, live_ser
     garden = Category.objects.get(name="Garden")
     expect(field.locator("summary")).to_match_aria_snapshot("- text: Garden")
     expect(field.get_by_role("link", name="Edit selected category")).to_have_attribute(
-        "href",
-        f"/admin/admin_app/category/{garden.pk}/change/",
+        "href", f"/admin/admin_app/category/{garden.pk}/change/"
     )
     admin_page.locator("[name=name]").fill("Spade")
     admin_page.get_by_role("button", name="Save", exact=True).click()
@@ -1539,8 +1494,7 @@ def test_a_category_added_in_the_dialog_is_chosen_in_a_radio_list(admin_page, li
     expect(field.get_by_label("Workshop")).not_to_be_checked()
     garden = Category.objects.get(name="Garden")
     expect(field.get_by_role("link", name="Edit selected category")).to_have_attribute(
-        "href",
-        f"/admin/admin_app/category/{garden.pk}/change/",
+        "href", f"/admin/admin_app/category/{garden.pk}/change/"
     )
     admin_page.locator("[name=name]").fill("Spade")
     admin_page.get_by_role("button", name="Save", exact=True).click()
@@ -1669,10 +1623,7 @@ def test_a_tag_added_in_the_dialog_shows_in_inline_rows_added_after(admin_page, 
 
 
 def test_a_select_stub_in_an_inline_row_loads_the_full_select_and_saves_its_choice(
-    admin_page,
-    live_server,
-    kitchen,
-    monkeypatch,
+    admin_page, live_server, kitchen, monkeypatch
 ):
     monkeypatch.setattr(site.get_model_admin(Category), "inlines", [ItemInline])
     kettle = Item.objects.create(name="Kettle", category=kitchen)
@@ -1699,10 +1650,7 @@ class TagRowsInline(TabularInline):
 
 
 def test_a_tag_added_in_the_dialog_from_the_stub_of_an_inline_row_is_chosen_and_saved(
-    admin_page,
-    live_server,
-    kitchen,
-    monkeypatch,
+    admin_page, live_server, kitchen, monkeypatch
 ):
     model_admin = site.get_model_admin(Item)
     monkeypatch.setattr(model_admin, "fieldsets", [(None, {"fields": ["name", "category"]})])
@@ -1907,10 +1855,7 @@ def test_an_inline_row_marked_for_deletion_counts_as_a_change(admin_page, live_s
 
 
 def test_another_inline_page_asks_before_it_drops_the_changes_on_this_one(
-    admin_page,
-    live_server,
-    kitchen,
-    monkeypatch,
+    admin_page, live_server, kitchen, monkeypatch
 ):
     monkeypatch.setattr(PartInline, "per_page", 2)
     item = Item.objects.create(name="Kettle", category=kitchen)

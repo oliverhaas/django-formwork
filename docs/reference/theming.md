@@ -55,11 +55,9 @@ a theme, the page follows the browser's color scheme:
 ```
 
 The [page layout](layout.md#theme-and-user-menus) and the
-[admin](admin.md#the-site) have a theme menu whose Light and Dark show a pair of
-themes: `FORMWORK_THEMES` for the layout, the site's `themes` for the admin.
-
-The [page layout](layout.md#theme-and-user-menus) has a theme menu that the
-browser remembers.
+[admin](admin.md#the-site) have a theme menu that the browser remembers. Its
+Light and Dark show a pair of themes: `FORMWORK_THEMES` for the layout, the
+site's `themes` for the admin.
 
 ## Your own theme
 
