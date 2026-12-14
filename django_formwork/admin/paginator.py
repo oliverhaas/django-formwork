@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import logging
+from functools import cached_property
 from typing import Any
 
 from django.core.paginator import Paginator
 from django.db import DatabaseError, connections
 from django.db.models import QuerySet
-from django.utils.functional import cached_property
 
 __all__ = ["EstimatedCountPaginator", "table_estimate"]
 
