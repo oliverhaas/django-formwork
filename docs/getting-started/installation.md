@@ -48,7 +48,7 @@ Formwork's widgets use [Lucide](https://lucide.dev/) icons, fetched at setup tim
 python manage.py formwork install
 ```
 
-The command downloads the Lucide SVGs through django-iconx into `<first STATICFILES_DIRS entry>/icons/lucide/`. Then it generates `iconx/icons.css` in your static directory, with one CSS class per icon that points at the served SVG.
+The command downloads the Lucide SVGs through django-iconx into `<first STATICFILES_DIRS entry>/icons/lucide/`. Then it generates `iconx/icons.css` in your static directory, with one CSS class per icon that points at the served SVG. It installs the Lucide release that your formwork version is tested with, not the newest one, so two installs draw the same icons. A formwork release can move to a newer Lucide release, so run the command again after an upgrade.
 
 A second run downloads and generates the files again in place. Both output directories (`static/icons/` and `static/iconx/`) are generated artifacts: gitignore them and run `formwork install` in CI and on fresh checkouts, or commit them if you prefer vendoring.
 

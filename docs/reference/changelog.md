@@ -33,6 +33,10 @@
 
 ### Changed
 
+- The checked card of a `CardRadioSelect` or `CardCheckboxSelectMultiple` gets
+  a primary border and a light primary tint instead of a solid primary fill, so
+  a description on it stays readable. The label starts at the left, after the
+  radio or checkbox, instead of in the middle of the card.
 - A `DisplayField`, and another field with the `Display` widget, shows its value
   as text without the grey box, so it no longer looks like a disabled field. The
   text starts where the label starts, as a read-only field in the admin does,
@@ -61,9 +65,25 @@
   exports, the selected objects of an action, the search fields and indexes of
   the list info) use DaisyUI's `list` and `list-row`. Their
   lines now stop short of the box edges and take the theme's line color.
+- `manage.py formwork install` downloaded the newest Lucide release, and Lucide
+  publishes one almost every day, so two installs a few days apart could draw
+  an icon differently. It now installs the Lucide release that formwork is
+  tested with. Run it again after you upgrade formwork.
+  It also no longer asks the GitHub API for the newest release, so a CI job no
+  longer needs a `GITHUB_TOKEN` to avoid its rate limit.
 
 ### Fixed
 
+- A long site name in the top bar made the page wider than a phone screen, so
+  it scrolled sideways and cut off the menu button. The name now shrinks and
+  ends in an ellipsis, and shows in full as a tooltip (#122).
+- `CardRadioSelect` and `CardCheckboxSelectMultiple` kept all cards in one row
+  from the `lg` breakpoint on, so in a narrow container, such as a sidebar form,
+  the labels broke mid-word and the row overflowed. The cards now wrap into as
+  many columns as the container fits (#120).
+- `CardRadioSelect` and `CardCheckboxSelectMultiple` showed only the text of a
+  `ChoiceLabel`. Each card now shows the choice's icon and its description too,
+  as the other choice widgets do (#123).
 - In a `Select`, `SelectMultiple` or `ComboBox` list that scrolls, the options
   and the search field grew by the width of the scrollbar when a search or the
   typed text left fewer results than fill the list. The list now reserves its
@@ -104,6 +124,15 @@
   no CSRF token. A page that extends `formwork/base.html` now sends the token
   in a header with each htmx request; see
   [Saving a row](formsets.md#saving-a-row) for other pages.
+- In the admin, a `list_filter` entry naming a plain field (such as a `CharField`
+  without `choices` or an `IntegerField`) rendered an unstyled text input with its
+  label above it and matched only an exact typed value. It now renders a floating
+  select of the field's distinct values, with an entry for empty values (`NULL` or
+  `""`) under the admin's `empty_value_display` and facet counts, keeping the
+  `?field=value` query parameter.
+- `django_formwork.admin.paginator` emitted a deprecation warning on Django 6.2
+  because it imported `cached_property` from `django.utils.functional`. It now
+  uses `functools.cached_property`.
 
 ## 0.1.1 (2026-12-06)
 

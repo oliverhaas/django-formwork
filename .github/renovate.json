@@ -1,0 +1,17 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Dependabot updates the uv, npm and GitHub Actions dependencies. Renovate updates only the versions in the package code that carry a `# renovate:` comment, such as the Lucide release that `formwork install` downloads.",
+  "enabledManagers": ["custom.regex"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["django_formwork/**/*.py"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\w+ = \"(?<currentValue>[^\"]+)\""
+      ],
+      "extractVersionTemplate": "^(?<version>\\d+\\.\\d+\\.\\d+)$"
+    }
+  ],
+  "schedule": ["* 0-8 * * 1"],
+  "timezone": "Europe/Berlin"
+}
