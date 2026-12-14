@@ -23,7 +23,7 @@ class _CardChoiceMixin(_FormworkTemplatesMixin, ChoiceWidget):
                 option.update(label_extras(option["label"]))
                 color = "checkbox-primary" if option["type"] == "checkbox" else "radio-primary"
                 option["attrs"]["class"] = " ".join(
-                    filter(None, (color, "mt-0.5 shrink-0", option["attrs"].get("class"))),
+                    filter(None, (color, "shrink-0", option["attrs"].get("class"))),
                 )
         return context
 
