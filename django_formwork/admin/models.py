@@ -72,8 +72,9 @@ class HistoryEntry(models.Model):
         DELETE = "delete", _("Deleted")
 
     time = models.DateTimeField(default=timezone.now, editable=False)
-    # A deleted user keeps the entries, which then name no one.
-    user = models.ForeignKey(
+    # A deleted user keeps the entries, which then name no one. The stubs see settings.AUTH_USER_MODEL as Any, so
+    # ty takes the overload for a bool null.
+    user = models.ForeignKey(  # ty: ignore[deprecated]
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     content_type = models.ForeignKey(ContentType, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
