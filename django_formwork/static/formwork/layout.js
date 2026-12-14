@@ -4,20 +4,39 @@
 
 const THEME_KEY = "formwork-theme";
 const TOAST_DELAY = 6000;
+const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
+
+function storedTheme() {
+  try {
+    return localStorage.getItem(THEME_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+// Light and Dark show the page's light and dark theme, data-light-theme and data-dark-theme on <html>. System, "",
+// picks one of them by the browser's color scheme; with DaisyUI's own light and dark, CSS does that without a script.
+function applyTheme(choice) {
+  const root = document.documentElement;
+  const { lightTheme = "light", darkTheme = "dark" } = root.dataset;
+  let theme = choice === "light" ? lightTheme : choice === "dark" ? darkTheme : choice;
+  if (!theme && (lightTheme !== "light" || darkTheme !== "dark")) theme = darkScheme.matches ? darkTheme : lightTheme;
+  if (theme) root.dataset.theme = theme;
+  else delete root.dataset.theme;
+}
+
+darkScheme.addEventListener("change", () => applyTheme(storedTheme()));
 
 document.addEventListener("alpine:init", () => {
   const Alpine = window.Alpine;
 
-  // The theme the user picked, kept in localStorage; base.html applies it before the first paint.
+  // The user's choice, "light", "dark" or "" for System, kept in localStorage; base.html applies it before the
+  // first paint.
   Alpine.data("formworkTheme", () => ({
     theme: "",
 
     init() {
-      try {
-        this.theme = localStorage.getItem(THEME_KEY) || "";
-      } catch {
-        this.theme = "";
-      }
+      this.theme = storedTheme();
     },
 
     isTheme(theme) {
@@ -26,8 +45,7 @@ document.addEventListener("alpine:init", () => {
 
     setTheme(theme) {
       this.theme = theme;
-      if (theme) document.documentElement.dataset.theme = theme;
-      else delete document.documentElement.dataset.theme;
+      applyTheme(theme);
       try {
         if (theme) localStorage.setItem(THEME_KEY, theme);
         else localStorage.removeItem(THEME_KEY);

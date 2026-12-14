@@ -54,3 +54,23 @@ def test_long_site_name_shrinks_instead_of_widening_the_page(page, live_server):
     assert menu["x"] + menu["width"] <= width
     name = page.get_by_title("Klassenkamerad:in Treffpunkt Nord")
     assert name.evaluate("el => el.scrollWidth > el.clientWidth")
+
+
+@pytest.mark.e2e
+def test_theme_menu_shows_the_projects_own_light_and_dark_theme(page, live_server, settings):
+    """Light and Dark map to FORMWORK_THEMES, and System picks between them by the color scheme, also on page load."""
+    settings.FORMWORK_THEMES = ("cupcake", "coffee")
+    root = page.locator("html")
+    page.emulate_media(color_scheme="light")
+    _navigate(page, live_server, "/layout/")
+    expect(root).to_have_attribute("data-theme", "cupcake")
+    page.emulate_media(color_scheme="dark")
+    expect(root).to_have_attribute("data-theme", "coffee")
+    _pick_theme(page, "Light")
+    expect(root).to_have_attribute("data-theme", "cupcake")
+    page.reload()
+    expect(root).to_have_attribute("data-theme", "cupcake")
+    _pick_theme(page, "Dark")
+    expect(root).to_have_attribute("data-theme", "coffee")
+    _pick_theme(page, "System")
+    expect(root).to_have_attribute("data-theme", "coffee")

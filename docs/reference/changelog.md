@@ -4,6 +4,11 @@
 
 ### Added
 
+- `FORMWORK_THEMES` names the light and the dark theme of the layout's theme
+  menu, such as `("caramellatte", "coffee")`. Light and Dark show them, and
+  System picks one by the browser's color scheme, before the page shows and
+  when the scheme changes. A page's `theme_pair` variable wins over the setting,
+  for a project that serves several sites (#124).
 - `as_compact()` renders a `FormworkForm` or `FormworkModelForm` as a line per
   field, with the label beside the field, for a form with many fields to read
   at a glance. A field shows its box only under the pointer or with the focus,
@@ -89,6 +94,9 @@
   `base-200` in every built-in theme. Before, 50% failed in nearly every theme
   and 60% in about half of them. The level is the new variable
   `--formwork-muted`, which a project sets for a theme of its own (#125).
+- The admin's theme menu ignored the site's `themes` and always showed
+  DaisyUI's `light` and `dark`. Its Light and Dark now show the two themes in
+  `themes`, and System picks one of them by the browser's color scheme (#124).
 - In a `Select`, `SelectMultiple` or `ComboBox` list that scrolls, the options
   and the search field grew by the width of the scrollbar when a search or the
   typed text left fewer results than fill the list. The list now reserves its
