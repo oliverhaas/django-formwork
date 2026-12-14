@@ -2951,9 +2951,10 @@ no background. The label turns full strength while the switch is on.</p>
 rows with no background box. Pass <code>columns=2</code> for a two-column grid.</p>
 <h3 id="cardradioselect-and-cardcheckboxselectmultiple">CardRadioSelect and CardCheckboxSelectMultiple<a class="headerlink" href="#cardradioselect-and-cardcheckboxselectmultiple" title="Permanent link">&para;</a></h3>
 <p><strong>Parent classes:</strong> <code>forms.RadioSelect</code>, <code>forms.CheckboxSelectMultiple</code></p>
-<p>Choices drawn as large selectable cards with the label text centered, stacked
-on small screens and side by side from the <code>lg</code> breakpoint. The checked card
-fills with the primary color.</p>
+<p>Choices drawn as selectable cards, as many side by side as the container fits,
+so they stack in a narrow column such as a sidebar form. A <code>ChoiceLabel</code> choice
+shows its icon before the label and its description under it. The checked card
+gets a primary border and a light primary tint.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="n">plan</span> <span class="o">=</span> <span class="n">forms</span><span class="o">.</span><span class="n">ChoiceField</span><span class="p">(</span>
 </span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>    <span class="n">choices</span><span class="o">=</span><span class="p">[(</span><span class="s2">"free"</span><span class="p">,</span> <span class="s2">"Free"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"pro"</span><span class="p">,</span> <span class="s2">"Pro"</span><span class="p">)],</span>
 </span><span id="__span-29-3"><a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a>    <span class="n">widget</span><span class="o">=</span><span class="n">widgets</span><span class="o">.</span><span class="n">CardRadioSelect</span><span class="p">,</span>
