@@ -4,6 +4,11 @@
 
 ### Added
 
+- `FORMWORK_THEMES` names the light and the dark theme of the layout's theme
+  menu, such as `("caramellatte", "coffee")`. Light and Dark show them, and
+  System picks one by the browser's color scheme, before the page shows and
+  when the scheme changes. A page's `theme_pair` variable wins over the setting,
+  for a project that serves several sites (#124).
 - `as_compact()` renders a `FormworkForm` or `FormworkModelForm` as a line per
   field, with the label beside the field, for a form with many fields to read
   at a glance. A field shows its box only under the pointer or with the focus,
@@ -39,6 +44,10 @@
 
 ### Changed
 
+- The checked card of a `CardRadioSelect` or `CardCheckboxSelectMultiple` gets
+  a primary border and a light primary tint instead of a solid primary fill, so
+  a description on it stays readable. The label starts at the left, after the
+  radio or checkbox, instead of in the middle of the card.
 - A `DisplayField`, and another field with the `Display` widget, shows its value
   as text without the grey box, so it no longer looks like a disabled field. The
   text starts where the label starts, as a read-only field in the admin does,
@@ -76,6 +85,24 @@
 
 ### Fixed
 
+- A long site name in the top bar made the page wider than a phone screen, so
+  it scrolled sideways and cut off the menu button. The name now shrinks and
+  ends in an ellipsis, and shows in full as a tooltip (#122).
+- `CardRadioSelect` and `CardCheckboxSelectMultiple` kept all cards in one row
+  from the `lg` breakpoint on, so in a narrow container, such as a sidebar form,
+  the labels broke mid-word and the row overflowed. The cards now wrap into as
+  many columns as the container fits (#120).
+- `CardRadioSelect` and `CardCheckboxSelectMultiple` showed only the text of a
+  `ChoiceLabel`. Each card now shows the choice's icon and its description too,
+  as the other choice widgets do (#123).
+- Help texts, hints, counts, empty cells and option descriptions are dark
+  enough to read: they reach a contrast of 4.5:1 (WCAG AA) on `base-100` and
+  `base-200` in every built-in theme. Before, 50% failed in nearly every theme
+  and 60% in about half of them. The level is the new variable
+  `--formwork-muted`, which a project sets for a theme of its own (#125).
+- The admin's theme menu ignored the site's `themes` and always showed
+  DaisyUI's `light` and `dark`. Its Light and Dark now show the two themes in
+  `themes`, and System picks one of them by the browser's color scheme (#124).
 - In a `Select`, `SelectMultiple` or `ComboBox` list that scrolls, the options
   and the search field grew by the width of the scrollbar when a search or the
   typed text left fewer results than fill the list. The list now reserves its
@@ -116,6 +143,15 @@
   no CSRF token. A page that extends `formwork/base.html` now sends the token
   in a header with each htmx request; see
   [Saving a row](formsets.md#saving-a-row) for other pages.
+- In the admin, a `list_filter` entry naming a plain field (such as a `CharField`
+  without `choices` or an `IntegerField`) rendered an unstyled text input with its
+  label above it and matched only an exact typed value. It now renders a floating
+  select of the field's distinct values, with an entry for empty values (`NULL` or
+  `""`) under the admin's `empty_value_display` and facet counts, keeping the
+  `?field=value` query parameter.
+- `django_formwork.admin.paginator` emitted a deprecation warning on Django 6.2
+  because it imported `cached_property` from `django.utils.functional`. It now
+  uses `functools.cached_property`.
 
 ## 0.1.1 (2026-12-06)
 

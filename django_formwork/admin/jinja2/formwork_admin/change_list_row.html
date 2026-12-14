@@ -63,7 +63,7 @@
       {#- The morph keeps a details' open state; the id holds the row's, so the state stays with its row. #}
       <div class="flex items-center justify-end">
         <details id="{{ details_id }}-toggle" class="[&[open]_[data-chevron]]:rotate-180" data-row-toggle>
-          <summary class="btn btn-ghost btn-xs btn-square list-none text-base-content/60 [&::-webkit-details-marker]:hidden" aria-controls="{{ details_id }}" title="{{ _("Details") }}" aria-label="{{ _("Details") }}">
+          <summary class="btn btn-ghost btn-xs btn-square list-none text-base-content/(--formwork-muted) [&::-webkit-details-marker]:hidden" aria-controls="{{ details_id }}" title="{{ _("Details") }}" aria-label="{{ _("Details") }}">
             <i data-chevron class="icon icon-chevron-down size-4 transition-transform motion-reduce:transition-none" aria-hidden="true"></i>
           </summary>
         </details>

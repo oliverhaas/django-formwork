@@ -143,6 +143,24 @@ def test_page_with_full_width_sections_replaces_the_main_column(rf):
     assert [main.get_text(strip=True) for main in BeautifulSoup(html, "html.parser").select("main")] == ["Hero"]
 
 
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("setting", "context", "pair"),
+    [
+        (None, {}, ["light", "dark"]),
+        (("cupcake", "coffee"), {}, ["cupcake", "coffee"]),
+        (("cupcake", "coffee"), {"theme_pair": ("nord", "dim")}, ["nord", "dim"]),
+    ],
+)
+def test_base_page_names_the_light_and_the_dark_theme_of_its_menu(rf, settings, setting, context, pair):
+    """FORMWORK_THEMES names the pair, and a page's theme_pair, as a context processor gives it per site, wins."""
+    if setting:
+        settings.FORMWORK_THEMES = setting
+    html = engines["jinja2"].from_string('{% extends "formwork/base.html" %}').render(context, rf.get("/"))
+    root = BeautifulSoup(html, "html.parser").html
+    assert [root["data-light-theme"], root["data-dark-theme"]] == pair
+
+
 @pytest.mark.integration
 def test_base_page_gives_its_htmx_requests_the_csrf_token(settings):
     settings.ROOT_URLCONF = __name__

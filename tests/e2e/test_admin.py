@@ -1998,3 +1998,16 @@ def test_an_import_checks_the_file_then_saves_it(admin_page, live_server, kitche
     assert kettle.quantity == 5
     assert Item.objects.get(name="Toaster").category == kitchen
     assert admin_page.errors == []
+
+
+def test_theme_menu_shows_the_sites_own_light_and_dark_theme(admin_page, monkeypatch):
+    monkeypatch.setattr(site, "themes", ("cupcake", "coffee"))
+    root = admin_page.locator("html")
+    admin_page.emulate_media(color_scheme="dark")
+    admin_page.reload()
+    expect(root).to_have_attribute("data-theme", "coffee")
+    admin_page.get_by_role("button", name="Account").click()
+    admin_page.get_by_role("button", name="Light").click()
+    expect(root).to_have_attribute("data-theme", "cupcake")
+    admin_page.reload()
+    expect(root).to_have_attribute("data-theme", "cupcake")

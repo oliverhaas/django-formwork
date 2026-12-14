@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import jinja2
+from django.conf import settings
 from django.contrib.messages import get_messages
 from django.templatetags.static import static
 from django.urls import NoReverseMatch, reverse
@@ -13,7 +14,7 @@ from django.utils.translation import get_language, gettext, ngettext, npgettext,
 from django_formwork.pagination import page_links
 from django_formwork.templatetags.formwork import formwork_head
 
-__all__ = ["environment", "optional_url", "querystring", "url"]
+__all__ = ["environment", "optional_url", "querystring", "themes", "url"]
 
 
 def url(viewname: str, *args: object, **kwargs: object) -> str:
@@ -27,6 +28,12 @@ def optional_url(viewname: str, *args: object, **kwargs: object) -> str:
         return url(viewname, *args, **kwargs)
     except NoReverseMatch:
         return ""
+
+
+def themes() -> tuple[str, str]:
+    """The light and the dark theme of the theme menu, from ``FORMWORK_THEMES``."""
+    light, dark = getattr(settings, "FORMWORK_THEMES", ("light", "dark"))
+    return light, dark
 
 
 @jinja2.pass_context
@@ -56,6 +63,7 @@ def environment(**options: Any) -> jinja2.Environment:
     env.globals.update(  # ty: ignore[no-matching-overload]
         {
             "formwork_head": formwork_head,
+            "formwork_themes": themes,
             "get_language": get_language,
             "get_messages": get_messages,
             "optional_url": optional_url,

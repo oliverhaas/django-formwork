@@ -6,18 +6,23 @@
     imported here, so the blocks of a page that extends this template call them without an import. An htmx request
     sends the CSRF token in a header, so a post from outside a form, such as a row of formset.as_rows(save_url),
     passes Django's check. #}
-<html lang="{{ get_language() or "en" }}" class="[scrollbar-gutter:stable] [--root-bg:var(--color-base-200)]">
+{#- The light and the dark theme of the theme menu: the page's theme_pair, or FORMWORK_THEMES. #}
+{%- set light_theme, dark_theme = theme_pair if theme_pair is defined else formwork_themes() %}
+<html lang="{{ get_language() or "en" }}" class="[scrollbar-gutter:stable] [--root-bg:var(--color-base-200)]" data-light-theme="{{ light_theme }}" data-dark-theme="{{ dark_theme }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ title|default("") }}{% endblock %}</title>
-  {#- The theme the user picked applies before the first paint. #}
+  {#- The theme the user picked applies before the first paint, as layout.js applies it. #}
   <script>
     (function () {
+      var root = document.documentElement, light = root.dataset.lightTheme, dark = root.dataset.darkTheme, choice = "";
       try {
-        var theme = localStorage.getItem("formwork-theme");
-        if (theme) document.documentElement.dataset.theme = theme;
+        choice = localStorage.getItem("formwork-theme") || "";
       } catch (e) {}
+      var theme = choice === "light" ? light : choice === "dark" ? dark : choice;
+      if (!theme && (light !== "light" || dark !== "dark")) theme = matchMedia("(prefers-color-scheme: dark)").matches ? dark : light;
+      if (theme) root.dataset.theme = theme;
     })();
   </script>
   {% block head %}{% endblock %}
@@ -49,7 +54,7 @@
 {% block page %}
 <main id="content" tabindex="-1" class="mx-auto w-full max-w-7xl flex-1 px-4 py-8 outline-none lg:px-8">
   {#- The crumbs show when a page fills the block. #}
-  <nav class="breadcrumbs hidden pt-0 text-sm text-base-content/60 has-[li]:block" aria-label="{{ _('Breadcrumbs') }}">
+  <nav class="breadcrumbs hidden pt-0 text-sm text-base-content/(--formwork-muted) has-[li]:block" aria-label="{{ _('Breadcrumbs') }}">
     <ul>{% block breadcrumbs %}{% endblock %}</ul>
   </nav>
   {% block page_header %}
@@ -57,7 +62,7 @@
   <div class="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
     <div class="min-w-0">
       <h1 class="text-2xl font-bold tracking-tight text-balance wrap-break-word sm:text-3xl">{{ title }}</h1>
-      {% if subtitle %}<p class="mt-1 text-sm text-pretty text-base-content/60">{{ subtitle }}</p>{% endif %}
+      {% if subtitle %}<p class="mt-1 text-sm text-pretty text-base-content/(--formwork-muted)">{{ subtitle }}</p>{% endif %}
     </div>
     <div class="flex flex-wrap items-center gap-2 empty:hidden">{% block actions %}{% endblock %}</div>
   </div>

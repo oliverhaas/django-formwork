@@ -154,7 +154,7 @@ changes the module name). Attributes of `AdminSite` that Django's site does not 
 | `scripts` | htmx 4, `hx-alpine-compat` and `hx-preload` | Static paths or URLs of the scripts loaded before the admin's own. |
 | `alpine_script` | Alpine.js 3.17 | URL of Alpine.js, loaded last with `defer`. |
 | `favicon` | `"formwork_admin/favicon.svg"` | Static path or URL of the icon in the browser tab. `None` links no icon. |
-| `themes` | `("light", "dark")` | The DaisyUI themes the theme menu offers. The first is the default. |
+| `themes` | `("light", "dark")` | The light and the dark theme. The theme menu's Light and Dark show them, and System picks one by the browser's color scheme. |
 | `history` | `ModelHistory()` | Where the history goes; see [History](#history). |
 
 `site_title`, `site_header`, `index_title`, `site_url`, `empty_value_display`,
@@ -476,7 +476,9 @@ a POST checks for `_refresh` first.
 The filter bar is a django-filter `FilterSet` that the admin builds from `list_filter`.
 An entry can be:
 
-- a field name. Choices, booleans and relations get a dropdown, dates a range picker.
+- a field name. Choices, booleans, relations and plain fields get a dropdown (plain
+  fields list their distinct values, with an entry under the admin's
+  `empty_value_display` when empty rows exist), dates a range picker.
   Its calendar has the ranges of Django's date filter: Today, Past 7 days, This month
   and This year. A nullable date adds No date and Has date.
 - a `SimpleListFilter` subclass, as in Django.
@@ -529,6 +531,7 @@ both admins:
 | Relations | `owner__id__exact=3`, `owner__isnull=True` |
 | Dates | `created__gte=2026-01-01&created__lt=2026-02-01`, `created__isnull=True` |
 | `EmptyFieldListFilter` | `website__isempty=1` |
+| Plain fields | `country=DE`, `country__isnull=True` |
 | `SimpleListFilter` | its `parameter_name` |
 
 A date filter also reads `__lte` and the `__year`, `__month` and `__day` of

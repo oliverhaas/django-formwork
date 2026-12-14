@@ -2552,7 +2552,7 @@ def _delete_protected_form(
             collector = _NestedObjects(using=using)
             if self.instance._state.adding:
                 return
-            collector.collect([self.instance])  # ty: ignore[invalid-argument-type]
+            collector.collect([self.instance])
             if collector.protected:
                 objs = [
                     _("%(class_name)s %(instance)s") % {"class_name": capfirst(p._meta.verbose_name), "instance": p}

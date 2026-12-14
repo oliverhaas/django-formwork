@@ -419,6 +419,34 @@ def test_declared_range_filter_reads_min_and_max(admin_client, catalog, monkeypa
     assert soup.select_one("#changelist-filter-bar a[data-clear-filters]")["href"] == url(Item, "changelist")
 
 
+def test_plain_field_list_filter_renders_distinct_values_select(admin_client, catalog, monkeypatch):
+    monkeypatch.setattr(site.get_model_admin(Item), "list_filter", ["website", "quantity", "category__name"])
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "changelist"), {"_facets": "True"}).content, "html.parser")
+
+    assert soup.select_one('[data-filter="website"] .formwork-floating-select') is not None
+    assert soup.select_one('[data-filter="website"] input[type="text"]') is None
+    assert option_texts(soup, "website") == {"": "All", "https://example.com": "https://example.com 1", "null": "- 1"}
+    assert option_texts(soup, "quantity") == {"": "All", "0": "0 1", "50": "50 1"}
+    assert option_texts(soup, "category__name") == {"": "All", "Kitchen": "Kitchen 1", "Office": "Office 1"}
+
+    filtered = admin_client.get(url(Item, "changelist"), {"website": "https://example.com"})
+    assert b"Beta lamp" in filtered.content
+    assert b"Alpha kettle" not in filtered.content
+
+    empty = admin_client.get(url(Item, "changelist"), {"website__isnull": "True"})
+    assert b"Alpha kettle" in empty.content
+    assert b"Beta lamp" not in empty.content
+
+    zero = admin_client.get(url(Item, "changelist"), {"quantity": "0"})
+    assert b"Alpha kettle" in zero.content
+    assert b"Beta lamp" not in zero.content
+
+    Item.objects.create(name="Gamma mug", category=catalog.kitchen, website="https://new.example")
+    refreshed = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser")
+    assert "https://new.example" in option_texts(refreshed, "website")
+
+
 @pytest.mark.parametrize(
     ("isnull", "shown", "hidden"),
     [("True", b"Beta lamp", b"Alpha kettle"), ("False", b"Alpha kettle", b"Beta lamp")],
@@ -942,7 +970,7 @@ def test_a_read_only_choice_shows_the_badge_of_the_list_and_an_empty_value_is_di
     empty = soup.select_one("[data-field=available_from] .formwork-compact-text > span")
     assert badge.get_text() == "Archived"
     assert {"badge-sm", "badge-warning"} <= set(badge["class"])
-    assert (empty.get_text(), empty["class"]) == ("-", ["text-base-content/35"])
+    assert (empty.get_text(), empty["class"]) == ("-", ["text-base-content/(--formwork-muted)"])
 
 
 @pytest.mark.parametrize(

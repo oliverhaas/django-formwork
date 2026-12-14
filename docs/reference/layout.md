@@ -75,7 +75,7 @@ directory in `DIRS`, so that Django finds it before the one in the package:
 
 | Macro | Shows |
 |---|---|
-| `brand(name, icon="box", href="/")` | The site's name and icon at the start of the top bar. |
+| `brand(name, icon="box", href="/")` | The site's name and icon at the start of the top bar. A long name ends in an ellipsis on a narrow screen. |
 | `nav_link(target, label, icon="", exact=false)` | A link in the top bar. |
 | `pagination(page_obj)` | The page links of a list. |
 
@@ -219,6 +219,19 @@ is on it. An error or a warning stays until the user closes it.
 The theme menu offers System, Light and Dark. The browser keeps the choice and
 applies it before the page shows, so the page does not flash in the other
 theme. System follows the browser's color scheme.
+
+Light and Dark show DaisyUI's `light` and `dark` themes. To show a pair of your
+own, name it in the settings:
+
+```python
+FORMWORK_THEMES = ("caramellatte", "coffee")  # the light theme, then the dark one
+```
+
+System then picks between the two, also before the page shows and when the
+browser's color scheme changes. A project that serves several sites with
+different themes gives each page a `theme_pair` variable instead, for example from
+a context processor; it wins over the setting. The admin has a
+[`themes` attribute](admin.md#the-site) of its own.
 
 A signed-in user sees a menu with their name and email. It has a Log out
 button when the project has a URL named `account_logout`, as django-allauth

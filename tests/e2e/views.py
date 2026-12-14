@@ -1018,7 +1018,7 @@ _STORED_IMAGE = (
         b'<circle cx="230" cy="70" r="28" fill="#f6d36b"/>'
         b'<path d="M0 150Q80 100 160 140T320 130V200H0Z" fill="#5f9e5a"/>'
         b'<path d="M0 175Q100 145 200 170T320 165V200H0Z" fill="#3f7a44"/>'
-        b"</svg>"
+        b"</svg>",
     ).decode()
 )
 
@@ -2091,7 +2091,8 @@ _SIZE_SPECS = [
     (
         "combobox_multiple",
         lambda c: forms.CharField(
-            initial="Python,Go", widget=ComboBoxMultiple(attrs={"class": c}, suggestions=_SIZE_WORDS)
+            initial="Python,Go",
+            widget=ComboBoxMultiple(attrs={"class": c}, suggestions=_SIZE_WORDS),
         ),
         "input",
         ".formwork-chips",
@@ -2147,7 +2148,7 @@ def sizes_view(request: HttpRequest) -> HttpResponse:
             cells.append(
                 f'<div data-widget="{name}" data-size="{size}" data-box="{box}">'
                 f'<div class="size-reference">{_SIZE_REFERENCES[component].format(size=size)}</div>'
-                f'<div class="size-widget">{form[name].as_control()}</div></div>'
+                f'<div class="size-widget">{form[name].as_control()}</div></div>',
             )
         rows.append(f'<div class="grid grid-cols-5 gap-4 items-start">{"".join(cells)}</div>')
     body = f'<form class="card-body grid gap-6">{"".join(rows)}</form>'
@@ -2155,6 +2156,7 @@ def sizes_view(request: HttpRequest) -> HttpResponse:
 
 
 _LAYOUT_HTML = """{% extends "formwork/base_site.html" %}
+{% block brand %}{{ brand(site_name, icon="leaf") }}{% endblock %}
 {% block nav %}{{ nav_link("/layout/", "Layout") }}{{ nav_link("/layout/#end", "End") }}{% endblock %}
 {% block formwork_head %}
 <link rel="stylesheet" href="/static/formwork/formwork-dist.css">
@@ -2167,5 +2169,6 @@ _LAYOUT_HTML = """{% extends "formwork/base_site.html" %}
 
 
 def layout_view(request: HttpRequest) -> HttpResponse:
-    """A page of the starter layout, with the scripts served locally."""
-    return HttpResponse(engines["jinja2"].from_string(_LAYOUT_HTML).render({"title": "Layout"}, request))
+    """A page of the starter layout, with the scripts served locally. ?brand= names the site."""
+    context = {"title": "Layout", "site_name": request.GET.get("brand", "Acme")}
+    return HttpResponse(engines["jinja2"].from_string(_LAYOUT_HTML).render(context, request))

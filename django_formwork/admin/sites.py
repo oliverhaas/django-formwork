@@ -162,8 +162,8 @@ class AdminSite:
     alpine_script = ALPINE_SCRIPT
     #: Static path or URL of the icon in the browser tab; ``None`` links none.
     favicon: str | None = "formwork_admin/favicon.svg"
-    #: DaisyUI themes the theme switch offers; the first is the default.
-    themes: Sequence[str] = ("light", "dark")
+    #: The DaisyUI themes that the theme menu's Light and Dark show; System picks one by the browser's color scheme.
+    themes: tuple[str, str] = ("light", "dark")
     #: Where the history of changes goes: the admin's own table, or ``PghistoryHistory()`` for pghistory.
     history: History = ModelHistory()
 
@@ -323,7 +323,7 @@ class AdminSite:
         if not cacheable:
             inner = never_cache(inner)
         if not getattr(view, "csrf_exempt", False):
-            inner = csrf_protect(inner)  # ty: ignore[invalid-assignment, invalid-argument-type]
+            inner = csrf_protect(inner)
         return update_wrapper(inner, view)
 
     # URLs
