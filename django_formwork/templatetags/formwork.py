@@ -72,9 +72,7 @@ def formwork_core_js() -> str:
 def formwork_head(*stylesheets: str) -> str:
     """Link the stylesheets (static paths or URLs), then load htmx, its Alpine bridge, formwork and Alpine.js."""
     links = format_html_join(
-        "\n",
-        '<link rel="stylesheet" href="{}">',
-        ((href if "//" in href else static(href),) for href in stylesheets),
+        "\n", '<link rel="stylesheet" href="{}">', ((href if "//" in href else static(href),) for href in stylesheets)
     )
     htmx = format_html_join("\n", '<script src="{}"></script>', ((script_url(src),) for src in HTMX_SCRIPTS))
     alpine = format_html('<script defer src="{}"></script>', script_url(ALPINE_SCRIPT))

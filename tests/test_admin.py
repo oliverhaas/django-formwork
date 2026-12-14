@@ -35,6 +35,7 @@ from django.utils.html import format_html
 from django_nplus1.exceptions import NPlus1Error
 
 from django_formwork import DisplayField, __version__, admin
+from django_formwork._cdn import ALPINE_SCRIPT, HTMX_PRELOAD_SCRIPT, HTMX_SCRIPTS
 from django_formwork.admin import ActionLocation, site
 from django_formwork.admin.checks import check_model_admin
 from django_formwork.admin.contenttypes import GenericStackedInline
@@ -287,38 +288,23 @@ def test_default_scripts_are_the_htmx_and_alpine_versions_the_tests_run():
     assert re.findall(r"alpinejs@([^/]+)/", admin.AdminSite.alpine_script) == [pins["alpinejs"]]
 
 
-_CDN = "https://unpkg.com/htmx.org@4.0.2/dist"
-_LOCAL = "/static/formwork/vendor"
-
-
 @pytest.mark.parametrize(
     ("local_scripts", "srcs"),
     [
-        (
-            False,
-            [
-                f"{_CDN}/htmx.min.js",
-                f"{_CDN}/ext/hx-alpine-compat.min.js",
-                f"{_CDN}/ext/hx-preload.min.js",
-                "https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js",
-            ],
-        ),
+        (False, [*HTMX_SCRIPTS, HTMX_PRELOAD_SCRIPT, ALPINE_SCRIPT]),
         (
             True,
             [
-                f"{_LOCAL}/htmx/htmx.min.js",
-                f"{_LOCAL}/htmx/ext/hx-alpine-compat.min.js",
-                f"{_LOCAL}/htmx/ext/hx-preload.min.js",
-                f"{_LOCAL}/alpinejs/cdn.min.js",
+                "/static/formwork/vendor/htmx/htmx.min.js",
+                "/static/formwork/vendor/htmx/ext/hx-alpine-compat.min.js",
+                "/static/formwork/vendor/htmx/ext/hx-preload.min.js",
+                "/static/formwork/vendor/alpinejs/cdn.min.js",
             ],
         ),
     ],
 )
 def test_pages_load_htmx_and_alpine_from_formworks_static_files_with_local_scripts(
-    client,
-    settings,
-    local_scripts,
-    srcs,
+    client, settings, local_scripts, srcs
 ):
     settings.FORMWORK_LOCAL_SCRIPTS = local_scripts
 

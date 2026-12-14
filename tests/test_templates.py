@@ -12,6 +12,7 @@ from django.template import Context, Template
 from django.test import override_settings
 from django.utils.html import format_html
 
+from django_formwork._cdn import ALPINE_SCRIPT, HTMX_SCRIPTS
 from django_formwork.fields import DisplayField
 from django_formwork.forms import FormworkForm
 from django_formwork.renderers import FormworkRenderer, engine
@@ -538,27 +539,15 @@ def test_formwork_head_links_the_stylesheets_then_loads_htmx_formwork_and_alpine
     assert (scripts[2].get("type"), scripts[3].has_attr("defer")) == ("module", True)
 
 
-_CDN = "https://unpkg.com/htmx.org@4.0.2/dist"
-_LOCAL = "/static/formwork/vendor/htmx"
-
-
 @pytest.mark.parametrize(
     ("local_scripts", "srcs"),
     [
-        (
-            False,
-            [
-                f"{_CDN}/htmx.min.js",
-                f"{_CDN}/ext/hx-alpine-compat.min.js",
-                "/static/formwork/formwork.js",
-                "https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js",
-            ],
-        ),
+        (False, [*HTMX_SCRIPTS, "/static/formwork/formwork.js", ALPINE_SCRIPT]),
         (
             True,
             [
-                f"{_LOCAL}/htmx.min.js",
-                f"{_LOCAL}/ext/hx-alpine-compat.min.js",
+                "/static/formwork/vendor/htmx/htmx.min.js",
+                "/static/formwork/vendor/htmx/ext/hx-alpine-compat.min.js",
                 "/static/formwork/formwork.js",
                 "/static/formwork/vendor/alpinejs/cdn.min.js",
             ],
@@ -566,9 +555,7 @@ _LOCAL = "/static/formwork/vendor/htmx"
     ],
 )
 def test_formwork_head_loads_htmx_and_alpine_from_formworks_static_files_with_local_scripts(
-    settings,
-    local_scripts,
-    srcs,
+    settings, local_scripts, srcs
 ):
     settings.FORMWORK_LOCAL_SCRIPTS = local_scripts
 
