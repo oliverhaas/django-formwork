@@ -85,6 +85,9 @@
 
 ### Fixed
 
+- `{% formwork_head %}` and the admin loaded Alpine.js 3.17.5, which has
+  security flaws in attribute binding and in CSP expression evaluation. They
+  now load 3.17.6.
 - A long site name in the top bar made the page wider than a phone screen, so
   it scrolled sideways and cut off the menu button. The name now shrinks and
   ends in an ellipsis, and shows in full as a tooltip (#122).
