@@ -1691,6 +1691,11 @@
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
+<li><code>FORMWORK_THEMES</code> names the light and the dark theme of the layout's theme
+  menu, such as <code>("caramellatte", "coffee")</code>. Light and Dark show them, and
+  System picks one by the browser's color scheme, before the page shows and
+  when the scheme changes. A page's <code>theme_pair</code> variable wins over the setting,
+  for a project that serves several sites (#124).</li>
 <li><code>as_compact()</code> renders a <code>FormworkForm</code> or <code>FormworkModelForm</code> as a line per
   field, with the label beside the field, for a form with many fields to read
   at a glance. A field shows its box only under the pointer or with the focus,
@@ -1776,6 +1781,9 @@
   <code>base-200</code> in every built-in theme. Before, 50% failed in nearly every theme
   and 60% in about half of them. The level is the new variable
   <code>--formwork-muted</code>, which a project sets for a theme of its own (#125).</li>
+<li>The admin's theme menu ignored the site's <code>themes</code> and always showed
+  DaisyUI's <code>light</code> and <code>dark</code>. Its Light and Dark now show the two themes in
+  <code>themes</code>, and System picks one of them by the browser's color scheme (#124).</li>
 <li>In a <code>Select</code>, <code>SelectMultiple</code> or <code>ComboBox</code> list that scrolls, the options
   and the search field grew by the width of the scrollbar when a search or the
   typed text left fewer results than fill the list. The list now reserves its

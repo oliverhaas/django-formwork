@@ -1062,10 +1062,10 @@ a theme, the page follows the browser's color scheme:</p>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>  <span class="p">&lt;</span><span class="nt">input</span> <span class="na">type</span><span class="o">=</span><span class="s">"radio"</span> <span class="na">name</span><span class="o">=</span><span class="s">"theme"</span> <span class="na">value</span><span class="o">=</span><span class="s">"dark"</span> <span class="na">class</span><span class="o">=</span><span class="s">"join-item btn btn-sm theme-controller"</span> <span class="na">aria-label</span><span class="o">=</span><span class="s">"Dark"</span><span class="err">{%</span> <span class="na">if</span> <span class="na">request</span><span class="err">.</span><span class="na">COOKIES</span><span class="err">.</span><span class="na">theme </span><span class="o">=</span><span class="s">=</span> <span class="err">"</span><span class="na">dark</span><span class="err">"</span> <span class="err">%}</span> <span class="na">checked</span><span class="err">{%</span> <span class="na">endif</span> <span class="err">%}</span><span class="p">&gt;</span>
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span>
 </span></code></pre></div>
-<p>The <a href="../admin/#the-site">admin</a> has a theme menu of its own, with the themes in
-the site's <code>themes</code>.</p>
-<p>The <a href="../layout/#theme-and-user-menus">page layout</a> has a theme menu that the
-browser remembers.</p>
+<p>The <a href="../layout/#theme-and-user-menus">page layout</a> and the
+<a href="../admin/#the-site">admin</a> have a theme menu that the browser remembers. Its
+Light and Dark show a pair of themes: <code>FORMWORK_THEMES</code> for the layout, the
+site's <code>themes</code> for the admin.</p>
 <h2 id="your-own-theme">Your own theme<a class="headerlink" href="#your-own-theme" title="Permanent link">&para;</a></h2>
 <p>DaisyUI's <code>daisyui/theme</code> plugin adds a theme or changes one. Write it after the
 import of <code>formwork.css</code>. A theme with the name of a built-in theme changes only
