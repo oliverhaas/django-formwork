@@ -297,6 +297,30 @@ def test_date_picker_escape_and_focus_leaving_close_the_calendar(new_widgets_pag
 
 
 @pytest.mark.e2e
+@pytest.mark.parametrize(
+    ("name", "panel"),
+    [
+        ("due_date", "calendar"),
+        ("starts_at", "calendar"),
+        ("period", "calendar"),
+        ("opens_at", "clock"),
+        ("color", "palette"),
+    ],
+)
+def test_picker_down_after_escape_moves_into_the_panel(new_widgets_page, name, panel):
+    """Down opens the panel again and moves into it, though x-show shows the panel a frame late."""
+    from playwright.sync_api import expect
+
+    new_widgets_page.evaluate("window.requestAnimationFrame = (callback) => setTimeout(callback, 50)")
+    inp = new_widgets_page.locator(f"#id_{name}")
+    inp.focus()
+    inp.press("Escape")
+    expect(new_widgets_page.locator(f"#id_{name}_{panel}")).to_be_hidden()
+    inp.press("ArrowDown")
+    expect(new_widgets_page.locator(f"#id_{name}_{panel} :focus")).to_have_count(1)
+
+
+@pytest.mark.e2e
 def test_date_picker_stays_open_after_a_press_between_its_buttons(new_widgets_page):
     """In a focusable ancestor, a press that takes no focus moves focus to the ancestor, which is no other control."""
     from playwright.sync_api import expect

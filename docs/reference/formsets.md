@@ -124,7 +124,9 @@ def task_edit_all(request):
 ```
 
 - **Header.** Each column has the field's label, a red asterisk for a required field,
-  and the help text in a tooltip on an info icon.
+  and the help text in a tooltip on an info icon. The tooltip opens below the header.
+  A screen reader reads the help text as the header's description, and with each
+  cell's control.
 - **Cells.** A row has one cell per visible field. A disabled field shows as text:
   the instance's `get_<field>_display()`, else the instance's value (a
   comma-separated list for a many-to-many field), else the labels of the chosen
@@ -335,6 +337,15 @@ view as you protect any other.
 The form validates every field of `form_class` against the post: a required field
 the row does not post fails, and an optional one can be saved empty. Give the row
 form only the columns the table shows.
+
+A row posts from outside a form, so it sends no `csrfmiddlewaretoken`. A page that
+extends `formwork/base.html` sends the CSRF token in a header with each htmx request,
+so its rows pass `CsrfViewMiddleware`. On another page, put that header on an element
+around the table:
+
+```html
+<div hx-headers:inherited='{{ {"X-CSRFToken": csrf_token|string}|tojson }}'>{{ table }}</div>
+```
 
 ### Hand-authored rows
 

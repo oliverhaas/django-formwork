@@ -4,7 +4,7 @@
 {% block content %}
 <form method="post"{% if form.is_multipart() %} enctype="multipart/form-data"{% endif %} class="max-w-3xl">
   {{ csrf_input|default("") }}
-  <div class="card border border-base-300 bg-base-100 shadow-sm">
+  <div class="card card-border border-base-300 bg-base-100 shadow-sm">
     <div class="card-body gap-4">
       {% block form %}{{ form }}{% endblock %}
     </div>

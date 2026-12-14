@@ -22,7 +22,7 @@ from django.contrib.admin.filters import (
     RelatedOnlyFieldListFilter,
     SimpleListFilter,
 )
-from django.contrib.admin.utils import get_fields_from_path, lookup_spawns_duplicates
+from django.contrib.admin.utils import get_fields_from_path, lookup_spawns_duplicates, reverse_field_path
 from django.db import models
 from django.db.models.constants import LOOKUP_SEP
 from django.db.models.fields.related import RelatedField
@@ -214,6 +214,58 @@ class ChoiceFilter(_FieldFilterMixin, django_filters.ChoiceFilter):
         return {_value_key(value): count for value, count in rows}
 
 
+class AllValuesFilter(_FieldFilterMixin, django_filters.ChoiceFilter):
+    """The field's distinct values, as ``AllValuesFieldListFilter`` lists them."""
+
+    def field_defaults(self, model_field: Any) -> dict[str, Any]:
+        model_admin = self.parent.model_admin
+        parent_model, _reverse_path = reverse_field_path(self.model, self.field_name)
+        if parent_model == self.model:
+            queryset = model_admin.get_queryset(self.parent.request)
+        else:
+            queryset = parent_model._default_manager.all()
+        empty_strings = self._empty_strings(model_field)
+        values = queryset.order_by(model_field.name).values_list(model_field.name, flat=True).distinct()
+        choices: list[tuple[str, Any]] = []
+        has_empty = False
+        for value in values:
+            if value is None or (empty_strings and value == ""):
+                has_empty = True
+            else:
+                text = str(value)
+                choices.append((text, text))
+        if has_empty:
+            choices.append((NULL_VALUE, model_admin.get_empty_value_display()))
+        return {
+            "choices": choices,
+            "empty_label": _("All"),
+            "widget": Select(**_floating(self.label)),
+        }
+
+    def filter(self, qs: QuerySet[Any], value: str) -> QuerySet[Any]:
+        if value != self.null_value:
+            return super().filter(qs, value)
+        return qs.filter(self._empty())
+
+    def facet_counts(self, qs: QuerySet[Any]) -> dict[str, int]:
+        empty_strings = self._empty_strings(self.model_field)
+        rows = qs.order_by().values_list(self.field_name).annotate(count=_count())
+        counts: dict[str, int] = {}
+        for value, count in rows:
+            key = NULL_VALUE if value is None or (empty_strings and value == "") else str(value)
+            counts[key] = counts.get(key, 0) + count
+        return counts
+
+    def _empty_strings(self, model_field: Any) -> bool:
+        return bool(getattr(model_field, "empty_strings_allowed", False) and not model_field.is_relation)
+
+    def _empty(self) -> models.Q:
+        empty = models.Q(**{f"{self.field_name}__isnull": True})
+        if self._empty_strings(self.model_field):
+            empty |= models.Q(**{self.field_name: ""})
+        return empty
+
+
 class RelatedFilter(_FieldFilterMixin, django_filters.ModelChoiceFilter):
     """One related row, paged from the server when the related admin can search."""
 
@@ -246,7 +298,11 @@ class RelatedFilter(_FieldFilterMixin, django_filters.ModelChoiceFilter):
         searchable = direct and not self.related_only and model_admin.admin_site.is_searchable(related)
         # One row, as Django's related filter picks, a many-to-many relation included.
         widget = relation_widget(
-            model_field, model_admin.admin_site, searchable=searchable, multiple=False, **_floating(self.label)
+            model_field,
+            model_admin.admin_site,
+            searchable=searchable,
+            multiple=False,
+            **_floating(self.label),
         )
         defaults: dict[str, Any] = {"queryset": queryset, "widget": widget}
         target = model_field.target_field.name
@@ -609,7 +665,11 @@ class AdminFilterSet(django_filters.FilterSet):
 
 
 def _bind(
-    filter_: django_filters.Filter, params: tuple[str, ...], *, null_param: str | None = None, spawns: bool = False
+    filter_: django_filters.Filter,
+    params: tuple[str, ...],
+    *,
+    null_param: str | None = None,
+    spawns: bool = False,
 ) -> django_filters.Filter:
     filter_.params = params  # ty: ignore[missing-attribute]
     filter_.null_param = null_param  # ty: ignore[missing-attribute]
@@ -658,10 +718,15 @@ def _field_filter(model: type[models.Model], path: str, kind: type[FieldListFilt
         return path, _bind(DateRangeFilter(field_name=path), params, null_param=isnull if model_field.null else None)
     # AllValuesFieldListFilter and the like: the field's value under its own name.
     if model_field.flatchoices:
-        filter_ = ChoiceFilter(field_name=path)
-    else:
-        filter_ = AdminFilterSet.filter_for_field(model_field, path, "exact")
-    return path, _bind(filter_, (path,), spawns=spawns)
+        has_none = bool(dict(model_field.flatchoices).get(None))
+        return path, _bind(
+            ChoiceFilter(field_name=path),
+            (path,),
+            null_param=isnull if has_none else None,
+            spawns=spawns,
+        )
+    empty = model_field.null or (getattr(model_field, "empty_strings_allowed", False) and not model_field.is_relation)
+    return path, _bind(AllValuesFilter(field_name=path), (path,), null_param=isnull if empty else None, spawns=spawns)
 
 
 def _declared(filter_: Any, model: type[models.Model]) -> tuple[str, Any]:

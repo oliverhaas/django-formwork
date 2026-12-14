@@ -57,14 +57,60 @@ const iconFor = (el, name) => {
   return `icon-${match ? match[0] : "file"}`;
 };
 
+// A file name truncates in its middle: its last characters, with the
+// extension, stay whole. ClearableFileInput splits a stored file's name the
+// same way.
+const NAME_TAIL = 10;
+
+const splitName = (name) => {
+  const chars = [...name];
+  return [chars.slice(0, -NAME_TAIL).join(""), chars.slice(-NAME_TAIL).join("")];
+};
+
+// CSS ends the head's ellipsis on a whole character, up to a character short
+// of the head's box, and the gap before the tail reads as a space in the name.
+// The box shrinks to the ellipsis instead: to the longest start of the head
+// that fits beside it. A hidden name has no box and gets no fit.
+const fitName = (name) => {
+  const head = name.firstElementChild;
+  head.style.maxWidth = "";
+  const text = head.firstChild;
+  if (!text) return;
+  const range = document.createRange();
+  const widthTo = (end) => {
+    range.setStart(text, 0);
+    range.setEnd(text, end);
+    return range.getBoundingClientRect().width;
+  };
+  const room = head.getBoundingClientRect().width;
+  if (widthTo(text.length) <= room) return;
+  const probe = document.createElement("span");
+  probe.textContent = "…";
+  head.append(probe);
+  const ellipsis = probe.getBoundingClientRect().width;
+  probe.remove();
+  let low = 0;
+  let high = text.length;
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if (widthTo(mid) + ellipsis <= room) low = mid;
+    else high = mid - 1;
+  }
+  head.style.maxWidth = `${Math.ceil(widthTo(low) + ellipsis)}px`;
+};
+
 const filePickerData = () => ({
   files: [],
   error: "",
 
-  // One file shows its name, several their count.
-  get summary() {
-    if (this.files.length === 1) return this.files[0].name;
-    return countText(this.$root, this.files.length);
+  // One file shows its name, split for the truncation; several their count.
+  get nameParts() {
+    if (this.files.length === 1) return splitName(this.files[0].name);
+    return [countText(this.$root, this.files.length), ""];
+  },
+
+  get names() {
+    return this.files.map((file) => file.name).join(", ");
   },
 
   get fileIcon() {
@@ -74,6 +120,29 @@ const filePickerData = () => ({
 
   browse() {
     this.$refs.input.click();
+  },
+
+  // Fits each name in the widget when it shows or changes, when a morph strips
+  // the fit, when the widget's width changes, and when a web font that loads
+  // changes the width of its tail. The fit itself changes neither width.
+  watchNames() {
+    const sizes = new ResizeObserver(() => fit());
+    const changes = new MutationObserver(() => fit());
+    const tails = new WeakSet();
+    const fit = () => {
+      for (const name of this.$root.querySelectorAll(".formwork-file-name")) {
+        const tail = name.lastElementChild;
+        if (!tails.has(tail)) {
+          tails.add(tail);
+          sizes.observe(tail);
+        }
+        fitName(name);
+      }
+      // The fit's own writes are no change to fit again for.
+      changes.takeRecords();
+    };
+    sizes.observe(this.$root);
+    changes.observe(this.$root, { subtree: true, childList: true, characterData: true, attributeFilter: ["style"] });
   },
 
   // Keeps the accepted files in the input and reports the rest. Client-side hints only.
@@ -157,6 +226,19 @@ const PANEL_USABLE_HEIGHT = 192;
 const borderHeight = (el) => {
   const style = getComputedStyle(el);
   return parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+};
+
+// The panel's height with no row filtered out. The rows that syncRows() hid
+// show for the measurement and hide again before the next paint.
+const unfilteredHeight = (panel, list) => {
+  const hidden = [...list.children].filter(
+    (row) => ("label" in row.dataset || "group" in row.dataset) && row.style.display === "none",
+  );
+  for (const row of hidden) row.style.removeProperty("display");
+  const height = panel.scrollHeight + borderHeight(panel);
+  for (const row of hidden) row.style.display = "none";
+  list._formworkRows?.takeRecords();
+  return height;
 };
 
 let anchorSeq = 0;
@@ -367,6 +449,7 @@ const baseData = () => ({
   hasError: false,
   _unfollow: null,
   _panelWidth: 0,
+  _unfilteredHeight: null,
 
   // The panel's height cap, the height below which it flips up, whether it is
   // at least as wide as its trigger, and whether it keeps the width it opened
@@ -461,12 +544,17 @@ const baseData = () => ({
     // A morph syncs attributes back to the server HTML, which carries none
     // of the inline styles: the anchor name and the placement get stripped.
     // Re-assert them; the observer runs before the next paint, so an open
-    // panel never renders unplaced.
+    // panel never renders unplaced. The same holds for a panel that x-show
+    // shows on the frame after the open: the placement waits for its box.
+    // Until then there is nothing to place, and apply() must not run, or its
+    // writes call the observer again before x-show ever gets the frame.
     const observer = new MutationObserver(() => {
       const intact =
         panel.getAttribute("popover") === "manual" &&
         (!supportsAnchor || (root.style.anchorName && panel.style.positionAnchor)) &&
-        (!this.isOpen || (panel.matches(":popover-open") && panel.style.maxHeight));
+        (!this.isOpen ||
+          !panel.getClientRects().length ||
+          (panel.matches(":popover-open") && panel.style.maxHeight));
       if (intact) return;
       apply();
       this.reposition();
@@ -478,10 +566,27 @@ const baseData = () => ({
     panel._formworkPopoverObserver = observer;
   },
 
+  // Whether the panel drops up from the trigger at rect, and the height it is
+  // capped at there. Down is the default. Flip up only when the room below is
+  // too cramped and above holds more.
+  dropFor(rect) {
+    const panel = this.$refs.panel;
+    const reserved = PANEL_OFFSET + VIEWPORT_MARGIN;
+    const below = window.innerHeight - rect.bottom - reserved;
+    const above = rect.top - reserved;
+    // A searched list arrives after the open.
+    // scrollHeight is the padding box; max-height caps the border box.
+    const measured = panel.scrollHeight + borderHeight(panel);
+    const wanted = this.hasSearchUrl ? this.panelMaxHeight : Math.min(measured, this.panelMaxHeight);
+    const up = below < Math.min(wanted, this.panelUsableHeight) && above > below;
+    // The cap is the room, not the list's height now: a list placed while a
+    // filter hides most of it grows back when the filter clears.
+    return { up, cap: Math.max(Math.min(this.panelMaxHeight, up ? above : below), 0) };
+  },
+
   // The panel is a popover: the top layer escapes any clipping ancestor, such
-  // as a modal body. Down is the default. Flip up only when the room below is
-  // too cramped and above holds more, then cap the height so the panel stays
-  // on screen.
+  // as a modal body. It drops where dropFor() says, with its height capped so
+  // it stays on screen.
   setDropDirection() {
     const panel = this.$refs.panel;
     if (!panel?.isConnected || !supportsPopover) return;
@@ -492,9 +597,27 @@ const baseData = () => ({
         return;
       }
     }
+    // x-show shows the panel on the next frame, which can come after the open
+    // calls this. A panel with no box has nothing to measure; anchorPanel()
+    // places it when x-show's style change comes.
+    if (!panel.getClientRects().length) return;
     const rect = this.anchor.getBoundingClientRect();
     // Width first: it decides how the options wrap, so the measured height.
     if (!supportsAnchor && this.panelMatchesTrigger) panel.style.minWidth = `${rect.width}px`;
+    // A list that scrolls when nothing filters it reserves the scrollbar's
+    // gutter, like the page, so the rows keep their width while a filter
+    // shortens it. It scrolls past the height cap, which the room on screen
+    // can lower. Its height is measured once an open, and the gutter first
+    // set before the kept width, which the gutter is part of. A searched list
+    // gets its rows after the open, and the stylesheet reserves its gutter.
+    const list = this.$refs.options;
+    const reserveGutter = (cap) => {
+      if (this._unfilteredHeight !== null && this._unfilteredHeight > cap) panel.style.scrollbarGutter = "stable";
+    };
+    if (this._unfilteredHeight === null && list && !this.hasSearchUrl) {
+      this._unfilteredHeight = unfilteredHeight(panel, list);
+      reserveGutter(this.dropFor(rect).cap);
+    }
     // An open list keeps the width it opened with, so the options that a search
     // filters out or brings in wrap instead of resizing it. A morph strips the
     // inline width, and the next placement puts it back.
@@ -502,18 +625,11 @@ const baseData = () => ({
       this._panelWidth ||= Math.ceil(panel.getBoundingClientRect().width);
       panel.style.width = `${this._panelWidth}px`;
     }
-    const reserved = PANEL_OFFSET + VIEWPORT_MARGIN;
-    const below = window.innerHeight - rect.bottom - reserved;
-    const above = rect.top - reserved;
-    // A searched list arrives after the open.
-    // scrollHeight is the padding box; max-height caps the border box.
-    const measured = panel.scrollHeight + borderHeight(panel);
-    const wanted = this.hasSearchUrl ? this.panelMaxHeight : Math.min(measured, this.panelMaxHeight);
-    this.dropUp = below < Math.min(wanted, this.panelUsableHeight) && above > below;
-    const room = this.dropUp ? above : below;
-    // The cap is the room, not the list's height now: a list placed while a
-    // filter hides most of it grows back when the filter clears.
-    panel.style.maxHeight = `${Math.max(Math.min(this.panelMaxHeight, room), 0)}px`;
+    const { up, cap } = this.dropFor(rect);
+    this.dropUp = up;
+    panel.style.maxHeight = `${cap}px`;
+    // The room can shrink while the list is open, on a scroll of the page.
+    reserveGutter(cap);
     if (supportsAnchor) {
       panel.style.positionArea = `${this.dropUp ? "block-start" : "block-end"} span-inline-end`;
       return;
@@ -526,6 +642,18 @@ const baseData = () => ({
 
   reposition() {
     if (this.isOpen) this.setDropDirection();
+  },
+
+  // Runs fn, such as a focus or a scroll in the panel, after the next render,
+  // once the open panel shows. x-show shows it on a frame after the open, which
+  // can come after $nextTick, and a hidden panel takes no focus or scroll. The
+  // frame callback runs after x-show's, before the panel's first paint.
+  afterShow(fn) {
+    const shown = () => this.isOpen && this.$refs.panel?.getClientRects().length;
+    this.$nextTick(() => {
+      if (shown()) fn();
+      else requestAnimationFrame(() => shown() && fn());
+    });
   },
 
   showPanel() {
@@ -553,6 +681,10 @@ const baseData = () => ({
     if (panel?.matches(":popover-open")) panel.hidePopover();
     this._panelWidth = 0;
     panel?.style.removeProperty("width");
+    this._unfilteredHeight = null;
+    panel?.style.removeProperty("scrollbar-gutter");
+    // Without a cap the next open counts as unplaced until it is placed.
+    panel?.style.removeProperty("max-height");
   },
 
   // The toggle event runs after the browser can paint the open panel, so the
@@ -677,7 +809,17 @@ const baseData = () => ({
     // A new id for each step, so a screen reader announces the move.
     this.highlightId = `formwork-option-${++highlightIds}`;
     this.highlighted = visible[idx].dataset.value;
-    visible[idx].closest("li").scrollIntoView({ block: "nearest" });
+    // The row scrolls clear of the sticky search box, and the first row of a
+    // group brings its heading along. A morph strips the inline padding, and
+    // the next step puts it back.
+    const panel = this.$refs.panel;
+    const searchBox = this.$refs.search?.closest(".sticky");
+    if (panel) panel.style.scrollPaddingTop = searchBox?.offsetHeight ? `${searchBox.offsetHeight}px` : "";
+    const row = visible[idx].closest("li");
+    let heading = row.previousElementSibling;
+    while (heading?.style.display === "none") heading = heading.previousElementSibling;
+    if (heading && "group" in heading.dataset) heading.scrollIntoView({ block: "nearest" });
+    row.scrollIntoView({ block: "nearest" });
   },
 
   // The highlighted row's option, else the first visible one.

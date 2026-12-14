@@ -10,15 +10,15 @@
 {% endblock %}
 
 {% block breadcrumbs %}
-<li><a {{ m.page_link(url(site.name ~ ":index"), "index", site.index_title) }} class="text-base-content/60">{{ _("Home") }}</a></li>
-<li><a {{ m.page_link(url(site.name ~ ":app_list", app_label=opts.app_label), "app") }} class="text-base-content/60">{{ opts.app_config.verbose_name }}</a></li>
+<li><a {{ m.page_link(url(site.name ~ ":index"), "index", site.index_title) }} class="text-base-content/(--formwork-muted)">{{ _("Home") }}</a></li>
+<li><a {{ m.page_link(url(site.name ~ ":app_list", app_label=opts.app_label), "app") }} class="text-base-content/(--formwork-muted)">{{ opts.app_config.verbose_name }}</a></li>
 <li class="font-medium">{{ cl.title }}</li>
 {% endblock %}
 
 {% block content %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
   <div class="flex min-w-0 items-center gap-3" x-data>
-    <span class="hidden size-11 shrink-0 place-items-center rounded-box bg-linear-to-b from-primary/11 to-primary/4 text-primary inset-ring inset-ring-primary/9 sm:grid">{{ icon(model_admin.get_icon(), "size-5") }}</span>
+    <span class="hidden size-11 shrink-0 place-items-center rounded-box bg-linear-to-b from-primary/11 to-primary/4 text-primary inset-ring-(length:--border) inset-ring-primary/9 sm:grid">{{ icon(model_admin.get_icon(), "size-5") }}</span>
     <h1 class="text-2xl font-semibold tracking-tight text-balance wrap-break-word">{{ cl.title }}</h1>
     {% block info %}
     {#- The dialog shows its own spinner while the info loads. #}
@@ -31,7 +31,7 @@
         <div class="sticky top-0 z-10 flex items-start gap-3 border-b border-base-300 bg-base-100 px-6 py-4">
           <div class="min-w-0 flex-1">
             <h2 id="changelist-info-title" class="text-lg font-semibold">{{ opts.verbose_name_plural|capfirst }}</h2>
-            <code class="font-mono text-xs text-base-content/55">{{ opts.label }}</code>
+            <code class="font-mono text-xs text-base-content/(--formwork-muted)">{{ opts.label }}</code>
           </div>
           <form method="dialog"><button class="btn btn-ghost btn-sm btn-circle" aria-label="{{ _("Close") }}">{{ icon("x") }}</button></form>
         </div>
@@ -61,7 +61,7 @@
     <form method="post" action="{{ slot_url }}" hx-post="{{ slot_url }}" hx-swap="none" data-slot-toggle>
       {{ csrf_input }}
       <input type="hidden" name="closed" value="{{ "" if shown else "1" }}">
-      <button class="group btn btn-ghost btn-square btn-loading-none text-base-content/60 hover:text-base-content" aria-controls="changelist-top" aria-expanded="{{ "true" if shown else "false" }}"
+      <button class="group btn btn-ghost btn-square btn-loading-none text-base-content/(--formwork-muted) hover:text-base-content" aria-controls="changelist-top" aria-expanded="{{ "true" if shown else "false" }}"
               aria-label="{{ _("Hide overview") if shown else _("Show overview") }}" title="{{ _("Hide overview") if shown else _("Show overview") }}"
               data-show="{{ _("Show overview") }}" data-hide="{{ _("Hide overview") }}">
         {{ icon("panel-top-close", "size-5 hidden group-aria-expanded:block") }}{{ icon("panel-top-open", "size-5 group-aria-expanded:hidden") }}
@@ -122,7 +122,7 @@
           <li role="none" data-more-item="{{ filter.name }}"><button type="button" role="menuitem">{{ filter.label }}</button></li>
           {% endfor %}
         </ul>
-        <p class="px-3 py-2 text-sm text-base-content/60" data-more-none hidden>{{ _("No filter matches.") }}</p>
+        <p class="px-3 py-2 text-sm text-base-content/(--formwork-muted)" data-more-none hidden>{{ _("No filter matches.") }}</p>
         {% if cl.is_facets_optional %}
         {#- A field of the form, so a change refreshes the list as a filter does. #}
         <label class="flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-sm" data-more-facets>

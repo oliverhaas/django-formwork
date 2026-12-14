@@ -1,0 +1,10 @@
+{#- A help text as a tooltip: the label that the call passes, an info icon after it, and the text. The text shows while
+    the pointer is on the label or the icon, and while the field has the focus. It starts where the label starts, so it
+    stays inside a narrow form, and its arrow points at the icon; align="end" ends it where the label ends, for a
+    right-aligned label. The text must not become part of the control's name: the call passes a label element, or the
+    group takes its name from aria-labelledby. aria-describedby names the text by its id. In a table header, hidden
+    keeps the text out of the column's name: each cell gives it to a screen reader with its control. Tailwind builds only
+    the class names it finds in full, so the template spells both out. -#}
+{% macro help_tip(text, id=none, tag="span", classes="", hidden=false, align="start") -%}
+<{{ tag }} class="formwork-help-tip tooltip {{ "tooltip-end" if align == "end" else "tooltip-start" }}{{ " " ~ classes if classes }}">{{ caller() }} <i class="icon icon-info" aria-hidden="true"></i><span class="tooltip-content"{% if hidden %} aria-hidden="true"{% else %} role="tooltip"{% endif %}{% if id %} id="{{ id }}"{% endif %}>{{ text }}</span></{{ tag }}>
+{%- endmacro %}

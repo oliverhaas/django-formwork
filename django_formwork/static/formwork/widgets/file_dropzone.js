@@ -8,13 +8,17 @@ document.addEventListener("alpine:init", () => {
     filePickerBase({
       dragging: false,
 
+      init() {
+        this.watchNames();
+      },
+
       get dragClass() {
         return { dragging: this.dragging };
       },
 
       get details() {
         if (this.files.length === 1) return formatSize(this.files[0].size);
-        return this.files.map((file) => file.name).join(", ");
+        return this.names;
       },
 
       onDragOver() {

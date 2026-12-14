@@ -1,5 +1,158 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `FORMWORK_THEMES` names the light and the dark theme of the layout's theme
+  menu, such as `("caramellatte", "coffee")`. Light and Dark show them, and
+  System picks one by the browser's color scheme, before the page shows and
+  when the scheme changes. A page's `theme_pair` variable wins over the setting,
+  for a project that serves several sites (#124).
+- `as_compact()` renders a `FormworkForm` or `FormworkModelForm` as a line per
+  field, with the label beside the field, for a form with many fields to read
+  at a glance. A field shows its box only under the pointer or with the focus,
+  and its text lines up with the text of the other lines, also for a switch, a
+  checkbox, a list of radios and an error. A help text shows as an info icon
+  after the label, with the text in a tooltip. In the admin, `"compact"` in a
+  fieldset's `classes` lists its fields the same way, also in a
+  `StackedInline`. The Edit and Add links of a relation show there as icons
+  next to the label.
+- `help_display` on a form's `Meta`, or as an argument, picks where help texts
+  show: `"inline"` under the field, `"tooltip"` on an info icon after the
+  label, or `"auto"`, the default, which is a tooltip in `as_compact()` and
+  inline elsewhere. `as_table()` puts the tooltip on the row header. In the
+  admin, a `form` with `Meta.help_display` shows its help texts that way in
+  every fieldset, read-only values included. The tooltip opens under the
+  pointer and while the field has the focus, and a screen reader still reads
+  the help text with the field.
+- In the admin list, a column header shows the field's help text as an info
+  icon with a tooltip, as a formset table does. A formset table's header
+  tooltip now also opens on the label, starts where the label starts, so it
+  stays inside a narrow table, and keeps the markup of a help text built with
+  `format_html()`. In both, a screen reader reads the help text as the
+  description of the header, so a column of read-only values gives it too.
+- `formwork/pages/list.html` has a `table` block that holds the table and the
+  empty state, so a list can show an editable formset, such as
+  `formset.as_rows(save_url)`, between its filters and its pages.
+- `FORMWORK_LOCAL_SCRIPTS = True` makes `{% formwork_head %}` and the admin
+  load htmx, its Alpine bridge and preload extension, and Alpine.js from
+  formwork's static files instead of unpkg and jsdelivr, for a site whose
+  Content Security Policy allows only its own scripts or that runs without
+  internet access. The package ships the same pinned builds that the CDNs
+  serve (#121).
+
+### Changed
+
+- The checked card of a `CardRadioSelect` or `CardCheckboxSelectMultiple` gets
+  a primary border and a light primary tint instead of a solid primary fill, so
+  a description on it stays readable. The label starts at the left, after the
+  radio or checkbox, instead of in the middle of the card.
+- A `DisplayField`, and another field with the `Display` widget, shows its value
+  as text without the grey box, so it no longer looks like a disabled field. The
+  text starts where the label starts, as a read-only field in the admin does,
+  and in `as_compact()` it still lines up with the text in the boxes. A field
+  with `disabled=True` keeps its grey box.
+- A read-only field in the admin shows its value as the list does: a choice
+  as a small badge in the color of `list_badges`, the same as its select shows,
+  a file as the icon of its kind and its name, and an empty value as a dimmed
+  `-`. A choice used to show as a larger badge in the color of its place in
+  the choices, without `list_badges`, and a file as its full storage path.
+- With a theme other than `light` and `dark`, the admin, the page layouts and
+  the widgets kept parts of the look of those two: 1px lines in a theme with
+  2px borders such as `cupcake`, shadows in a flat theme such as `corporate`,
+  and small rounded corners in a theme with square ones such as `cyberpunk`.
+  They now take the theme's `--border`, `--depth` and `--radius-*` values, and
+  the cards use DaisyUI's `card-border`. `formwork.css` sets Tailwind's bare
+  `border`, `divide-x`, `divide-y` and `ring` classes to `--border` and fades
+  the `shadow-*`, `inset-shadow-*` and `drop-shadow-*` classes with `--depth`,
+  so a project's own templates follow the theme as well. A class with its own
+  width or shadow color, such as `border-2` or `shadow-black/5`, keeps it. The
+  `light` and `dark` themes look the same as before. See
+  [Themes and Layout](theming.md).
+- The checkerboard behind an image preview takes the theme's `base-300` and
+  `base-100` colors, so it is no longer bright in a dark theme.
+- The lists of the admin (the apps on the index page, the history panel, the
+  exports, the selected objects of an action, the search fields and indexes of
+  the list info) use DaisyUI's `list` and `list-row`. Their
+  lines now stop short of the box edges and take the theme's line color.
+- `manage.py formwork install` downloaded the newest Lucide release, and Lucide
+  publishes one almost every day, so two installs a few days apart could draw
+  an icon differently. It now installs the Lucide release that formwork is
+  tested with. Run it again after you upgrade formwork.
+  It also no longer asks the GitHub API for the newest release, so a CI job no
+  longer needs a `GITHUB_TOKEN` to avoid its rate limit.
+
+### Fixed
+
+- A long site name in the top bar made the page wider than a phone screen, so
+  it scrolled sideways and cut off the menu button. The name now shrinks and
+  ends in an ellipsis, and shows in full as a tooltip (#122).
+- `CardRadioSelect` and `CardCheckboxSelectMultiple` kept all cards in one row
+  from the `lg` breakpoint on, so in a narrow container, such as a sidebar form,
+  the labels broke mid-word and the row overflowed. The cards now wrap into as
+  many columns as the container fits (#120).
+- `CardRadioSelect` and `CardCheckboxSelectMultiple` showed only the text of a
+  `ChoiceLabel`. Each card now shows the choice's icon and its description too,
+  as the other choice widgets do (#123).
+- Help texts, hints, counts, empty cells and option descriptions are dark
+  enough to read: they reach a contrast of 4.5:1 (WCAG AA) on `base-100` and
+  `base-200` in every built-in theme. Before, 50% failed in nearly every theme
+  and 60% in about half of them. The level is the new variable
+  `--formwork-muted`, which a project sets for a theme of its own (#125).
+- The admin's theme menu ignored the site's `themes` and always showed
+  DaisyUI's `light` and `dark`. Its Light and Dark now show the two themes in
+  `themes`, and System picks one of them by the browser's color scheme (#124).
+- In a `Select`, `SelectMultiple` or `ComboBox` list that scrolls, the options
+  and the search field grew by the width of the scrollbar when a search or the
+  typed text left fewer results than fill the list. The list now reserves its
+  scrollbar gutter, like the page, so nothing moves as results come and go. A
+  list short enough not to scroll keeps both edges even.
+- A `ComboBox` or a date, time, date-time, date-range or color picker
+  sometimes placed its panel before the panel showed. Near the bottom of the
+  window such a panel then opened down into too little room instead of
+  flipping up, and a `ComboBox` list stayed as narrow as its field instead of
+  growing for a long suggestion. The panel is now placed after it shows.
+- In a date, time, date-time, date-range or color picker, Down after Escape
+  opened the panel again but left the focus in the input, so a second Down was
+  needed. Down now moves into the panel at once.
+- A `TimePicker` that opened on a later time, such as 21:45, sometimes showed
+  its lists scrolled to the top instead of the picked hour and minute.
+- A `ValidatedTextarea` grew only when the server's validation reply came, so
+  for half a second new lines scrolled the box and the text under them was
+  hidden. The box now grows on the keystroke, and the error marks stay until
+  the reply.
+- In a `Select`, `SelectMultiple` or `ComboBox` list with a search field, the
+  arrow keys could move the highlight to a row hidden under the search field,
+  as when Down wraps from the last row to the first. The highlighted row now
+  scrolls clear of the search field, and the first row of a group brings its
+  heading along.
+- A long file name widened a `ClearableFileInput` or `FileDropzoneInput` past
+  its column. Both now truncate the name in its middle, so its last
+  characters and the extension stay in view, and show it whole on hover. The
+  drop zone used to clip the name at both ends, and the names of several files
+  ran past the bottom of the zone; they now keep to one line.
+- A `ComboBox` that shows the icon of its value wrapped a long value over
+  several lines inside the input. The value now stays on one line, ends in an
+  ellipsis and shows whole on hover.
+- A `DisplayField` showed a date, a time or a number as Python prints it, such
+  as `2025-08-19 17:10:00+00:00`. It now shows it in the active time zone and
+  locale format, as a `DisplayField` with `max_lines` already did.
+- With `CsrfViewMiddleware` on, each change in a row of
+  `formset.as_rows(save_url)` was refused with a 403, because the row posts
+  no CSRF token. A page that extends `formwork/base.html` now sends the token
+  in a header with each htmx request; see
+  [Saving a row](formsets.md#saving-a-row) for other pages.
+- In the admin, a `list_filter` entry naming a plain field (such as a `CharField`
+  without `choices` or an `IntegerField`) rendered an unstyled text input with its
+  label above it and matched only an exact typed value. It now renders a floating
+  select of the field's distinct values, with an entry for empty values (`NULL` or
+  `""`) under the admin's `empty_value_display` and facet counts, keeping the
+  `?field=value` query parameter.
+- `django_formwork.admin.paginator` emitted a deprecation warning on Django 6.2
+  because it imported `cached_property` from `django.utils.functional`. It now
+  uses `functools.cached_property`.
+
 ## 0.1.1 (2026-12-06)
 
 ### Fixed

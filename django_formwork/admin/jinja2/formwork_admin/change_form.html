@@ -4,12 +4,12 @@
 {% block bodyclass %}formwork-admin-changeform app-{{ opts.app_label }} model-{{ opts.model_name }}{% endblock %}
 
 {% block breadcrumbs %}
-<li><a {{ m.page_link(url(site.name ~ ":index"), "index", site.index_title) }} class="text-base-content/60">{{ _("Home") }}</a></li>
-<li><a {{ m.page_link(url(site.name ~ ":app_list", app_label=opts.app_label), "app") }} class="text-base-content/60">{{ opts.app_config.verbose_name }}</a></li>
+<li><a {{ m.page_link(url(site.name ~ ":index"), "index", site.index_title) }} class="text-base-content/(--formwork-muted)">{{ _("Home") }}</a></li>
+<li><a {{ m.page_link(url(site.name ~ ":app_list", app_label=opts.app_label), "app") }} class="text-base-content/(--formwork-muted)">{{ opts.app_config.verbose_name }}</a></li>
 {% if has_view_permission or has_change_permission %}
-<li><a {{ m.page_link(changelist_url, "list") }} class="text-base-content/60">{{ opts.verbose_name_plural|capfirst }}</a></li>
+<li><a {{ m.page_link(changelist_url, "list") }} class="text-base-content/(--formwork-muted)">{{ opts.verbose_name_plural|capfirst }}</a></li>
 {% else %}
-<li class="text-base-content/60">{{ opts.verbose_name_plural|capfirst }}</li>
+<li class="text-base-content/(--formwork-muted)">{{ opts.verbose_name_plural|capfirst }}</li>
 {% endif %}
 <li class="font-medium">{{ original if original is not none and not add else _("Add %(name)s", name=opts.verbose_name) }}</li>
 {% endblock %}
@@ -26,10 +26,10 @@
   {#- In the related-object dialog, the title stops short of the dialog's close button. #}
   <div class="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3{% if is_popup %} pe-10{% endif %}">
     <div class="flex min-w-0 items-center gap-3">
-      <span class="hidden size-11 shrink-0 place-items-center rounded-box bg-linear-to-b from-primary/11 to-primary/4 text-primary inset-ring inset-ring-primary/9 sm:grid">{{ icon(model_admin.get_icon(), "size-5") }}</span>
+      <span class="hidden size-11 shrink-0 place-items-center rounded-box bg-linear-to-b from-primary/11 to-primary/4 text-primary inset-ring-(length:--border) inset-ring-primary/9 sm:grid">{{ icon(model_admin.get_icon(), "size-5") }}</span>
       <div class="min-w-0">
         <h1 class="text-2xl font-semibold tracking-tight text-balance wrap-break-word">{{ subtitle if subtitle else title }}</h1>
-        {% if subtitle %}<p class="mt-0.5 truncate text-sm text-base-content/60">{{ title }}</p>{% endif %}
+        {% if subtitle %}<p class="mt-0.5 truncate text-sm text-base-content/(--formwork-muted)">{{ title }}</p>{% endif %}
       </div>
     </div>
     <div class="flex flex-wrap items-center gap-2">
@@ -79,7 +79,7 @@
 
       {% block submit_buttons_bottom %}
       {#- While the form has changes, the bar stays at the bottom of the window, with a deeper shadow. #}
-      <div class="bottom-3 z-10 mt-6 rounded-box border border-base-300 bg-base-100 px-4 py-3 inset-shadow-2xs inset-shadow-white/5" :class="dirty ? 'sticky shadow-lg' : 'shadow-sm'" data-save-bar>
+      <div class="bottom-3 z-10 mt-6 rounded-box border border-base-300 bg-base-100 px-4 py-3 inset-shadow-2xs inset-shadow-white/[calc(var(--depth)*5%)]" :class="dirty ? 'sticky shadow-lg' : 'shadow-sm'" data-save-bar>
         {% include "formwork_admin/submit_line.html" %}
       </div>
       {% endblock %}

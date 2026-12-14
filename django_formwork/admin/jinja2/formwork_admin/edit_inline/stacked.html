@@ -8,11 +8,11 @@
     {% if admin_form.original is not none %}
     <h3 class="min-w-0 flex-1 truncate text-sm font-medium">{{ admin_form.original }}</h3>
     {% else %}
-    <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-base-content/60">{{ _("New %(name)s", name=inline.verbose_name) }}</h3>
+    <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-base-content/(--formwork-muted)">{{ _("New %(name)s", name=inline.verbose_name) }}</h3>
     {% endif %}
     {% if admin_form.has_errors %}<span class="badge badge-error badge-soft badge-sm">{{ _("Errors") }}</span>{% endif %}
     {% if admin_form.change_url %}
-    <a href="{{ admin_form.change_url }}" class="btn btn-ghost btn-xs text-base-content/60">{{ icon("square-arrow-out-up-right", "size-3.5") }} {{ _("Open") }}</a>
+    <a href="{{ admin_form.change_url }}" class="btn btn-ghost btn-xs text-base-content/(--formwork-muted)">{{ icon("square-arrow-out-up-right", "size-3.5") }} {{ _("Open") }}</a>
     {% endif %}
     {% if admin_form.original is not none %}
     {% if can_delete and admin_form.deletion_field is not none %}
@@ -23,7 +23,7 @@
     </label>
     {% endif %}
     {% else %}
-    <button type="button" class="btn btn-ghost btn-xs text-base-content/60 hover:text-error" x-show="canRemove" @click="remove($el)">{{ icon("x", "size-3.5") }} {{ _("Remove") }}</button>
+    <button type="button" class="btn btn-ghost btn-xs text-base-content/(--formwork-muted) hover:text-error" x-show="canRemove" @click="remove($el)">{{ icon("x", "size-3.5") }} {{ _("Remove") }}</button>
     {% endif %}
   </div>
   {% if admin_form.form.non_field_errors() %}
@@ -32,9 +32,9 @@
   <div data-formset-fields>
     {% for hidden in admin_form.hidden %}{{ hidden }}{% endfor %}
     {% for fieldset in admin_form.fieldsets %}
-    {% if fieldset.name %}<h4 class="mt-4 text-xs font-semibold tracking-wide text-base-content/50 uppercase">{{ fieldset.name }}</h4>{% endif %}
-    {% if fieldset.description %}<p class="text-sm text-base-content/60">{{ fieldset.description }}</p>{% endif %}
-    {{ m.fieldset_rows(fieldset) }}
+    {% if fieldset.name %}<h4 class="mt-4 text-xs font-semibold tracking-wide text-base-content/(--formwork-muted) uppercase">{{ fieldset.name }}</h4>{% endif %}
+    {% if fieldset.description %}<p class="text-sm text-base-content/(--formwork-muted)">{{ fieldset.description }}</p>{% endif %}
+    {{ m.fieldset_body(fieldset) }}
     {% endfor %}
   </div>
 </div>
@@ -52,7 +52,7 @@
   </div>
   <template x-ref="empty">{{ item(inline.empty_form, inline, can_delete) }}</template>
 
-  <p class="px-6 py-8 text-center text-sm text-base-content/50" x-show="!total"{% if inline.forms %} x-cloak{% endif %}>
+  <p class="px-6 py-8 text-center text-sm text-base-content/(--formwork-muted)" x-show="!total"{% if inline.forms %} x-cloak{% endif %}>
     {{ _("No %(name)s yet.", name=inline.group_name) }}
   </p>
 

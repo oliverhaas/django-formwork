@@ -1,8 +1,21 @@
 # Themes and Layout
 
-Formwork's templates and styles use DaisyUI's semantic colors, such as
-`primary`, `base-100` and `error`, and no fixed colors. A DaisyUI theme
-therefore recolors every widget, light and dark themes alike.
+Formwork's templates and styles take their colors, lines, corners and shadows
+from the DaisyUI theme, so a theme restyles every widget and page:
+
+| Theme value | What follows it |
+|---|---|
+| `--color-*` | Every color. Templates use DaisyUI's semantic colors, such as `primary`, `base-100` and `error`, and no fixed colors. |
+| `--border` | The width of every line: fields, cards, tables and the lines between rows and sections. |
+| `--radius-box`, `--radius-field`, `--radius-selector` | The corners of cards and popovers, of fields, buttons and small swatches, and of checkboxes and badges. |
+| `--depth` | Every shadow, and the light on top of cards and buttons. A theme with depth 0, such as `corporate`, is flat. |
+| `--size-field`, `--size-selector` | The height of fields and buttons. See [Density](#density). |
+
+`formwork.css` sets Tailwind's bare `border`, `divide-x`, `divide-y` and `ring`
+classes to the theme's `--border` width, and fades the `shadow-*`,
+`inset-shadow-*` and `drop-shadow-*` classes with `--depth`. Your own templates
+then follow the theme too. A class with its own width or shadow color, such as
+`border-2` or `shadow-black/5`, keeps it.
 
 ## Pick a theme
 
@@ -41,11 +54,10 @@ a theme, the page follows the browser's color scheme:
 </div>
 ```
 
-The [admin](admin.md#the-site) has a theme menu of its own, with the themes in
-the site's `themes`.
-
-The [page layout](layout.md#theme-and-user-menus) has a theme menu that the
-browser remembers.
+The [page layout](layout.md#theme-and-user-menus) and the
+[admin](admin.md#the-site) have a theme menu that the browser remembers. Its
+Light and Dark show a pair of themes: `FORMWORK_THEMES` for the layout, the
+site's `themes` for the admin.
 
 ## Your own theme
 
@@ -80,6 +92,26 @@ floating label. It is `var(--color-primary)` unless a theme or a page sets it:
 
 The colors of a changed field have
 [variables of their own](forms.md#changed-field-highlight).
+
+`--formwork-muted` is the share of `base-content` in muted text: help texts,
+hints, counts, empty cells and descriptions. Formwork sets it per built-in
+theme, so the text keeps a contrast of 4.5:1 (WCAG AA) on `base-100` and on
+`base-200`: 61% by default, up to 90% in `valentine`. A theme of your own, or a
+built-in theme with changed colors, sets the level that passes for its colors:
+
+```css
+[data-theme="mytheme"] {
+  --formwork-muted: 70%;
+}
+```
+
+A theme that shows without `data-theme`, as the default theme or as the dark
+theme of the system, reads the level from `:root`. Set it there, in the same
+`prefers-color-scheme` media query for the dark theme.
+
+The same level is there for your own templates as
+`text-base-content/(--formwork-muted)`. Icons, chevrons and placeholders stay
+fainter: they are not text that must be read.
 
 ## Density
 

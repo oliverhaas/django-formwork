@@ -1,0 +1,14 @@
+{% extends "formwork/pages/list.html" %}
+{#- The filters come from the URL. A change in a row saves that row; the name opens the company's page. #}
+{% set title = "Companies" %}
+{% set subtitle = page_obj.paginator.count ~ (" company" if page_obj.paginator.count == 1 else " companies") %}
+
+{% block table %}
+{% if page_obj.paginator.count %}
+{{ table }}
+{% elif filter_form.has_changed() %}
+{{ empty_state("No companies match these filters", icon="search", action_url=request.path, action_label="Clear filters", action_icon="x") }}
+{% else %}
+{{ empty_state("No companies yet", "Run manage.py seed, or add one in the admin.", icon="building") }}
+{% endif %}
+{% endblock %}

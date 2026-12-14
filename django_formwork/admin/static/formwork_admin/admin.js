@@ -6,6 +6,7 @@
  */
 
 const THEME_KEY = "formwork-admin-theme";
+const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
 const SEARCH_DELAY = 300;
 // How long the pointer rests on a page link before the page loads, and how long a page link waits
 // for its page before it shows the page's skeleton.
@@ -91,6 +92,27 @@ const popupHost = () => {
   return host;
 };
 
+function storedTheme() {
+  try {
+    return localStorage.getItem(THEME_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+// Light and Dark show the site's two themes, data-light-theme and data-dark-theme on <html>. System, "", picks one
+// of them by the browser's color scheme; with DaisyUI's own light and dark, CSS does that without a script.
+function applyTheme(choice) {
+  const root = document.documentElement;
+  const { lightTheme = "light", darkTheme = "dark" } = root.dataset;
+  let theme = choice === "light" ? lightTheme : choice === "dark" ? darkTheme : choice;
+  if (!theme && (lightTheme !== "light" || darkTheme !== "dark")) theme = darkScheme.matches ? darkTheme : lightTheme;
+  if (theme) root.dataset.theme = theme;
+  else delete root.dataset.theme;
+}
+
+darkScheme.addEventListener("change", () => applyTheme(storedTheme()));
+
 document.addEventListener("alpine:init", () => {
   const Alpine = window.Alpine;
 
@@ -98,17 +120,12 @@ document.addEventListener("alpine:init", () => {
     theme: "",
 
     init() {
-      try {
-        this.theme = localStorage.getItem(THEME_KEY) || "";
-      } catch {
-        this.theme = "";
-      }
+      this.theme = storedTheme();
     },
 
     setTheme(theme) {
       this.theme = theme;
-      if (theme) document.documentElement.dataset.theme = theme;
-      else delete document.documentElement.dataset.theme;
+      applyTheme(theme);
       try {
         if (theme) localStorage.setItem(THEME_KEY, theme);
         else localStorage.removeItem(THEME_KEY);
@@ -556,9 +573,11 @@ document.addEventListener("alpine:init", () => {
     },
 
     // The Edit link follows the chosen row. Without one it stays in place, dimmed. It sits in the
-    // field's label row, or next to the widget in a table cell.
+    // field's label row, next to the widget in a table cell, or in the label column of a compact
+    // row, outside the field's fieldset.
     syncLink() {
-      const link = this.$root.closest("td, fieldset")?.querySelector('.formwork-label-links [data-related-popup="change"]');
+      const scope = this.$root.closest(".formwork-compact-row") ?? this.$root.closest("td, fieldset");
+      const link = scope?.querySelector('.formwork-label-links [data-related-popup="change"]');
       if (!link) return;
       const value = this.value();
       if (value) {
@@ -786,7 +805,7 @@ let intent;
 // The Edit and Add links of a relation sit outside its component, in the label row.
 document.addEventListener("click", (event) => {
   const link = event.target.closest?.(".formwork-label-links [data-related-popup]");
-  const related = link?.closest("td, fieldset")?.querySelector("[data-related]");
+  const related = link?.closest(".formwork-compact-row, td, fieldset")?.querySelector("[data-related]");
   if (related) Alpine.$data(related).open(event, link);
 });
 

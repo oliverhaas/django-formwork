@@ -22,8 +22,11 @@ repos:
       - id: detect-private-key
       - id: end-of-file-fixer
         stages: [pre-commit]
+        # The vendored htmx and Alpine.js builds stay byte for byte as published.
+        exclude: ^django_formwork/static/formwork/vendor/
       - id: mixed-line-ending
         args: ["--fix=lf"]
+        exclude: ^django_formwork/static/formwork/vendor/
 
   - repo: https://github.com/ComPWA/taplo-pre-commit
     rev: v0.9.3

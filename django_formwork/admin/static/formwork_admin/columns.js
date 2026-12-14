@@ -18,8 +18,9 @@
  */
 (() => {
   const KEY = "formwork-admin-columns";
-  const SHADOW = "light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.55))";
-  const UNDER = "light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3))";
+  // The shadows of the pinned columns and the stuck header fade with the theme's --depth, as Tailwind's do.
+  const SHADOW = "light-dark(rgb(0 0 0 / calc(var(--depth, 1) * 0.14)), rgb(0 0 0 / calc(var(--depth, 1) * 0.55)))";
+  const UNDER = "light-dark(rgb(0 0 0 / calc(var(--depth, 1) * 0.06)), rgb(0 0 0 / calc(var(--depth, 1) * 0.3)))";
   const TABLE = "#changelist-table";
   // A row's details span every column, so no column rule applies to them.
   const ROWS = `${TABLE} > :is(thead, tbody) > tr:not([data-empty], [data-row-details])`;
@@ -378,4 +379,20 @@
   document.addEventListener("click", (event) => {
     if (event.target.closest?.(`${TABLE} [data-col-toggle] button`)) toggle();
   });
+
+  // A header's help tip opens inside the table's box, which clips it. It moves back from the box's
+  // edge, and its tail keeps pointing at the icon. admin.css lifts its header over the pinned columns.
+  const TIP_MARGIN = 8;
+  const fitTip = (event) => {
+    const tip = event.target.closest?.(`${TABLE} > thead .formwork-help-tip`);
+    const box = document.getElementById("changelist-scroll")?.getBoundingClientRect();
+    const content = tip?.querySelector(":scope > .tooltip-content");
+    if (!box || !content) return;
+    content.style.removeProperty("--tt-trans");
+    const rect = content.getBoundingClientRect();
+    const shift = Math.min(0, box.right - TIP_MARGIN - rect.right) || Math.max(0, box.left + TIP_MARGIN - rect.left);
+    if (shift) content.style.setProperty("--tt-trans", `${shift}px`);
+  };
+  document.addEventListener("pointerover", fitTip, { passive: true });
+  document.addEventListener("focusin", fitTip);
 })();

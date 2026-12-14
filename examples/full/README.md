@@ -36,6 +36,8 @@ tenth of the rows, `--seed 2` gives a different but repeatable data set.
 | `/app/tasks/<id>/` | The task page: description, comments and changes on the left. Status, assignee, due date, priority and tags on the right save each change by themselves. |
 | `/app/tasks/new/` and `/app/tasks/<id>/edit/` | The full task form, with every field. The template places the fields in sections with `as_field_group`. |
 | `/app/wizard/` | Four-step project wizard (Project → Configuration → First task → Review) with the DaisyUI `steps` component |
+| `/app/companies/` | The CRM's companies, twenty a page, with their tier as a badge. |
+| `/app/companies/<id>/` | A company's whole profile, almost thirty fields, in one form rendered with `as_compact()`: a line per field with the label beside it, in two columns on a wide screen. |
 | `/app/settings/` | Your name, your profile and preferences, and links to the pages for your email addresses and password. The name goes on your member, the rest on your `Profile`. Shows `PhoneInput`, `Select`, `ImageDropzoneInput`, `ComboBox` and `Rating`. |
 | `/accounts/…` | django-allauth's pages: log in, sign up, a sign-in code by email, password reset and change, email addresses. The Jinja2 templates in `jinja2/account/` put each one on a card under the top bar. The code page takes the six digits in `OTPInput`, and the password fields use `PasswordInput` with its show-password button. |
 
@@ -69,7 +71,7 @@ changelists and the change forms look like a real back office:
 |---|---|---|
 | `taskmanager` | Tasks, members, tags, profiles | Status and priority badges, a reminder with its day and time in one calendar, an inline of assigned tasks, profiles without an add page |
 | `people` | Departments, employees, time off, equipment | A self-referencing manager, empty-value filters, approvals as actions |
-| `crm` | Companies, contacts, deals, activities, follow-ups | Autocomplete, related-only filters, stacked and tabular inlines, follow-ups as generic inlines on companies, contacts and deals, a website field whose widget adds an Open link to its label row (`label_links()`), the deals of each stage as a chart over the list, a deal's pipeline steps over its form |
+| `crm` | Companies, contacts, deals, activities, follow-ups | Autocomplete, related-only filters, stacked and tabular inlines, follow-ups as generic inlines on companies, contacts and deals, a company's profile in compact fieldsets, a website field whose widget adds an Open link to its label row (`label_links()`), the deals of each stage as a chart over the list, a deal's pipeline steps over its form |
 | `billing` | Invoices, payments | Line and payment inlines, file fields, `raw_id_fields`, each month's invoices as stacked columns over the list |
 | `helpdesk` | Tickets, canned responses | Over a thousand tickets, a reply inline, horizontal radios, opened and solved tickets per week over the list |
 | `recruiting` | Openings, candidates, applications, interviews | A JSON field, a range filter, stage actions |

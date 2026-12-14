@@ -46,7 +46,7 @@
 {% block content %}
 {#- Ticking a task and adding one both morph this whole block from the response. #}
 <div id="my-work" class="grid lg:grid-cols-[minmax(0,1fr)_22rem] gap-6 items-start">
-  <div class="card bg-base-100 border border-base-300">
+  <div class="card bg-base-100 card-border border-base-300">
     {% if not me %}
       <div class="card-body items-center text-center py-16">
         <i class="icon icon-user-round size-10 text-base-content/30"></i>
@@ -84,7 +84,7 @@
   </div>
 
   <div class="grid gap-6">
-    <div class="card bg-base-100 border border-base-300">
+    <div class="card bg-base-100 card-border border-base-300">
       <form method="post" novalidate class="card-body p-5 gap-1"
             hx-post="{{ url('dashboard') }}" hx-select="#my-work" hx-target="#my-work" hx-swap="outerMorph"
             hx-on::after:request="if (ctx.response.raw.redirected) this.reset()">
@@ -98,7 +98,7 @@
       </form>
     </div>
 
-    <section aria-labelledby="feed-heading" class="card bg-base-100 border border-base-300">
+    <section aria-labelledby="feed-heading" class="card bg-base-100 card-border border-base-300">
       <div class="card-body p-5 gap-3">
         <h2 id="feed-heading" class="font-semibold">Team activity</h2>
         {% if feed %}

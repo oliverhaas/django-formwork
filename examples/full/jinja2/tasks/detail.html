@@ -19,7 +19,7 @@
 {% block content %}
 {#- On a phone the details follow the description; from lg on they get their own column. #}
 <div class="grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_22rem] gap-6 items-start">
-  <article class="card bg-base-100 border border-base-300 min-w-0">
+  <article class="card bg-base-100 card-border border-base-300 min-w-0">
     <div class="card-body p-6 lg:p-8 gap-5">
       {% if task.cover_image %}
         <img src="{{ task.cover_image.url }}" alt="" class="rounded-box w-full max-h-72 object-cover">
@@ -38,7 +38,7 @@
   </article>
 
   <aside class="grid gap-4 lg:col-start-2 lg:row-span-2">
-    <section aria-labelledby="details-heading" class="card bg-base-100 border border-base-300">
+    <section aria-labelledby="details-heading" class="card bg-base-100 card-border border-base-300">
       <div class="card-body p-5 gap-1">
         <h2 id="details-heading" class="font-semibold mb-1">Details</h2>
         <form id="details_form" novalidate method="post" class="grid gap-2"
@@ -65,14 +65,14 @@
     </a>
   </aside>
 
-  <section id="discussion" aria-labelledby="activity-heading" class="card bg-base-100 border border-base-300 min-w-0">
+  <section id="discussion" aria-labelledby="activity-heading" class="card bg-base-100 card-border border-base-300 min-w-0">
     <div class="card-body p-6 lg:p-8 gap-6">
       <h2 id="activity-heading" class="font-semibold">Activity</h2>
       {#- A save in the side column sends a task-changed event, and the list reloads. #}
       <ol id="activity"
           hx-get="{{ request.path }}" hx-trigger="task-changed from:body"
           hx-select="#activity" hx-target="this" hx-swap="outerMorph"
-          class="relative grid gap-5 before:absolute before:start-4 before:inset-y-3 before:w-px before:bg-base-300">
+          class="relative grid gap-5 before:absolute before:start-4 before:inset-y-3 before:w-(--border) before:bg-base-300">
         {% for entry in activity %}
           {% if entry.comment %}
             <li class="relative flex gap-3">

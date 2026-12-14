@@ -189,7 +189,7 @@ document.addEventListener("alpine:init", () => {
         this.readInput();
         this.built = true;
         this.open = true;
-        this.$nextTick(() => this.scrollToPicked());
+        this.afterShow(() => this.scrollToPicked());
       },
       close() {
         this.open = false;
@@ -219,11 +219,11 @@ document.addEventListener("alpine:init", () => {
       onInputDown(event) {
         event.preventDefault();
         this.show();
-        this.$nextTick(() => this.$refs.panel.querySelector('[data-column] [tabindex="0"]')?.focus());
+        this.afterShow(() => this.$refs.panel.querySelector('[data-column] [tabindex="0"]')?.focus());
       },
       onType() {
         this.readInput();
-        if (this.open) this.$nextTick(() => this.scrollToPicked());
+        if (this.open) this.afterShow(() => this.scrollToPicked());
       },
       // Text that names a time reads as the widget writes it when the input is left.
       onTypeDone() {

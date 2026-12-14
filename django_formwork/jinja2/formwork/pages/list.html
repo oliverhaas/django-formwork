@@ -6,9 +6,10 @@
     {% block row %}<td><a class="link" href="{{ object.get_absolute_url() }}">{{ object }}</a></td><td class="text-right tabular-nums">{{ object.size }}</td>{% endblock %}
 
     A "filter_form" in the context renders as a GET form above the table, so the filters land in the URL; the page
-    links keep them. #}
+    links keep them. The "table" block holds the table and the empty state: an editable table puts
+    formset.as_rows(save_url, flush=True) there. #}
 {% block content %}
-<div class="card overflow-hidden border border-base-300 bg-base-100 shadow-sm">
+<div class="card overflow-hidden card-border border-base-300 bg-base-100 shadow-sm">
   {% block toolbar %}
   {% if filter_form %}
   <form method="get" role="search" class="flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-base-300 px-4 py-3 [&_.fieldset]:py-0">
@@ -22,6 +23,7 @@
   </form>
   {% endif %}
   {% endblock %}
+  {% block table %}
   {% if object_list %}
   <div class="overflow-x-auto">
     <table class="table whitespace-nowrap">
@@ -36,9 +38,10 @@
   {% else %}
   {% block empty %}{{ empty_state(_("Nothing here yet")) }}{% endblock %}
   {% endif %}
+  {% endblock %}
   {% if page_obj and page_obj.paginator.count %}
   <div class="flex flex-wrap items-center justify-between gap-3 border-t border-base-300 px-4 py-3">
-    <p class="text-sm text-base-content/60 tabular-nums">
+    <p class="text-sm text-base-content/(--formwork-muted) tabular-nums">
       {{ _("%(start)s–%(end)s of %(total)s", start=page_obj.start_index(), end=page_obj.end_index(), total=page_obj.paginator.count) }}
     </p>
     {{ pagination(page_obj) }}

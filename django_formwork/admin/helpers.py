@@ -25,6 +25,7 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 
 from django_formwork.admin.cells import (
+    Cell,
     annotate_rows,
     cell_for_field,
     cell_for_value,
@@ -36,6 +37,7 @@ from django_formwork.admin.cells import (
 )
 from django_formwork.fields import DisplayField, _DisplayBoundField
 from django_formwork.pagination import page_links
+from django_formwork.widgets._base import file_icon
 from django_formwork.widgets.display import clamp
 
 if TYPE_CHECKING:
@@ -85,6 +87,8 @@ class ReadonlyField:
     contents: SafeString
     help_text: str = ""
     is_readonly: bool = True
+    #: The ``help_display`` of the form that shows the value.
+    help_display: str = "auto"
 
 
 @dataclass
@@ -119,7 +123,10 @@ class AdminField:
 
 @dataclass
 class Fieldset:
-    """A titled group of rows; ``collapse`` in ``classes`` folds it behind its title."""
+    """A titled group of rows.
+
+    ``collapse`` in ``classes`` folds it behind its title, and ``compact`` shows a line per field, the label beside it.
+    """
 
     name: str | StrPromise | None
     rows: list[list[AdminField]]
@@ -129,6 +136,10 @@ class Fieldset:
     @property
     def collapsible(self) -> bool:
         return "collapse" in self.classes
+
+    @property
+    def compact(self) -> bool:
+        return "compact" in self.classes
 
     @property
     def has_errors(self) -> bool:
@@ -143,11 +154,11 @@ def readonly_contents(name: Any, obj: models.Model | None, model_admin: Any) -> 
     """A read-only field's value, linked to the related object's change page where the site has one."""
     empty = model_admin.get_empty_value_display()
     if obj is None:
-        return mark_safe(conditional_escape(empty))  # noqa: S308
+        return _empty(empty)
     try:
         model_field, attr, value = lookup_field(name, obj, model_admin)
     except AttributeError, ValueError, ObjectDoesNotExist:
-        return mark_safe(conditional_escape(empty))  # noqa: S308
+        return _empty(empty)
     if model_field is None:
         boolean = getattr(attr, "boolean", False)
         cell = cell_for_value(value, getattr(attr, "empty_value_display", empty), boolean=boolean)
@@ -157,10 +168,11 @@ def readonly_contents(name: Any, obj: models.Model | None, model_admin: Any) -> 
     if isinstance(model_field, models.ManyToManyField):
         related = list(value.all()) if value is not None else []
         if not related:
-            return mark_safe(conditional_escape(empty))  # noqa: S308
+            return _empty(empty)
         return format_html_join(", ", "{}", ((_related_link(item, model_admin),) for item in related))
-    cell = cell_for_field(value, model_field, empty, obj=obj)
-    if cell["kind"] in {"boolean", "badge"}:
+    # A choice shows as the badge its select shows, in the same color.
+    cell = cell_for_field(value, model_field, empty, obj=obj, colors=model_admin._badge_colors(model_field.name))
+    if cell["kind"] in {"empty", "boolean", "badge"}:
         return mark_safe(html(cell))  # noqa: S308
     if cell["kind"] == "json":
         return format_html(
@@ -168,8 +180,21 @@ def readonly_contents(name: Any, obj: models.Model | None, model_admin: Any) -> 
             cell["text"],
         )
     if cell["kind"] == "file" and cell["url"]:
-        return format_html('<a class="link link-primary" href="{}">{}</a>', cell["url"], cell["text"])
+        # The stored file as ClearableFileInput shows it: the icon of its kind and its name.
+        name = cell["text"].rsplit("/", 1)[-1]
+        return format_html(
+            '<span class="inline-flex max-w-full items-center gap-2 align-top"><i class="icon icon-{} size-4 shrink-0 text-base-content/70" aria-hidden="true"></i>'
+            '<a class="link min-w-0 truncate" href="{}">{}</a></span>',
+            file_icon(name),
+            cell["url"],
+            name,
+        )
     return mark_safe(conditional_escape(display_for_field(value, model_field, empty)))  # noqa: S308
+
+
+def _empty(text: str) -> SafeString:
+    """The empty value display, dimmed as the list dims it."""
+    return list_html(Cell(kind="empty", text=text, color="", url=""))
 
 
 def _related_link(obj: models.Model, model_admin: Any) -> SafeString:
@@ -283,16 +308,20 @@ def _rows(
     model_admin: Any,
 ) -> list[list[AdminField]]:
     rows = []
+    help_display = getattr(form, "help_display", "auto")
     for line in fields:
         names = line if isinstance(line, list | tuple) else (line,)
         row = []
         for name in names:
             if isinstance(form.fields.get(field_name(name)), DisplayField):
-                row.append(AdminField(readonly=_shown(form[field_name(name)], model_admin)))
+                shown = _shown(form[field_name(name)], model_admin)
             elif name in readonly or name not in form.fields:
-                row.append(AdminField(readonly=readonly_field(name, obj, model_admin, form._meta.model)))
+                shown = readonly_field(name, obj, model_admin, form._meta.model)
             else:
                 row.append(AdminField(field=form[name]))
+                continue
+            shown.help_display = help_display
+            row.append(AdminField(readonly=shown))
         rows.append(row)
     return rows
 

@@ -222,15 +222,6 @@ def test_scroll_sync():
 
 
 @pytest.mark.unit
-def test_no_input_handler_clears_highlights():
-    """Highlights are only updated by htmx response, not an @input handler."""
-    widget = ValidatedTextarea(validate_url="/validate/")
-    soup = render_widget(widget, name="content", attrs={"id": "id_content"})
-    textarea = soup.find("textarea")
-    assert not textarea.has_attr("@input")
-
-
-@pytest.mark.unit
 def test_no_htmx_without_validate_url():
     """Without validate_url, no hx-post attribute is rendered."""
     widget = ValidatedTextarea()

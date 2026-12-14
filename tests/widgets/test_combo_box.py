@@ -11,6 +11,7 @@ from django.utils.safestring import mark_safe
 from django_formwork import ChoiceLabel
 from django_formwork.forms import FormworkForm
 from django_formwork.widgets import ComboBox, ComboBoxMultiple
+from tests.e2e.conftest import _navigate
 
 from .conftest import open_combo_box, render_form, render_widget, server_widget, submit
 
@@ -1249,6 +1250,61 @@ def test_combo_box_list_grows_back_when_the_typed_text_goes(combobox_page):
 
 
 @pytest.mark.e2e
+@pytest.mark.parametrize(
+    ("name", "typed", "gutter"), [("food_grouped", "Pizza", "stable"), ("language_single", "Go", "auto")]
+)
+def test_combo_box_reserves_the_gutter_of_a_list_that_scrolls(combobox_page, name, typed, gutter):
+    """A list that opens filtered keeps the gutter it scrolls with unfiltered, so its rows keep their width."""
+    from playwright.sync_api import expect
+
+    inp = combobox_page.locator(f"#id_{name}")
+    panel = combobox_page.locator(f"#id_{name}_wrapper [x-ref=panel]")
+    inp.fill(typed)
+    combobox_page.locator("#id_language_icons").focus()
+    expect(panel).to_be_hidden()
+    inp.focus()
+    expect(panel.locator("button[data-value]:visible")).to_have_count(1)
+    expect(panel).to_have_css("scrollbar-gutter", gutter)
+
+
+@pytest.mark.e2e
+def test_combo_box_reserves_the_gutter_of_a_list_that_the_room_below_cuts_short(combobox_page):
+    """A list under the height cap still scrolls when the room below caps it lower, so it keeps a gutter too."""
+    from playwright.sync_api import expect
+
+    inp = combobox_page.locator("#id_language_single")
+    panel = combobox_page.locator("#id_language_single_wrapper [x-ref=panel]")
+    inp.fill("Go")
+    combobox_page.locator("#id_language_icons").focus()
+    expect(panel).to_be_hidden()
+    combobox_page.evaluate("""() => {
+        document.body.style.paddingBlock = '100vh';
+        const input = document.querySelector('#id_language_single');
+        window.scrollBy(0, input.getBoundingClientRect().bottom - window.innerHeight + 140);
+    }""")
+    inp.focus()
+    expect(panel.locator("button[data-value]:visible")).to_have_count(1)
+    expect(panel).to_have_css("scrollbar-gutter", "stable")
+    inp.fill("")
+    expect(panel.locator("button[data-value]:visible")).to_have_count(6)
+    assert panel.evaluate("el => el.scrollHeight > el.clientHeight")
+
+
+@pytest.mark.e2e
+def test_combo_box_places_a_list_that_shows_after_the_open(page, live_server):
+    """x-show can show the panel a frame after the open places it; the placement waits for the panel's box."""
+    from playwright.sync_api import expect
+
+    page.add_init_script("window.requestAnimationFrame = (callback) => setTimeout(callback, 50);")
+    _navigate(page, live_server, "/combobox/")
+    panel = page.locator("#id_food_grouped_wrapper [x-ref=panel]")
+    page.locator("#id_food_grouped").focus()
+    expect(panel).to_be_visible()
+    expect(panel).to_have_css("scrollbar-gutter", "stable")
+    assert panel.evaluate("el => el.style.width") == panel.evaluate("el => `${el.offsetWidth}px`")
+
+
+@pytest.mark.e2e
 def test_combo_box_multiple_chip_shows_the_icon_of_its_suggestion(combobox_page):
     """A picked suggestion's chip shows its icon; a typed value without a suggestion has none."""
     from playwright.sync_api import expect
@@ -1260,6 +1316,28 @@ def test_combo_box_multiple_chip_shows_the_icon_of_its_suggestion(combobox_page)
     inp.press_sequentially("Haskell,")
     expect(combo.locator("[data-chip]")).to_have_text(["\U0001f40dPython", "Haskell"])
     expect(combo.locator("[data-chip] [data-icon]")).to_have_count(1)
+
+
+@pytest.mark.e2e
+def test_combo_box_shows_a_long_picked_label_on_one_line(morph_page):
+    """The label beside the icon of a long pick stays on one line, clipped inside the input, and shows whole on hover."""
+    from playwright.sync_api import expect
+
+    label = " ".join(["A language with a name far longer than the input"] * 3)
+
+    class LongLabelForm(FormworkForm):
+        language = forms.CharField(widget=ComboBox(suggestions=[ChoiceLabel(label, icon="\U0001f40d")]), required=False)
+
+    morph_page.open(LongLabelForm, data={"language": label})
+    text = morph_page.form.locator(".combobox-display > span:last-child")
+    expect(text).to_have_text(label)
+    expect(text).to_be_visible()
+    fit = text.evaluate("""el => ({
+        clipped: el.scrollWidth > el.clientWidth,
+        inside: el.offsetHeight <= el.parentElement.clientHeight,
+    })""")
+    assert fit == {"clipped": True, "inside": True}
+    expect(text).to_have_attribute("title", label)
 
 
 # ─── Level 6: E2e error flow ─────────────────────────────────────────────

@@ -221,7 +221,7 @@ document.addEventListener("alpine:init", () => {
       onInputDown(event) {
         event.preventDefault();
         this.show();
-        this.$nextTick(() => this.$refs.panel.querySelector('[tabindex="0"]')?.focus());
+        this.afterShow(() => this.$refs.panel.querySelector('[tabindex="0"]')?.focus());
       },
       // A press in the panel leaves the focus in the input, so typing goes
       // on. The bars take it, so their arrow keys work.

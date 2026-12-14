@@ -11,7 +11,7 @@ from django.utils.datastructures import MultiValueDict
 from django_formwork.forms import FormworkForm
 from django_formwork.widgets import ClearableFileInput
 
-from .conftest import render_form, render_widget, submit
+from .conftest import file_name_fits, render_form, render_widget, submit
 
 
 class _StoredFile:
@@ -296,6 +296,24 @@ def test_formwork_clearable_file_input_pick_shows_name_size_and_type_icon(upload
     uploads_page.locator("#id_document_remove").click()
     expect(row.get_by_text("No file chosen")).to_be_visible()
     assert inp.evaluate("el => el.files.length") == 0
+
+
+@pytest.mark.e2e
+def test_formwork_clearable_file_input_truncates_a_long_name_in_its_middle(uploads_page):
+    """A long file name loses characters before its extension, with no gap at the ellipsis; the field keeps its width."""
+    from playwright.sync_api import expect
+
+    row = uploads_page.locator("#id_document_picker")
+    width = row.evaluate("el => el.offsetWidth")
+    name = "quarterly-report-" * 8 + "2026-12-01.pdf"
+    uploads_page.locator('input[name="document"]').set_input_files(
+        [{"name": name, "mimeType": "application/pdf", "buffer": b"formwork"}]
+    )
+    expect(row.get_by_title(name)).to_be_visible()
+    assert row.evaluate("el => el.offsetWidth") == width
+    fits = file_name_fits(row)
+    assert {(fit["tail"].endswith(".pdf"), fit["cut"], fit["inside"]) for fit in fits} == {(True, True, True)}
+    assert max(fit["gap"] for fit in fits) < 1
 
 
 @pytest.mark.e2e

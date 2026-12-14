@@ -370,7 +370,9 @@ def test_a_required_column_has_the_asterisk_and_help_text_shows_in_the_header():
 
     assert code.find(string="*") is not None
     assert label.find(string="*") is None
-    assert label.find(attrs={"data-tip": "Shown in lists"}) is not None
+    tip = label.select_one(".formwork-help-tip > .tooltip-content")
+    assert (tip.get_text(), tip["aria-hidden"]) == ("Shown in lists", "true")
+    assert label["aria-describedby"] == tip["id"]
 
 
 def test_an_invalid_row_keeps_its_changed_marks_and_describes_the_error():

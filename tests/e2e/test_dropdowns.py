@@ -83,6 +83,30 @@ def test_attribute_search_swaps_in_rows_beyond_the_seeded_page(dropdowns_page):
     expect(rows.filter(has_text="Singapore")).to_have_count(1)
 
 
+@pytest.mark.parametrize(("name", "gutter"), [("brand", "auto"), ("city", "stable"), ("cities", "stable")])
+def test_a_list_that_scrolls_reserves_its_scrollbar_gutter(dropdowns_page, name, gutter):
+    """Rows and search keep their width whether the results scroll or not."""
+    panel = _open(dropdowns_page, f"id_{name}")
+    expect(panel).to_have_css("scrollbar-gutter", gutter)
+
+
+@pytest.mark.parametrize("name", ["country_many", "city_grouped"])
+def test_keyboard_scrolls_the_row_and_its_heading_clear_of_the_search(select_page, name):
+    """Down from the last row wraps to the first, which shows below the sticky search with its group heading."""
+    panel = _open(select_page, f"id_{name}")
+    panel.evaluate("el => { el.style.maxHeight = '9rem'; }")
+    search = panel.locator("input[type=search]")
+    search.press("ArrowUp")
+    search.press("ArrowDown")
+    expect(panel.locator("li.highlighted")).to_have_count(1)
+    covered = panel.evaluate("""el => {
+        const searchBottom = el.querySelector('.sticky').getBoundingClientRect().bottom;
+        const shown = [el.querySelector('li.highlighted'), el.querySelector('li[data-group]')].filter(Boolean);
+        return shown.map(row => searchBottom - row.getBoundingClientRect().top);
+    }""")
+    assert max(covered) <= 0
+
+
 def test_load_more_error_shows_the_alert(dropdowns_page):
     """A failed "Load more" swaps nothing and says so, like a failed search."""
     dropdowns_page.route("**offset=20**", lambda route: route.fulfill(status=500, body="boom"))

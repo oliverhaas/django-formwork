@@ -369,7 +369,7 @@ const calendarData = () => ({
   },
 
   focusGrid() {
-    this.$nextTick(() => this.$refs.panel?.querySelector(`[data-date="${this.tabIso}"]`)?.focus());
+    this.afterShow(() => this.$refs.panel.querySelector(`[data-date="${this.tabIso}"]`)?.focus());
   },
 
   moveFocus(date) {
@@ -443,7 +443,7 @@ const calendarData = () => ({
   },
 
   focusView() {
-    this.$nextTick(() => this.$refs.panel?.querySelector(`.calendar-${this.view} .calendar-selected`)?.focus());
+    this.afterShow(() => this.$refs.panel.querySelector(`.calendar-${this.view} .calendar-selected`)?.focus());
   },
 
   get monthNames() {

@@ -4,7 +4,7 @@ from django import template
 from django.templatetags.static import static
 from django.utils.html import format_html, format_html_join
 
-from django_formwork._cdn import ALPINE_SCRIPT, HTMX_SCRIPTS
+from django_formwork._cdn import ALPINE_SCRIPT, HTMX_SCRIPTS, script_url
 
 register = template.Library()
 
@@ -74,8 +74,8 @@ def formwork_head(*stylesheets: str) -> str:
     links = format_html_join(
         "\n", '<link rel="stylesheet" href="{}">', ((href if "//" in href else static(href),) for href in stylesheets)
     )
-    htmx = format_html_join("\n", '<script src="{}"></script>', ((src,) for src in HTMX_SCRIPTS))
-    alpine = format_html('<script defer src="{}"></script>', ALPINE_SCRIPT)
+    htmx = format_html_join("\n", '<script src="{}"></script>', ((script_url(src),) for src in HTMX_SCRIPTS))
+    alpine = format_html('<script defer src="{}"></script>', script_url(ALPINE_SCRIPT))
     return format_html_join("\n", "{}", ((part,) for part in (links, htmx, formwork_js(), alpine) if part))
 
 

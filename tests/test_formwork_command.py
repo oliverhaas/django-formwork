@@ -36,7 +36,7 @@ def test_install_writes_css_into_first_staticfiles_dir(iconx_calls, settings, tm
 
     expected = str(tmp_path / "assets" / "iconx" / "icons.css")
     assert iconx_calls == [
-        ("iconx", "add", "lucide", "--no-generate"),
+        ("iconx", "add", "lucide", "--version", formwork_command.LUCIDE_VERSION, "--no-generate"),
         ("iconx", "generate", "--output", expected),
     ]
     assert expected in stdout.getvalue()
@@ -94,7 +94,7 @@ def test_install_output_option_overrides_css_location(iconx_calls, settings, tmp
 
     expected = str(tmp_path / "custom" / "iconx" / "icons.css")
     assert iconx_calls == [
-        ("iconx", "add", "lucide", "--no-generate"),
+        ("iconx", "add", "lucide", "--version", formwork_command.LUCIDE_VERSION, "--no-generate"),
         ("iconx", "generate", "--output", expected),
     ]
     assert expected in stdout.getvalue()

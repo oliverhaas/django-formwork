@@ -1,0 +1,11 @@
+{#- A line of the compact layout: the field's label, and beside it the rest of its field group. as_compact() renders
+    a line per field, as does an admin fieldset with "compact" in its classes. The help text is a tooltip on the
+    label, so a line keeps its height, unless the form's help_display is "inline". -#}
+{% from "formwork/forms/help_tip.html" import help_tip -%}
+{% if field.is_hidden %}{{ field }}{% else %}{% set label_elsewhere = true %}{% set links_elsewhere = true %}{% set help_elsewhere = field.help_text and field.form.help_display != "inline" %}
+{%- macro compact_label() %}{% if field.label %}<label{% if field.auto_id %} id="{{ field.auto_id }}_label"{% endif %}{% if field.id_for_label %} for="{{ field.id_for_label }}"{% endif %}>{{ field.label }}{% if field.is_mandatory and not field.field.disabled %} <span class="text-error" aria-hidden="true">*</span>{% endif %}</label>{% endif %}{% endmacro %}
+<div class="formwork-compact-row" data-field="{{ field.name }}"{% if field.field.disabled %} data-disabled{% endif %}>
+  <div class="formwork-compact-label">{% if help_elsewhere %}{% call help_tip(field.help_text, field.auto_id ~ "_helptext" if field.auto_id) %}{{ compact_label() }}{% endcall %}{% else %}{{ compact_label() }}{% endif %}{% with links = field.label_links %}{% if links %}<span class="formwork-label-links">{{ links }}</span>{% endif %}{% endwith %}</div>
+  <div class="formwork-compact-value">{% include "formwork/forms/field.html" %}</div>
+</div>
+{% endif %}

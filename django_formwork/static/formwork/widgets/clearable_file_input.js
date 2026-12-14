@@ -10,6 +10,7 @@ document.addEventListener("alpine:init", () => {
 
       init() {
         this.cleared = Boolean(this.$refs.clear?.checked);
+        this.watchNames();
       },
 
       get stored() {
@@ -39,7 +40,7 @@ document.addEventListener("alpine:init", () => {
       },
 
       get storedClass() {
-        return { "line-through text-base-content/50": this.cleared };
+        return { "line-through text-base-content/(--formwork-muted)": this.cleared };
       },
 
       get rowClass() {
@@ -48,10 +49,6 @@ document.addEventListener("alpine:init", () => {
 
       get size() {
         return formatSize(this.files.reduce((total, file) => total + file.size, 0));
-      },
-
-      get names() {
-        return this.files.map((file) => file.name).join(", ");
       },
 
       remove() {

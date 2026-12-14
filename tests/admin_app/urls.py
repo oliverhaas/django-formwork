@@ -1,4 +1,3 @@
-from django.templatetags.static import static
 from django.urls import include, path
 
 from django_formwork.admin import AdminSite, site
@@ -20,10 +19,6 @@ class SupportSite(AdminSite):
 support_site = SupportSite(name="support")
 support_site.register(Item, ItemAdmin)
 support_site.register(Category, CategoryAdmin)
-
-for admin_site in (site, support_site):
-    admin_site.scripts = ("htmx/htmx.min.js", "htmx/ext/hx-alpine-compat.min.js", "htmx/ext/hx-preload.min.js")
-    admin_site.alpine_script = static("alpinejs/cdn.min.js")
 
 urlpatterns = [
     path("__formwork__/", include("django_formwork.urls")),

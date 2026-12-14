@@ -138,7 +138,8 @@ width, so the numbers in a column line up. To use another face, set
 ### 5. Scripts
 
 The site loads htmx 4, its Alpine bridge, its preload extension and Alpine.js from a
-CDN. To serve them yourself, override `scripts` (htmx and its extensions) and
+CDN. `FORMWORK_LOCAL_SCRIPTS = True` loads the same builds from formwork's static
+files instead. To load other builds, override `scripts` (htmx and its extensions) and
 `alpine_script` on your site class.
 
 ## The site
@@ -150,10 +151,10 @@ changes the module name). Attributes of `AdminSite` that Django's site does not 
 | Attribute | Default | Description |
 |---|---|---|
 | `stylesheets` | `("formwork/formwork-dist.css",)` | Static paths of the built CSS. |
-| `scripts` | htmx 4, `hx-alpine-compat` and `hx-preload` | Scripts loaded before the admin's own. |
-| `alpine_script` | Alpine.js 3.17 | Loaded last, with `defer`. |
+| `scripts` | htmx 4, `hx-alpine-compat` and `hx-preload` | Static paths or URLs of the scripts loaded before the admin's own. |
+| `alpine_script` | Alpine.js 3.17 | URL of Alpine.js, loaded last with `defer`. |
 | `favicon` | `"formwork_admin/favicon.svg"` | Static path or URL of the icon in the browser tab. `None` links no icon. |
-| `themes` | `("light", "dark")` | The DaisyUI themes the theme menu offers. The first is the default. |
+| `themes` | `("light", "dark")` | The light and the dark theme. The theme menu's Light and Dark show them, and System picks one by the browser's color scheme. |
 | `history` | `ModelHistory()` | Where the history goes; see [History](#history). |
 
 `site_title`, `site_header`, `index_title`, `site_url`, `empty_value_display`,
@@ -294,8 +295,36 @@ class EventAdmin(admin.ModelAdmin):
 for the rest, in its list column and as a read-only field. The column wraps its text up
 to those lines. The history list cuts its Changes column this way.
 
+A read-only field shows its value as the list does. A choice is a badge in the color
+that `list_badges` gives it, the same badge as the field's select shows. A file is the
+icon of its kind and its name, linked to the file. An empty value is a dimmed `-`. An
+inline takes the `list_badges` of its model's admin.
+
+#### Fieldset classes
+
+With `"collapse"` in its `classes`, a fieldset folds behind its title, and starts open
+when one of its fields has an error. With `"compact"`, it lists
+its fields one per line, with the label beside the field. This suits a model with many
+fields that are read more often than changed:
+
+```python
+fieldsets = [
+    (None, {"fields": ["title", "department", "status"]}),
+    ("Details", {"fields": ["salary_min", "salary_max", "currency", "opened_on"], "classes": ["compact"]}),
+]
+```
+
+In a compact fieldset, a field shows its box only under the pointer or with the focus, as
+in [editable columns](#editable-columns). A changed field and a field with an error keep
+their box. A help text shows as an info icon after the label, with the text in a tooltip.
+The Edit and Add links of a relation show as icons at the end of its label. A
+fieldset wide enough for two lines side by side fills two columns. The fieldsets of a
+`StackedInline` take `"compact"` too.
+
 After a failed save, each field error shows under its field, as in Django's admin. A
-`form` whose `Meta.error_display` is set keeps that display.
+`form` whose `Meta.error_display` is set keeps that display. A `form` whose
+[`Meta.help_display`](forms.md#help_display) is set shows its help texts that way in every
+fieldset, the help texts of read-only values included.
 
 On the change page, a field whose value differs from the saved object gets the accent
 color, in the inlines as well, so the changes are plain to see before the save. After a
@@ -447,7 +476,9 @@ a POST checks for `_refresh` first.
 The filter bar is a django-filter `FilterSet` that the admin builds from `list_filter`.
 An entry can be:
 
-- a field name. Choices, booleans and relations get a dropdown, dates a range picker.
+- a field name. Choices, booleans, relations and plain fields get a dropdown (plain
+  fields list their distinct values, with an entry under the admin's
+  `empty_value_display` when empty rows exist), dates a range picker.
   Its calendar has the ranges of Django's date filter: Today, Past 7 days, This month
   and This year. A nullable date adds No date and Has date.
 - a `SimpleListFilter` subclass, as in Django.
@@ -500,6 +531,7 @@ both admins:
 | Relations | `owner__id__exact=3`, `owner__isnull=True` |
 | Dates | `created__gte=2026-01-01&created__lt=2026-02-01`, `created__isnull=True` |
 | `EmptyFieldListFilter` | `website__isempty=1` |
+| Plain fields | `country=DE`, `country__isnull=True` |
 | `SimpleListFilter` | its `parameter_name` |
 
 A date filter also reads `__lte` and the `__year`, `__month` and `__day` of
@@ -539,6 +571,11 @@ and no header shows a sort, as in Django. The `o` parameter numbers the columns 
 does, so a sorted link opens the same order in both admins. `o=2.-1` sorts by column 2,
 then by column 1 descending. While the list has actions, the checkbox is column 0. A
 column outside `sortable_by` is left out of the sort.
+
+A header shows the field's help text as an info icon, with the text in a tooltip below the
+header. The tooltip opens under the pointer and while the sort link has the focus. A screen
+reader reads the help text as the description of the sort link, or of the header when the
+column does not sort.
 
 When the columns of `list_display` do not fit the width of the list, the list hides
 columns from the right and shows a "+N" button at the end of the header. The checkbox,
@@ -1172,7 +1209,7 @@ class AuthorAdmin(admin.ModelAdmin):
 
 {% block content %}
 {{ m.page_header(title, icon_name=model_admin.get_icon()) }}
-<div class="card border border-base-300 bg-base-100 p-6">{{ count }} authors</div>
+<div class="card card-border border-base-300 bg-base-100 p-6">{{ count }} authors</div>
 {% endblock %}
 ```
 

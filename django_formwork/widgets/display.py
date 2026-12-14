@@ -69,7 +69,10 @@ class Display(_FormworkTemplatesMixin, forms.Widget):
         else:
             values = [value]
         widget = context["widget"]
-        widget["items"] = [item if isinstance(item, ChoiceLabel) else ChoiceLabel(str(item)) for item in values]
+        widget["items"] = [
+            item if isinstance(item, ChoiceLabel) else ChoiceLabel(str(localize(template_localtime(item))))
+            for item in values
+        ]
         widget["badges"] = self.badges
         widget["max_lines"] = self.max_lines
         # A <div> takes no form attributes, so the template reads only these two.

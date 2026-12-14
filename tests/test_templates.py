@@ -1,17 +1,22 @@
 import json
 import re
+from datetime import UTC, datetime
 
 import jinja2
 import pytest
 from bs4 import BeautifulSoup
 from django import forms
+from django.core.exceptions import ImproperlyConfigured
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template import Context, Template
+from django.test import override_settings
 from django.utils.html import format_html
 
+from django_formwork._cdn import ALPINE_SCRIPT, HTMX_SCRIPTS
+from django_formwork.fields import DisplayField
 from django_formwork.forms import FormworkForm
 from django_formwork.renderers import FormworkRenderer, engine
-from django_formwork.widgets import Select
+from django_formwork.widgets import Select, ToggleInput
 
 
 def render_html(form):
@@ -534,6 +539,31 @@ def test_formwork_head_links_the_stylesheets_then_loads_htmx_formwork_and_alpine
     assert (scripts[2].get("type"), scripts[3].has_attr("defer")) == ("module", True)
 
 
+@pytest.mark.parametrize(
+    ("local_scripts", "srcs"),
+    [
+        (False, [*HTMX_SCRIPTS, "/static/formwork/formwork.js", ALPINE_SCRIPT]),
+        (
+            True,
+            [
+                "/static/formwork/vendor/htmx/htmx.min.js",
+                "/static/formwork/vendor/htmx/ext/hx-alpine-compat.min.js",
+                "/static/formwork/formwork.js",
+                "/static/formwork/vendor/alpinejs/cdn.min.js",
+            ],
+        ),
+    ],
+)
+def test_formwork_head_loads_htmx_and_alpine_from_formworks_static_files_with_local_scripts(
+    settings, local_scripts, srcs
+):
+    settings.FORMWORK_LOCAL_SCRIPTS = local_scripts
+
+    html = Template("{% load formwork %}{% formwork_head %}").render(Context())
+
+    assert [script["src"] for script in BeautifulSoup(html, "html.parser").find_all("script")] == srcs
+
+
 class _ChangedForm(FormworkForm):
     name = forms.CharField(initial="Ada")
     city = forms.CharField(initial="Oslo")
@@ -597,7 +627,7 @@ def test_a_widget_puts_its_label_links_in_the_label_row_outside_the_label(widget
         venue = forms.ChoiceField(choices=[("hall", "Hall")], widget=type("Linked", (_LabelLinks, widget), {}))
 
     fieldset = BeautifulSoup(str(F(initial={"venue": "hall"})["venue"].as_field_group()), "html.parser").find(
-        "fieldset"
+        "fieldset",
     )
 
     assert [a["href"] for a in fieldset.select(":scope > .formwork-label-links a")] == ["/venue/hall/"]
@@ -676,6 +706,148 @@ def test_as_table_puts_the_label_in_the_row_header_and_the_field_group_beside_it
     assert level.select_one("th label")["id"] == "id_level_label"
     assert level.select_one("td fieldset")["aria-labelledby"] == "id_level_label"
     assert level.select("td legend") == []
+
+
+class _CompactForm(FormworkForm):
+    name = forms.CharField()
+    level = forms.ChoiceField(choices=[("junior", "Junior"), ("senior", "Senior")], widget=forms.RadioSelect)
+    code = forms.CharField(disabled=True, initial="X-1")
+    seats = DisplayField(initial=12)
+    token = forms.CharField(widget=forms.HiddenInput, required=False)
+
+    def clean(self):
+        raise forms.ValidationError("Check the fields below.")
+
+
+def test_as_compact_puts_each_label_beside_its_field_group():
+    soup = BeautifulSoup(str(_CompactForm(data={"name": ""}).as_compact()), "html.parser")
+
+    rows = soup.select(".formwork-compact-row")
+    name, level, _code, seats = rows
+
+    assert [row["data-field"] for row in rows] == ["name", "level", "code", "seats"]
+    assert soup.select_one(".alert-error[role=alert]").get_text(strip=True) == "Check the fields below."
+    assert len(soup.select("input[name=token]")) == 1
+    assert soup.select(".formwork-compact-row input[name=token]") == []
+    label = name.select_one(".formwork-compact-label label")
+    assert (label["for"], label["id"]) == ("id_name", "id_name_label")
+    assert label.select_one(".text-error").get_text() == "*"
+    assert name.select(".formwork-compact-value label, .formwork-compact-value legend") == []
+    assert name.select_one(".formwork-compact-value fieldset#id_name_field input[name=name]") is not None
+    assert level.select(".formwork-compact-value legend") == []
+    assert level.select_one(".formwork-compact-value fieldset")["aria-labelledby"] == "id_level_label"
+    assert seats.select_one(".formwork-compact-value").get_text(strip=True) == "12"
+
+
+@override_settings(TIME_ZONE="Europe/Berlin", LANGUAGE_CODE="en-us")
+def test_a_display_field_shows_a_moment_in_the_local_time_and_format():
+    class F(FormworkForm):
+        added = DisplayField(initial=datetime(2025, 8, 19, 17, 10, tzinfo=UTC))
+
+    soup = BeautifulSoup(str(F()["added"]), "html.parser")
+
+    assert soup.select_one(".formwork-display").get_text(strip=True) == "Aug. 19, 2025, 7:10 p.m."
+
+
+def test_a_disabled_field_of_a_compact_form_marks_its_row_and_shows_no_required_mark():
+    soup = BeautifulSoup(str(_CompactForm().as_compact()), "html.parser")
+
+    code = soup.select_one(".formwork-compact-row[data-field=code]")
+
+    assert code.has_attr("data-disabled")
+    assert code.select(".formwork-compact-label .text-error") == []
+    assert not soup.select_one(".formwork-compact-row[data-field=name]").has_attr("data-disabled")
+
+
+def test_a_compact_row_shows_the_label_links_once_in_the_label_column():
+    class F(FormworkForm):
+        venue = forms.ChoiceField(choices=[("hall", "Hall")], widget=type("Linked", (_LabelLinks, Select), {}))
+
+    row = BeautifulSoup(str(F(initial={"venue": "hall"}).as_compact()), "html.parser").select_one(
+        ".formwork-compact-row",
+    )
+
+    assert [a["href"] for a in row.select("a")] == ["/venue/hall/"]
+    assert row.select_one(".formwork-compact-label > .formwork-label-links a") is not None
+
+
+def test_a_compact_row_shows_the_help_text_as_a_tooltip_on_the_label_and_an_error_as_a_tooltip():
+    class F(FormworkForm):
+        vat_id = forms.CharField(help_text="As on the invoice.")
+
+    row = BeautifulSoup(str(F(data={"vat_id": ""}).as_compact()), "html.parser").select_one(".formwork-compact-row")
+
+    tip = row.select_one(".formwork-compact-label .tooltip-content[role=tooltip]")
+    assert (tip["id"], tip.get_text()) == ("id_vat_id_helptext", "As on the invoice.")
+    assert len(row.select("#id_vat_id_helptext")) == 1
+    assert "id_vat_id_helptext" in row.select_one("input[name=vat_id]")["aria-describedby"].split()
+    assert row.select(".formwork-compact-value details") == []
+    assert row.select_one(".formwork-compact-value .tooltip-error .formwork-errors").get_text(strip=True) == (
+        "This field is required."
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "control", "name"),
+    [
+        (forms.CharField(required=False, help_text="As on the invoice."), "input[name=f]", "label[for=id_f]"),
+        (
+            forms.ChoiceField(
+                choices=[("a", "A")],
+                widget=forms.RadioSelect,
+                required=False,
+                help_text="As on the invoice.",
+            ),
+            "fieldset#id_f_field",
+            "fieldset[aria-labelledby=id_f_label] #id_f_label",
+        ),
+        (
+            forms.BooleanField(required=False, widget=ToggleInput, help_text="As on the invoice."),
+            "input[name=f]",
+            "label[for=id_f]",
+        ),
+    ],
+    ids=["label", "legend", "toggle"],
+)
+def test_help_display_tooltip_shows_the_help_text_on_the_label_and_keeps_it_out_of_the_name(field, control, name):
+    form_class = type("F", (FormworkForm,), {"f": field})
+
+    soup = BeautifulSoup(str(form_class(help_display="tooltip").as_div()), "html.parser")
+
+    tip = soup.select_one(".formwork-help-tip > .tooltip-content[role=tooltip]")
+    assert (tip["id"], tip.get_text()) == ("id_f_helptext", "As on the invoice.")
+    assert len(soup.select("#id_f_helptext")) == 1
+    assert soup.select("details") == []
+    assert "id_f_helptext" in soup.select_one(control)["aria-describedby"].split()
+    assert soup.select_one(name).get_text(strip=True) == "F"
+
+
+def test_help_display_inline_keeps_the_help_text_under_the_field_of_a_compact_form():
+    class F(FormworkForm):
+        vat_id = forms.CharField(help_text="As on the invoice.")
+
+    row = BeautifulSoup(str(F(help_display="inline").as_compact()), "html.parser").select_one(".formwork-compact-row")
+
+    assert row.select(".formwork-help-tip") == []
+    assert row.select_one(".formwork-compact-value details #id_vat_id_helptext").get_text() == "As on the invoice."
+
+
+def test_help_display_tooltip_shows_the_help_text_on_the_row_header_of_a_table_form():
+    class F(FormworkForm):
+        vat_id = forms.CharField(help_text="As on the invoice.")
+
+    soup = BeautifulSoup(str(F(help_display="tooltip").as_table()), "html.parser")
+
+    assert soup.select_one("th .tooltip-content#id_vat_id_helptext").get_text() == "As on the invoice."
+    assert soup.select("td details") == []
+
+
+def test_an_unknown_help_display_fails_when_python_creates_the_form_class():
+    with pytest.raises(ImproperlyConfigured, match="help_display"):
+
+        class F(FormworkForm):
+            class Meta:
+                help_display = "popover"
 
 
 class _ControlForm(FormworkForm):

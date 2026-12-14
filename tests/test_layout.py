@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -14,7 +15,7 @@ from django.core.paginator import Paginator
 from django.http import HttpResponse
 from django.template import engines
 from django.template.loader import render_to_string
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
 from django.urls import path
 
 from django_formwork.forms import FormworkForm
@@ -24,9 +25,14 @@ def _view(request):
     return HttpResponse()
 
 
+def _base_page(request):
+    return HttpResponse(render_to_string("formwork/base.html", request=request))
+
+
 urlpatterns = [
     path("projects/", _view, name="project-list"),
     path("logout/", _view, name="logout"),
+    path("page/", _base_page),
 ]
 
 
@@ -137,6 +143,34 @@ def test_page_with_full_width_sections_replaces_the_main_column(rf):
     assert [main.get_text(strip=True) for main in BeautifulSoup(html, "html.parser").select("main")] == ["Hero"]
 
 
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("setting", "context", "pair"),
+    [
+        (None, {}, ["light", "dark"]),
+        (("cupcake", "coffee"), {}, ["cupcake", "coffee"]),
+        (("cupcake", "coffee"), {"theme_pair": ("nord", "dim")}, ["nord", "dim"]),
+    ],
+)
+def test_base_page_names_the_light_and_the_dark_theme_of_its_menu(rf, settings, setting, context, pair):
+    """FORMWORK_THEMES names the pair, and a page's theme_pair, as a context processor gives it per site, wins."""
+    if setting:
+        settings.FORMWORK_THEMES = setting
+    html = engines["jinja2"].from_string('{% extends "formwork/base.html" %}').render(context, rf.get("/"))
+    root = BeautifulSoup(html, "html.parser").html
+    assert [root["data-light-theme"], root["data-dark-theme"]] == pair
+
+
+@pytest.mark.integration
+def test_base_page_gives_its_htmx_requests_the_csrf_token(settings):
+    settings.ROOT_URLCONF = __name__
+    settings.MIDDLEWARE = [*settings.MIDDLEWARE, "django.middleware.csrf.CsrfViewMiddleware"]
+    client = Client(enforce_csrf_checks=True)
+    body = BeautifulSoup(client.get("/page/").content, "html.parser").body
+    headers = json.loads(body["hx-headers:inherited"])
+    assert [client.post("/projects/").status_code, client.post("/projects/", headers=headers).status_code] == [403, 200]
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize(("objects", "cells", "empty"), [(["Oak", "Ash"], ["Oak", "Ash"], False), ([], [], True)])
 def test_list_shell_shows_a_row_per_object_or_the_empty_state(rf, objects, cells, empty):
@@ -151,6 +185,19 @@ def test_list_shell_offers_clear_while_a_filter_is_on(rf, data, clear):
     request = rf.get("/projects/", data or {})
     soup = _page("formwork/pages/list.html", {"filter_form": ProjectFilter(data), "object_list": []}, request)
     assert (soup.select_one("form[role=search] a") is not None) is clear
+
+
+@pytest.mark.integration
+def test_list_shell_puts_the_table_block_between_the_filters_and_the_pages(rf):
+    source = '{% extends "formwork/pages/list.html" %}{% block table %}<table id="rows"></table>{% endblock %}'
+    context = {
+        "filter_form": ProjectFilter({"q": "oak"}),
+        "object_list": [],
+        "page_obj": Paginator(range(30), 10).page(2),
+    }
+    html = engines["jinja2"].from_string(source).render(context, rf.get("/projects/", {"q": "oak", "page": "2"}))
+    card = BeautifulSoup(html, "html.parser").select_one("main .card")
+    assert [child.name for child in card.find_all(recursive=False)] == ["form", "table", "div"]
 
 
 @pytest.mark.integration

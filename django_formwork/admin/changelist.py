@@ -606,6 +606,7 @@ class ChangeList:
                 "priority": None,
                 "numeric": self.is_numeric(entry),
                 "linked": entry in self.links,
+                "help_text": bound_field.help_text,
                 # A boxed widget sets its value in from the cell's edge, and the header lines up with the value.
                 "indent": editable
                 and getattr(bound_field.field.widget, "input_type", None) not in {"checkbox", "radio"},

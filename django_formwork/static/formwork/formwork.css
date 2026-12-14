@@ -31,6 +31,34 @@
   themes: all;
 }
 
+/* Tailwind's lines and shadows take the DaisyUI theme's tokens, as DaisyUI's own components do: a bare
+   border, divide or ring is --border wide, and every shadow fades with --depth, so a flat theme (depth 0)
+   has none. A width, a shadow color or an opacity in the class (border-2, shadow-black/5, shadow-lg/20) is
+   used as written. */
+@theme inline {
+  --default-border-width: var(--border, 1px);
+  --default-ring-width: var(--border, 1px);
+
+  --shadow: 0 1px 3px 0 rgb(0 0 0 / calc(var(--depth, 1) * 0.1)), 0 1px 2px -1px rgb(0 0 0 / calc(var(--depth, 1) * 0.1));
+  --shadow-2xs: 0 1px rgb(0 0 0 / calc(var(--depth, 1) * 0.05));
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / calc(var(--depth, 1) * 0.05));
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / calc(var(--depth, 1) * 0.1)), 0 1px 2px -1px rgb(0 0 0 / calc(var(--depth, 1) * 0.1));
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / calc(var(--depth, 1) * 0.1)), 0 2px 4px -2px rgb(0 0 0 / calc(var(--depth, 1) * 0.1));
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / calc(var(--depth, 1) * 0.1)), 0 4px 6px -4px rgb(0 0 0 / calc(var(--depth, 1) * 0.1));
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / calc(var(--depth, 1) * 0.1)), 0 8px 10px -6px rgb(0 0 0 / calc(var(--depth, 1) * 0.1));
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / calc(var(--depth, 1) * 0.25));
+  --shadow-inner: inset 0 2px 4px 0 rgb(0 0 0 / calc(var(--depth, 1) * 0.05));
+  --inset-shadow-2xs: inset 0 1px rgb(0 0 0 / calc(var(--depth, 1) * 0.05));
+  --inset-shadow-xs: inset 0 1px 1px rgb(0 0 0 / calc(var(--depth, 1) * 0.05));
+  --inset-shadow-sm: inset 0 2px 4px rgb(0 0 0 / calc(var(--depth, 1) * 0.05));
+  --drop-shadow-xs: 0 1px 1px rgb(0 0 0 / calc(var(--depth, 1) * 0.05));
+  --drop-shadow-sm: 0 1px 2px rgb(0 0 0 / calc(var(--depth, 1) * 0.15));
+  --drop-shadow-md: 0 3px 3px rgb(0 0 0 / calc(var(--depth, 1) * 0.12));
+  --drop-shadow-lg: 0 4px 4px rgb(0 0 0 / calc(var(--depth, 1) * 0.15));
+  --drop-shadow-xl: 0 9px 7px rgb(0 0 0 / calc(var(--depth, 1) * 0.1));
+  --drop-shadow-2xl: 0 25px 25px rgb(0 0 0 / calc(var(--depth, 1) * 0.15));
+}
+
 /* Formwork's templates, the widget classes (class strings in Python) and the widget scripts.  Paths resolve
    against this file. */
 @source "../../jinja2/";
@@ -53,6 +81,27 @@
 
 /* clamp() renders line-clamp-{max_lines}, 1 to 10 (MAX_LINES in widgets/display.py). */
 @source inline("line-clamp-{1..10}");
+
+/* Share of base-content in muted text: help text, hints, counts, empty cells.  It is one point above the
+   lowest share that keeps WCAG AA (4.5:1) on base-100 and on base-200 in Chromium, so rounding in other
+   browsers stays above the line.  The themes below need more than the default.  A project with its own
+   themes sets the variable for each of them. */
+@layer base {
+    :root {
+        --formwork-muted: 61%;
+    }
+    [data-theme="lemonade"] { --formwork-muted: 62%; }
+    [data-theme="autumn"], [data-theme="corporate"], [data-theme="cupcake"], [data-theme="garden"] { --formwork-muted: 63%; }
+    [data-theme="synthwave"] { --formwork-muted: 67%; }
+    [data-theme="aqua"], [data-theme="fantasy"], [data-theme="sunset"] { --formwork-muted: 68%; }
+    [data-theme="dim"] { --formwork-muted: 70%; }
+    [data-theme="luxury"] { --formwork-muted: 71%; }
+    [data-theme="nord"] { --formwork-muted: 72%; }
+    [data-theme="caramellatte"], [data-theme="emerald"] { --formwork-muted: 75%; }
+    [data-theme="coffee"], [data-theme="silk"], [data-theme="winter"] { --formwork-muted: 79%; }
+    [data-theme="retro"] { --formwork-muted: 84%; }
+    [data-theme="valentine"] { --formwork-muted: 90%; }
+}
 
 /* Focus ring in primary, like the floating label above a focused field.
    DaisyUI draws it in base-content.  Formwork's widget rules @apply it
@@ -81,7 +130,7 @@
 
 /* Checkerboard behind image previews, so transparent areas show. */
 @utility bg-transparency-checkerboard {
-    background: repeating-conic-gradient(#e5e5e5 0 25%, #ffffff 0 50%) top left / 16px 16px;
+    background: repeating-conic-gradient(var(--color-base-300) 0 25%, var(--color-base-100) 0 50%) top left / 16px 16px;
 }
 
 /* DaisyUI's .fieldset uses display:grid.  The UA default min-width:min-content
@@ -171,6 +220,51 @@
     .icon {
         align-self: center;
         vertical-align: -0.125em;
+    }
+}
+
+/* A help text as a tooltip (formwork/forms/help_tip.html): an info icon after
+   the label. The tooltip starts where the label starts, so it stays inside a
+   narrow form, and its arrow points at the icon. */
+.formwork-help-tip {
+    > .icon {
+        color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+        vertical-align: -0.125em;
+        cursor: help;
+    }
+
+    > .tooltip-content {
+        min-width: 100%;
+        max-width: min(20rem, 100cqi);
+        text-align: start;
+    }
+
+    &::after {
+        inset-inline: auto calc(0.5em - 0.3125rem);
+    }
+}
+
+/* As a field's label row, the tip keeps the row's flex layout, with the icon
+   next to the label. It fits its content, which keeps the arrow at the icon in
+   a table cell. Unlayered, so it beats DaisyUI's .tooltip display. */
+.fieldset-legend.formwork-help-tip {
+    display: flex;
+    width: fit-content;
+    justify-content: flex-start;
+    gap: 0.25rem;
+}
+
+/* The tip also opens while its field has the focus, for the keyboard. */
+:is(
+    .formwork-compact-row:focus-within .formwork-help-tip,
+    fieldset.fieldset:focus-within > .formwork-help-tip,
+    fieldset.fieldset:focus-within > .tooltip > .formwork-help-tip,
+    tr:focus-within > th[scope="row"] > .formwork-help-tip
+) {
+    > .tooltip-content,
+    &::after {
+        opacity: 1;
+        --tt-pos: 0rem;
     }
 }
 
@@ -278,6 +372,188 @@ details.formwork-disclosure:not([data-expandable]) > summary {
 fieldset.fieldset > details.formwork-disclosure {
     grid-column: 1 / -1;
     min-width: 0;
+}
+
+/* ================================================================
+   Compact layout: as_compact(), and an admin fieldset with "compact" in
+   its classes.  A line per field: the label in a column of its own, the
+   field beside it.  The label column has one width in every list, so two
+   lists one under the other line up.  Where the list has room, two fields
+   share a line; in a narrow list the label goes above its field again.
+   The list reads as a table: a line between two rows, in the color of a
+   DaisyUI table's, and at rest a field drops its border, fill and icons,
+   as in the admin's list and tabular inlines.
+   Unlayered, as the field's .fieldset and .label are DaisyUI's, in
+   @layer utilities, and a Display has utility classes. */
+.formwork-compact {
+    --formwork-compact-line: var(--border) solid color-mix(in oklch, var(--color-base-content) 5%, #0000);
+    /* From the edge of a field's box to its text. */
+    --formwork-compact-inset: calc(0.75rem + var(--border));
+    container-type: inline-size;
+}
+
+.formwork-compact-rows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 2.5rem;
+}
+
+.formwork-compact-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 1rem;
+    align-items: start;
+    padding-block: 0.125rem;
+}
+
+.formwork-compact-row + .formwork-compact-row {
+    border-top: var(--formwork-compact-line);
+}
+
+.formwork-compact-label {
+    display: flex;
+    align-items: start;
+    column-gap: 0.75rem;
+    /* Above its field, on the edge of the field's text. */
+    padding: 0.5rem var(--formwork-compact-inset) 0;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+    overflow-wrap: anywhere;
+
+    > :first-child {
+        min-width: 0;
+    }
+
+    /* The links of a label_links() widget, such as Edit and Add, as icons at
+       the end of the column, on the label's first line.  The link keeps its
+       words for a screen reader in aria-label, and shows them in its title. */
+    > .formwork-label-links {
+        flex: none;
+        margin-inline-start: auto;
+        min-height: 1.25rem;
+        align-items: center;
+        gap: 0.25rem;
+
+        a {
+            padding: 0.25rem;
+            margin-block: -0.25rem;
+            border-radius: var(--radius-field);
+        }
+
+        .icon {
+            font-size: var(--text-sm);
+        }
+    }
+
+    .formwork-label-link-text {
+        display: none;
+    }
+}
+
+@container (min-width: 30rem) {
+    .formwork-compact-row {
+        grid-template-columns: min(11rem, 38%) minmax(0, 1fr);
+    }
+
+    /* On the line of the value's text. */
+    .formwork-compact-label {
+        padding: 0.625rem 0;
+    }
+}
+
+@container (min-width: 56rem) {
+    .formwork-compact-rows {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .formwork-compact-row + .formwork-compact-row {
+        border-top: 0;
+    }
+
+    .formwork-compact-row:nth-child(n + 3) {
+        border-top: var(--formwork-compact-line);
+    }
+}
+
+/* The field group keeps its control, help text and errors, without the
+   space above and below it.  A control shorter than an input, such as a
+   checkbox or a row of radios, takes the middle of the line.  (A fieldset's
+   min-height does not stretch the box its content lays out in.) */
+.formwork-compact-value {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 2.5rem;
+    align-content: center;
+}
+
+.formwork-compact-value > .fieldset {
+    padding-block: 0;
+}
+
+/* A control without a box, such as a switch, a checkbox or a list of
+   radios, and an error under a field, start where the text in a box
+   starts, so the column has one edge. */
+:is(.formwork-compact-value > .fieldset, .formwork-compact-value > .fieldset > .tooltip) > :is(
+    details.formwork-disclosure,
+    label:has(> .toggle),
+    input[type="checkbox"],
+    .checkbox-single,
+    .rating,
+    input[type="range"],
+    div:has(> div > label > input:is([type="checkbox"], [type="radio"]))
+) {
+    margin-inline-start: var(--formwork-compact-inset);
+    max-width: calc(100% - var(--formwork-compact-inset));
+}
+
+/* A field at rest: the row under the pointer or with the focus shows its
+   box, and so does a changed or invalid field.  An empty field shows
+   nothing at rest, so its placeholder goes too.  The box keeps its size,
+   so the line does not move.  A disabled field shows its grey box under
+   the pointer, as in a stacked form, and its value at rest in the color
+   of the others. */
+.formwork-compact-row:not(:hover, :focus-within) > .formwork-compact-value > .fieldset:not(.formwork-dirty, :has([aria-invalid="true"])) {
+    & :is(input:not([type="hidden"], [type="checkbox"], [type="radio"]):not(.input *, .formwork-input *, .date-picker-label *, .dropdown-content *), .input, .formwork-input, .date-picker-label, textarea, select, details:not([open]) > summary) {
+        border-color: #0000;
+        background-color: #0000;
+        background-image: none;
+        box-shadow: none;
+    }
+
+    & :is(input, textarea)::placeholder,
+    & summary.formwork-placeholder {
+        color: #0000;
+    }
+
+    & :is(.date-picker-toggle, .clearable-file-input-row .btn),
+    & input::-webkit-calendar-picker-indicator {
+        opacity: 0;
+    }
+
+    & textarea {
+        resize: none;
+    }
+}
+
+.formwork-compact-row[data-disabled]:not(:hover, :focus-within) > .formwork-compact-value :is(input, textarea, select, .input, .formwork-input, .date-picker-label, summary) {
+    color: var(--color-base-content);
+}
+
+/* A value without a box, a read-only field's: its text lines up with the
+   text in the boxes of the other fields. */
+.formwork-compact-text,
+.formwork-compact-value .formwork-display {
+    min-height: 2.5rem;
+    padding: 0.625rem var(--formwork-compact-inset);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    overflow-wrap: anywhere;
+}
+/* A badge sits at the top of the line, as in a select, so the line keeps
+   its height. */
+:is(.formwork-compact-text, .formwork-compact-value .formwork-display) .badge {
+    vertical-align: top;
 }
 
 /* An open clamped value shows every line.  Unlayered to beat the body's
@@ -615,7 +891,6 @@ details.formwork-select-multiple[open] > summary.formwork-placeholder,
 details.formwork-select > summary.formwork-placeholder:focus,
 details.formwork-select > summary.formwork-placeholder:focus-within,
 details.formwork-select[open] > summary.formwork-placeholder {
-    color: rgba(0, 0, 0, 0.5); /* fallback for browsers without color-mix() */
     color: color-mix(in oklab, currentColor 50%, transparent);
 }
 
@@ -731,8 +1006,8 @@ details.formwork-select[open] > summary.formwork-placeholder {
 .formwork-chips:focus-within {
     box-shadow:
         0 4px 0 2px var(--color-base-100),
-        0 10px 15px -3px rgb(0 0 0 / 0.1),
-        0 4px 6px -4px rgb(0 0 0 / 0.1);
+        0 10px 15px -3px rgb(0 0 0 / calc(var(--depth, 1) * 0.1)),
+        0 4px 6px -4px rgb(0 0 0 / calc(var(--depth, 1) * 0.1));
     position: relative;
     z-index: 3;
     height: auto;
@@ -1068,12 +1343,12 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="h
 }
 
 .color-picker-bar::-webkit-slider-runnable-track {
-    @apply h-3 rounded-full inset-ring inset-ring-base-content/10;
+    @apply h-3 rounded-full inset-ring-(length:--border) inset-ring-base-content/10;
     background: var(--color-picker-track);
 }
 
 .color-picker-bar::-moz-range-track {
-    @apply h-3 rounded-full inset-ring inset-ring-base-content/10;
+    @apply h-3 rounded-full inset-ring-(length:--border) inset-ring-base-content/10;
     background: var(--color-picker-track);
 }
 
@@ -1106,7 +1381,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="h
 }
 
 .input-stepper-button {
-    @apply absolute top-1/2 z-20 flex -translate-y-1/2 items-center justify-center rounded-field p-1 text-base-content/60 cursor-pointer transition-colors hover:text-base-content disabled:pointer-events-none disabled:opacity-50;
+    @apply absolute top-1/2 z-20 flex -translate-y-1/2 items-center justify-center rounded-field p-1 text-base-content/(--formwork-muted) cursor-pointer transition-colors hover:text-base-content disabled:pointer-events-none disabled:opacity-50;
 }
 
 /* An icon button at the end of a field, like the clear button of SearchInput
@@ -1200,14 +1475,12 @@ fieldset:disabled details.formwork-select-multiple {
    Select / SelectMultiple: Alpine toggles .formwork-placeholder on the summary. */
 select:has(> option[value=""]:checked),
 .formwork-placeholder {
-    color: rgba(0, 0, 0, 0.5); /* fallback for browsers without color-mix() */
     color: color-mix(in oklab, currentColor 50%, transparent);
 }
 
 /* Placeholder option in the native dropdown: an explicit color, so the
    browser renders it gray (options don't inherit from <select>). */
 select > option[value=""] {
-    color: rgba(0, 0, 0, 0.5); /* fallback */
     color: color-mix(in oklab, currentColor 50%, transparent);
 }
 
@@ -1296,9 +1569,26 @@ input.combobox-input {
     @apply w-full cursor-pointer focus-primary;
 }
 
-/* FileDropzoneInput: fill the container width. */
+/* A file name in the upload widgets truncates in its middle: the head ends in
+   an ellipsis, and the tail, the last characters with the extension, stays
+   whole.  Both keep their spaces, so a space at the split shows. */
+.formwork-file-name {
+    @apply inline-flex max-w-full;
+}
+
+.formwork-file-name > span {
+    @apply whitespace-pre;
+}
+
+.formwork-file-name > span:first-child {
+    @apply overflow-hidden text-ellipsis;
+}
+
+/* FileDropzoneInput: fill the container width.  A long file name truncates
+   rather than widening the zone, which as a grid item would grow to fit its
+   text. */
 .dropzone {
-    @apply w-full;
+    @apply w-full min-w-0;
 }
 
 /* Drop area: dashed border, centered content, fixed height to prevent layout
@@ -1324,13 +1614,12 @@ input.combobox-input {
 /* Upload prompt icon, sized via font-size (iconx icons use 1em). */
 .dropzone-prompt-icon {
     @apply mx-auto text-[2.5rem];
-    color: #9ca3af; /* fallback for browsers without color-mix() */
     color: color-mix(in oklab, var(--color-base-content) 40%, var(--color-base-100));
 }
 
 /* Upload prompt text */
 .dropzone-prompt-text {
-    @apply mt-2 text-sm text-base-content/50;
+    @apply mt-2 text-sm text-base-content/(--formwork-muted);
 }
 
 /* Browse link */
@@ -1345,24 +1634,25 @@ input.combobox-input {
 
 /* Centered content: file icon + filename badge + size text. */
 .dropzone-file-preview {
-    @apply flex flex-col items-center gap-1 cursor-pointer;
+    @apply flex flex-col items-center gap-1 cursor-pointer min-w-0 max-w-full;
 }
 
 /* File icon in preview area, sized via font-size for iconx. */
 .dropzone-file-icon {
     @apply text-[2.5rem];
-    color: #9ca3af; /* fallback for browsers without color-mix() */
     color: color-mix(in oklab, var(--color-base-content) 40%, var(--color-base-100));
 }
 
-/* Filename shown as a compact badge/chip */
+/* Filename shown as a compact badge/chip.  The badge is a flex box, which
+   centers an overflowing text at both ends, so the name inside it truncates. */
 .dropzone-file-name {
-    @apply badge badge-ghost text-xs max-w-xs truncate;
+    @apply badge badge-ghost text-xs max-w-[min(20rem,100%)];
 }
 
-/* Muted file size below the badge */
+/* Muted file size below the badge, or the names of several files on one
+   line: the zone has a fixed height. */
 .dropzone-file-size {
-    @apply text-xs text-base-content/50;
+    @apply text-xs text-base-content/(--formwork-muted) max-w-full truncate;
 }
 
 /* Remove button: X icon pinned to the top-right corner (dropzone). */
@@ -1382,7 +1672,7 @@ input.combobox-input {
 
 /* Accepted file types hint text */
 .dropzone-accept-text {
-    @apply mt-1 text-xs text-base-content/50;
+    @apply mt-1 text-xs text-base-content/(--formwork-muted);
 }
 
 /* Client-side file rejection error */
@@ -1482,11 +1772,15 @@ details.dropdown.formwork-select > .dropdown-content,
 
 /* A list that the server searches gets its options after it opens, so its
    width cannot follow them: it takes a fixed one, never narrower than the
-   trigger, and long options wrap. */
+   trigger, and long options wrap.  Its first page scrolls, so it reserves
+   the scrollbar gutter, like the page: the rows and the search field keep
+   their width when a search leaves fewer results.  A list that filters in
+   the browser gets the gutter from setDropDirection() when it scrolls. */
 details.dropdown.formwork-select-multiple[data-has-search-url="true"] > .dropdown-content,
 details.dropdown.formwork-select[data-has-search-url="true"] > .dropdown-content,
 .dropdown.formwork-combobox[data-has-search-url="true"] > .dropdown-content {
     width: 20rem;
+    scrollbar-gutter: stable;
 }
 
 /* ComboBox: position the dropdown below the input.
@@ -1606,7 +1900,7 @@ details.formwork-disclosure[open] > summary > .formwork-disclosure-row > .icon {
 }
 
 .formwork-clamp > details > summary {
-    @apply cursor-pointer text-xs font-normal whitespace-nowrap text-base-content/60 transition-colors select-none hover:text-base-content;
+    @apply cursor-pointer text-xs font-normal whitespace-nowrap text-base-content/(--formwork-muted) transition-colors select-none hover:text-base-content;
     list-style: none;
 }
 
@@ -1666,7 +1960,8 @@ tbody > tr[data-has-details] > td:not([data-formwork-field]) {
 }
 
 .validated-textarea > textarea,
-.validated-textarea > .validated-textarea-highlights {
+.validated-textarea > .validated-textarea-highlights,
+.validated-textarea > .validated-textarea-sizer {
     grid-area: 1 / 1;
 }
 
@@ -1675,19 +1970,31 @@ tbody > tr[data-has-details] > td:not([data-formwork-field]) {
     @apply !bg-transparent caret-base-content z-1 resize-none;
 }
 
-/* Highlights div: mirrors textarea appearance, no visible border.
+/* Highlights and sizer divs: mirror textarea appearance, no visible border.
    Text is transparent so only the <mark> backgrounds are visible.  The
    textarea above renders the actual text. */
-.validated-textarea > .validated-textarea-highlights {
+.validated-textarea > .validated-textarea-highlights,
+.validated-textarea > .validated-textarea-sizer {
     @apply textarea w-full border-transparent pointer-events-none whitespace-pre-wrap break-words overflow-hidden !text-transparent;
+}
+
+/* The sizer holds the text as typed and sets the height, so the textarea
+   grows on the keystroke and never scrolls.  The highlights come with the
+   server's reply, after it: size containment keeps them from sizing the
+   box, and they stretch over it. */
+.validated-textarea > .validated-textarea-highlights {
+    @apply contain-size;
+}
+
+.validated-textarea > .validated-textarea-sizer {
+    @apply invisible;
 }
 
 /* Error highlights inside the overlay: transparent text (inherited from
    highlights div) so only the background colour shows through. */
 .validated-textarea-highlights mark {
-    @apply rounded-sm;
+    @apply rounded-field;
     color: transparent;
-    background-color: rgba(239, 68, 68, 0.2); /* fallback for browsers without color-mix() */
     background-color: color-mix(in oklab, var(--color-error) 20%, transparent);
 }
 

@@ -7,10 +7,18 @@ document.addEventListener("alpine:init", () => {
 
     init() {
       this.hasErrors = this.$el.dataset.hasErrors === "true";
+      this.grow();
     },
 
     get ariaInvalid() {
       return this.hasErrors ? "true" : "false";
+    },
+
+    // The sizer holds the text as typed, so the box grows on the keystroke.
+    // The highlights keep their marks until the server's reply. The space
+    // gives a trailing newline its line, as the textarea shows it.
+    grow() {
+      this.$refs.sizer.textContent = `${this.$refs.textarea.value} `;
     },
 
     // The highlights sit under the text, so they scroll with it.

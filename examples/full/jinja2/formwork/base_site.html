@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="{{ static('dist.css') }}">
 <script src="{{ static('htmx/htmx.js') }}"></script>
 <script src="{{ static('htmx/ext/hx-alpine-compat.min.js') }}"></script>
-<script type="module" src="{{ static('formwork/formwork-core.js') }}"></script>
+<script type="module" src="{{ static('formwork/formwork.js') }}"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
 {% endblock %}
 
@@ -21,6 +21,7 @@
 {% if request.user.is_authenticated %}
 {{ nav_link("dashboard", "My work", exact=true) }}
 {{ nav_link("board", "Board") }}
+{{ nav_link("company_list", "Companies") }}
 {{ nav_link("wizard", "New project") }}
 {{ nav_link("admin:index", "Admin") }}
 {% endif %}
