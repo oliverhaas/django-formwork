@@ -61,6 +61,12 @@
   exports, the selected objects of an action, the search fields and indexes of
   the list info) use DaisyUI's `list` and `list-row`. Their
   lines now stop short of the box edges and take the theme's line color.
+- `manage.py formwork install` downloaded the newest Lucide release, and Lucide
+  publishes one almost every day, so two installs a few days apart could draw
+  an icon differently. It now installs the Lucide release that formwork is
+  tested with. Run it again after you upgrade formwork.
+  It also no longer asks the GitHub API for the newest release, so a CI job no
+  longer needs a `GITHUB_TOKEN` to avoid its rate limit.
 
 ### Fixed
 

@@ -14,6 +14,10 @@ from django.test.utils import override_settings
 if TYPE_CHECKING:
     from argparse import ArgumentParser
 
+# The Lucide release that formwork's templates and screenshot tests use. Renovate updates it.
+# renovate: datasource=github-releases depName=lucide-icons/lucide
+LUCIDE_VERSION = "1.91.0"
+
 
 def _resolve_static_dir() -> Path | None:
     """Resolve the project static directory for generated icon files.
@@ -38,7 +42,10 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser: ArgumentParser) -> None:
         subparsers = parser.add_subparsers(dest="subcommand")
-        install = subparsers.add_parser("install", help="Install required icon sets (lucide via django-iconx).")
+        install = subparsers.add_parser(
+            "install",
+            help=f"Install the icon set formwork uses (Lucide {LUCIDE_VERSION}, via django-iconx).",
+        )
         install.add_argument(
             "--output",
             help=(
@@ -67,7 +74,7 @@ class Command(BaseCommand):
         css_dir = Path(output) if output else static_dir
         css_path = css_dir / "iconx" / "icons.css"
 
-        self.stdout.write("Installing Lucide icons via django-iconx...")
+        self.stdout.write(f"Installing Lucide {LUCIDE_VERSION} icons via django-iconx...")
         with contextlib.ExitStack() as stack:
             if not getattr(settings, "STATICFILES_DIRS", []):
                 # iconx requires STATICFILES_DIRS to know where to download the
@@ -80,7 +87,7 @@ class Command(BaseCommand):
                     ),
                 )
             try:
-                call_command("iconx", "add", "lucide", "--no-generate")
+                call_command("iconx", "add", "lucide", "--version", LUCIDE_VERSION, "--no-generate")
                 call_command("iconx", "generate", "--output", str(css_path))
             except Exception as exc:
                 raise CommandError(
