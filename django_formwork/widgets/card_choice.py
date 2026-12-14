@@ -8,6 +8,7 @@ from django import forms
 from django.forms.widgets import ChoiceWidget
 
 from ._base import _FormworkTemplatesMixin
+from .select import label_extras
 
 
 class _CardChoiceMixin(_FormworkTemplatesMixin, ChoiceWidget):
@@ -17,16 +18,23 @@ class _CardChoiceMixin(_FormworkTemplatesMixin, ChoiceWidget):
         context = super().get_context(name, value, attrs)
         # The template cannot read the hyphenated key; the error border needs it.
         context["widget"]["aria_invalid"] = context["widget"]["attrs"].get("aria-invalid")
+        for _group, options, _index in context["widget"]["optgroups"]:
+            for option in options:
+                option.update(label_extras(option["label"]))
+                color = "checkbox-primary" if option["type"] == "checkbox" else "radio-primary"
+                option["attrs"]["class"] = " ".join(
+                    filter(None, (color, "mt-0.5 shrink-0", option["attrs"].get("class"))),
+                )
         return context
 
 
 class CardRadioSelect(_CardChoiceMixin, forms.RadioSelect):
-    """Radio choices drawn as large selectable cards, side by side from the ``lg`` breakpoint."""
+    """Radio choices drawn as selectable cards, as many side by side as the container fits."""
 
     template_name = "formwork/widgets/card_choice.html"
 
 
 class CardCheckboxSelectMultiple(_CardChoiceMixin, forms.CheckboxSelectMultiple):
-    """Checkbox choices drawn as large selectable cards, side by side from the ``lg`` breakpoint."""
+    """Checkbox choices drawn as selectable cards, as many side by side as the container fits."""
 
     template_name = "formwork/widgets/card_choice.html"
