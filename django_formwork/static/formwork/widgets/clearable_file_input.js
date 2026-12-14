@@ -40,7 +40,7 @@ document.addEventListener("alpine:init", () => {
       },
 
       get storedClass() {
-        return { "line-through text-base-content/50": this.cleared };
+        return { "line-through text-base-content/(--formwork-muted)": this.cleared };
       },
 
       get rowClass() {

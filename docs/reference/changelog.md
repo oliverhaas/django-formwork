@@ -70,6 +70,11 @@
 
 ### Fixed
 
+- Help texts, hints, counts, empty cells and option descriptions are dark
+  enough to read: they reach a contrast of 4.5:1 (WCAG AA) on `base-100` and
+  `base-200` in every built-in theme. Before, 50% failed in nearly every theme
+  and 60% in about half of them. The level is the new variable
+  `--formwork-muted`, which a project sets for a theme of its own (#125).
 - In a `Select`, `SelectMultiple` or `ComboBox` list that scrolls, the options
   and the search field grew by the width of the scrollbar when a search or the
   typed text left fewer results than fill the list. The list now reserves its

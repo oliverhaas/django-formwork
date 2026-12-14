@@ -43,7 +43,7 @@
       <summary class="flex cursor-pointer list-none items-center gap-3 px-6 py-4 [&::-webkit-details-marker]:hidden">
         <span class="min-w-0 flex-1">
           <span class="block font-semibold">{{ _("Columns") }}</span>
-          <span class="block text-sm text-base-content/60">{{ _("A header names a field or its label, in any case. A file exported from this list imports as it is.") }}</span>
+          <span class="block text-sm text-base-content/(--formwork-muted)">{{ _("A header names a field or its label, in any case. A file exported from this list imports as it is.") }}</span>
         </span>
         <span data-chevron class="inline-flex shrink-0 text-base-content/50 transition-transform motion-reduce:transition-none">{{ icon("chevron-down") }}</span>
       </summary>
@@ -70,7 +70,7 @@
           </tbody>
         </table>
       </div>
-      <p class="border-t border-base-300 px-6 py-3 text-sm text-base-content/60">
+      <p class="border-t border-base-300 px-6 py-3 text-sm text-base-content/(--formwork-muted)">
         {{ _("A row whose key column matches a record changes it; the other rows add new %(name)s. Columns the file leaves out keep their values.", name=opts.verbose_name_plural) }}
       </p>
     </details>
@@ -141,18 +141,18 @@
             <tr :class="({{ filter }}) ? '' : '[visibility:collapse]'" class="align-top{{ " border-b-0" if row.messages }}">
               <td>
                 <span class="flex items-center gap-2 whitespace-nowrap">
-                  <span class="min-w-6 text-right tabular-nums text-base-content/60">{{ row.number }}</span>
+                  <span class="min-w-6 text-right tabular-nums text-base-content/(--formwork-muted)">{{ row.number }}</span>
                   <span data-status class="badge badge-sm {{ badges[row.status] }}">{{ labels[row.status] }}</span>
                 </span>
               </td>
               {% if mapping.key_shown %}
-              <td class="whitespace-nowrap">{% if row.url %}<a href="{{ row.url }}" class="link link-primary">{{ row.key }}</a>{% elif row.key %}{{ row.key }}{% else %}<span class="text-base-content/35">{{ model_admin.get_empty_value_display() }}</span>{% endif %}</td>
+              <td class="whitespace-nowrap">{% if row.url %}<a href="{{ row.url }}" class="link link-primary">{{ row.key }}</a>{% elif row.key %}{{ row.key }}{% else %}<span class="text-base-content/(--formwork-muted)">{{ model_admin.get_empty_value_display() }}</span>{% endif %}</td>
               {% endif %}
               {% for c in row.cells %}
               <td class="{{ "bg-info/5" if c.old is not none }}"{% if c.errors %} data-invalid{% endif %}>
                 {% if c.old is not none %}
                 <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <del class="text-base-content/50">{{ m.cell(c.old) }}</del>
+                  <del class="text-base-content/(--formwork-muted)">{{ m.cell(c.old) }}</del>
                   <span class="inline-flex text-base-content/40">{{ icon("arrow-right", "size-3.5") }}<span class="sr-only">{{ _("to") }}</span></span>
                   <ins class="no-underline">{{ m.cell(c.cell) }}</ins>
                 </span>
@@ -185,7 +185,7 @@
           <p>{{ _("Adds %(added)s and changes %(changed)s %(name)s in one go; unchanged rows are skipped.", added=number(result.counts["new"]), changed=number(result.counts["changed"]), name=opts.verbose_name_plural) }}</p>
           {% endif %}
           {% if preview|length < result.rows|length %}
-          <p class="text-base-content/50">{{ _("The table shows %(shown)s of %(total)s rows, the ones with errors first.", shown=number(preview|length), total=number(result.rows|length)) }}</p>
+          <p class="text-base-content/(--formwork-muted)">{{ _("The table shows %(shown)s of %(total)s rows, the ones with errors first.", shown=number(preview|length), total=number(result.rows|length)) }}</p>
           {% endif %}
         </div>
         <button type="submit" name="_import" value="1" class="btn btn-primary"{% if result.can_import %} :disabled="picked"{% else %} disabled{% endif %}>

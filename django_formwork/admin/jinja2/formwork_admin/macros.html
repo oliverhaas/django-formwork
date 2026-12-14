@@ -9,7 +9,7 @@
     {% endif %}
     <div class="min-w-0">
       <h1 class="text-2xl font-semibold tracking-tight text-balance wrap-break-word">{{ title }}</h1>
-      {% if subtitle %}<p class="mt-0.5 text-sm text-pretty text-base-content/60">{{ subtitle }}</p>{% endif %}
+      {% if subtitle %}<p class="mt-0.5 text-sm text-pretty text-base-content/(--formwork-muted)">{{ subtitle }}</p>{% endif %}
     </div>
   </div>
   {% if caller is defined %}<div class="flex flex-wrap items-center gap-2">{{ caller() }}</div>{% endif %}
@@ -148,7 +148,7 @@
   <ul tabindex="-1" class="dropdown-content menu z-30 mt-2 w-60 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
     <li class="menu-title text-xs font-normal">{% if cl.is_filtered %}{% trans trimmed count=cl.result_count, total=number(cl.result_count) %}The {{ total }} filtered row{% pluralize %}The {{ total }} filtered rows{% endtrans %}{% else %}{% trans trimmed count=cl.result_count, total=number(cl.result_count) %}All {{ total }} row{% pluralize %}All {{ total }} rows{% endtrans %}{% endif %}</li>
     {% for format in formats %}
-    <li><button type="submit" form="changelist-export" name="format" value="{{ format.name }}">{{ icon(format_icons.get(format.name, "file")) }} {{ format.label }}<span class="ml-auto text-xs text-base-content/50">.{{ format.extension }}</span></button></li>
+    <li><button type="submit" form="changelist-export" name="format" value="{{ format.name }}">{{ icon(format_icons.get(format.name, "file")) }} {{ format.label }}<span class="ml-auto text-xs text-base-content/(--formwork-muted)">.{{ format.extension }}</span></button></li>
     {% endfor %}
   </ul>
 </div>
@@ -178,15 +178,15 @@
   {% for group in groups %}
   {% if group.count == 1 and group.objects %}
   {% set line, link, children = group.objects[0] %}
-  <li class="text-sm text-base-content/60 [&_a]:text-base-content">{{ line }}{% if children %}{{ deleted(children, False) }}{% endif %}</li>
+  <li class="text-sm text-base-content/(--formwork-muted) [&_a]:text-base-content">{{ line }}{% if children %}{{ deleted(children, False) }}{% endif %}</li>
   {% else %}
   <li class="text-sm">
-    <span class="flex items-center gap-2 text-base-content/60">{{ group.name }}<span class="badge badge-sm border-base-300 bg-base-200/60 font-semibold tabular-nums">{{ number(group.count) }}</span></span>
+    <span class="flex items-center gap-2 text-base-content/(--formwork-muted)">{{ group.name }}<span class="badge badge-sm border-base-300 bg-base-200/60 font-semibold tabular-nums">{{ number(group.count) }}</span></span>
     <ul class="mt-1 ml-1.5 space-y-1 border-l border-base-300 pl-4">
       {% for line, link, children in group.objects %}
       <li class="[&_a]:text-base-content">{{ link }}{% if children %}{{ deleted(children, False) }}{% endif %}</li>
       {% endfor %}
-      {% if group.more %}<li class="text-base-content/50">{{ _("and %(count)s more", count=number(group.more)) }}</li>{% endif %}
+      {% if group.more %}<li class="text-base-content/(--formwork-muted)">{{ _("and %(count)s more", count=number(group.more)) }}</li>{% endif %}
     </ul>
   </li>
   {% endif %}
@@ -198,25 +198,25 @@
 {% macro history_value(field) %}
 {%- if field.has_values -%}
 {% if field.old %}
-<span class="text-base-content/50 line-through decoration-base-content/30">{{ field.old }}</span>
+<span class="text-base-content/(--formwork-muted) line-through decoration-base-content/30">{{ field.old }}</span>
 {% else %}
-<span class="italic text-base-content/50">{{ _("empty") }}</span>
+<span class="italic text-base-content/(--formwork-muted)">{{ _("empty") }}</span>
 {% endif %}
 <span class="text-base-content/40" aria-hidden="true">&rarr;</span><span class="sr-only">{{ _("changed to") }}</span>
-<span class="{{ "font-medium" if field.new else "italic text-base-content/50" }}">{{ field.new if field.new else _("empty") }}</span>
+<span class="{{ "font-medium" if field.new else "italic text-base-content/(--formwork-muted)" }}">{{ field.new if field.new else _("empty") }}</span>
 {%- else -%}
-<span class="italic text-base-content/50">{{ _("changed") }}</span>
+<span class="italic text-base-content/(--formwork-muted)">{{ _("changed") }}</span>
 {%- endif -%}
 {% endmacro %}
 
 {# Home / app / model list, the first crumbs of every model page. #}
 {% macro model_crumbs(site, opts, changelist_url=None) %}
-<li><a href="{{ url(site.name ~ ":index") }}" class="text-base-content/60">{{ _("Home") }}</a></li>
-<li><a href="{{ url(site.name ~ ":app_list", app_label=opts.app_label) }}" class="text-base-content/60">{{ opts.app_config.verbose_name }}</a></li>
+<li><a href="{{ url(site.name ~ ":index") }}" class="text-base-content/(--formwork-muted)">{{ _("Home") }}</a></li>
+<li><a href="{{ url(site.name ~ ":app_list", app_label=opts.app_label) }}" class="text-base-content/(--formwork-muted)">{{ opts.app_config.verbose_name }}</a></li>
 {% if changelist_url %}
-<li><a href="{{ changelist_url }}" class="text-base-content/60">{{ opts.verbose_name_plural|capfirst }}</a></li>
+<li><a href="{{ changelist_url }}" class="text-base-content/(--formwork-muted)">{{ opts.verbose_name_plural|capfirst }}</a></li>
 {% else %}
-<li class="text-base-content/60">{{ opts.verbose_name_plural|capfirst }}</li>
+<li class="text-base-content/(--formwork-muted)">{{ opts.verbose_name_plural|capfirst }}</li>
 {% endif %}
 {% endmacro %}
 
@@ -282,10 +282,10 @@
     {% for action in menu %}
     <li role="none">
       <button type="submit" form="{{ form_id }}" name="{{ field }}" value="{{ action.name }}" role="menuitem" class="flex items-start gap-3 px-3 py-2{{ " text-error hover:bg-error/10" if action.danger }}">
-        <span class="mt-0.5 flex shrink-0 {{ "text-error" if action.danger else "text-base-content/60" }}">{{ icon(action.icon or "circle-dot") }}</span>
+        <span class="mt-0.5 flex shrink-0 {{ "text-error" if action.danger else "text-base-content/(--formwork-muted)" }}">{{ icon(action.icon or "circle-dot") }}</span>
         <span class="flex min-w-0 flex-col items-start gap-0.5 text-start">
           <span class="font-medium">{{ action.label }}</span>
-          {% if action.help_text %}<span class="text-xs text-pretty {{ "text-error/80" if action.danger else "text-base-content/60" }}">{{ action.help_text }}</span>{% endif %}
+          {% if action.help_text %}<span class="text-xs text-pretty {{ "text-error/80" if action.danger else "text-base-content/(--formwork-muted)" }}">{{ action.help_text }}</span>{% endif %}
         </span>
       </button>
     </li>
@@ -306,7 +306,7 @@
       <a href="{{ href }}" class="link-hover truncate" title="{{ obj }}">{{ obj }}</a>
     </li>
     {% endfor %}
-    {% if more %}<li class="list-row px-4 py-2.5 text-base-content/60">{{ _("and %(count)s more", count=number(more)) }}</li>{% endif %}
+    {% if more %}<li class="list-row px-4 py-2.5 text-base-content/(--formwork-muted)">{{ _("and %(count)s more", count=number(more)) }}</li>{% endif %}
   </ul>
 </div>
 {% endmacro %}
@@ -373,7 +373,7 @@
   <div tabindex="-1" class="dropdown-content z-30 mt-2 w-60 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
     <div class="px-3 pt-2 pb-2.5">
       <p class="truncate text-sm font-medium">{{ user.get_full_name() if user.get_full_name is defined and user.get_full_name() else user.get_username() }}</p>
-      {% if user.email is defined and user.email %}<p class="truncate text-xs text-base-content/60">{{ user.email }}</p>{% endif %}
+      {% if user.email is defined and user.email %}<p class="truncate text-xs text-base-content/(--formwork-muted)">{{ user.email }}</p>{% endif %}
     </div>
     <ul class="menu w-full border-t border-base-200 p-0 pt-1">
       {% if site_url %}
@@ -470,7 +470,7 @@
 {% if pager %}
 <div class="ml-auto flex flex-wrap items-center gap-3 max-sm:w-full max-sm:justify-between max-sm:pl-3" data-inline-pages
      hx-target:inherited="#{{ inline.prefix }}-group" hx-select:inherited="#{{ inline.prefix }}-group > *" hx-swap:inherited="innerMorph" hx-push-url:inherited="true">
-  <p class="text-sm text-base-content/60">
+  <p class="text-sm text-base-content/(--formwork-muted)">
     {% trans trimmed start=number(pager.page.start_index()), end=number(pager.page.end_index()), total=number(pager.count) %}{{ start }}–{{ end }} of {{ total }}{% endtrans %}
   </p>
   {{ pagination(pager, link=inline_page_link, ids=inline.prefix ~ "-page") }}
@@ -485,7 +485,7 @@
   <summary class="flex cursor-pointer list-none items-center gap-3 px-6 py-4 select-none [&::-webkit-details-marker]:hidden">
     <span class="min-w-0 flex-1">
       <span class="block font-semibold">{{ fieldset.name or _("More") }}</span>
-      {% if fieldset.description %}<span class="block text-sm text-base-content/60">{{ fieldset.description }}</span>{% endif %}
+      {% if fieldset.description %}<span class="block text-sm text-base-content/(--formwork-muted)">{{ fieldset.description }}</span>{% endif %}
     </span>
     {% if fieldset.has_errors %}<span class="badge badge-error badge-soft badge-sm">{{ _("Errors") }}</span>{% endif %}
     {{ icon("chevron-down", "size-4 text-base-content/50 transition-transform group-open/fs:rotate-180") }}
@@ -497,7 +497,7 @@
   {% if fieldset.name %}
   <header class="border-b border-base-300 px-6 py-4">
     <h2 class="font-semibold">{{ fieldset.name }}</h2>
-    {% if fieldset.description %}<p class="mt-0.5 text-sm text-base-content/60">{{ fieldset.description }}</p>{% endif %}
+    {% if fieldset.description %}<p class="mt-0.5 text-sm text-base-content/(--formwork-muted)">{{ fieldset.description }}</p>{% endif %}
   </header>
   {% endif %}
   <div class="px-6 {{ "py-3" if fieldset.compact else "pt-2 pb-5" }}">{{ fieldset_body(fieldset) }}</div>

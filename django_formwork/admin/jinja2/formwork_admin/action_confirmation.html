@@ -6,7 +6,7 @@
 {% block breadcrumbs %}
 {{ m.model_crumbs(site, opts, changelist_url if has_view_permission or has_change_permission else None) }}
 {% if object is not none %}
-<li class="max-w-48"><a href="{{ back_url }}" class="text-base-content/60" title="{{ object }}">{{ object }}</a></li>
+<li class="max-w-48"><a href="{{ back_url }}" class="text-base-content/(--formwork-muted)" title="{{ object }}">{{ object }}</a></li>
 {% endif %}
 <li class="font-medium">{{ action.label }}</li>
 {% endblock %}
