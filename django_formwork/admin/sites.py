@@ -159,8 +159,8 @@ class AdminSite:
     alpine_script = ALPINE_SCRIPT
     #: Static path or URL of the icon in the browser tab; ``None`` links none.
     favicon: str | None = "formwork_admin/favicon.svg"
-    #: DaisyUI themes the theme switch offers; the first is the default.
-    themes: Sequence[str] = ("light", "dark")
+    #: The DaisyUI themes that the theme menu's Light and Dark show; System picks one by the browser's color scheme.
+    themes: tuple[str, str] = ("light", "dark")
     #: Where the history of changes goes: the admin's own table, or ``PghistoryHistory()`` for pghistory.
     history: History = ModelHistory()
 
@@ -281,7 +281,11 @@ class AdminSite:
         return request.user.is_active and request.user.is_staff  # ty: ignore[missing-attribute]
 
     def has_model_permission(
-        self, request: HttpRequest, model: type[models.Model], action: str, obj: models.Model | None = None
+        self,
+        request: HttpRequest,
+        model: type[models.Model],
+        action: str,
+        obj: models.Model | None = None,
     ) -> bool:
         """Whether the user can ``action`` ("view", "add", "change" or "delete") the model, or ``obj`` of it.
 
@@ -291,7 +295,9 @@ class AdminSite:
         return request.user.has_perm(f"{opts.app_label}.{get_permission_codename(action, opts)}")  # ty: ignore[missing-union-attribute]
 
     def admin_view(
-        self, view: Callable[..., HttpResponseBase], cacheable: bool = False
+        self,
+        view: Callable[..., HttpResponseBase],
+        cacheable: bool = False,
     ) -> Callable[..., HttpResponseBase]:
         """``view`` behind the site's permission check, with CSRF protection and, unless ``cacheable``, no caching."""
 
@@ -471,7 +477,10 @@ class AdminSite:
         return actions
 
     def app_index(
-        self, request: HttpRequest, app_label: str, extra_context: dict[str, Any] | None = None
+        self,
+        request: HttpRequest,
+        app_label: str,
+        extra_context: dict[str, Any] | None = None,
     ) -> HttpResponse:
         app_list = self.get_app_list(request, app_label)
         if not app_list:

@@ -153,7 +153,7 @@ changes the module name). Attributes of `AdminSite` that Django's site does not 
 | `scripts` | htmx 4, `hx-alpine-compat` and `hx-preload` | Scripts loaded before the admin's own. |
 | `alpine_script` | Alpine.js 3.17 | Loaded last, with `defer`. |
 | `favicon` | `"formwork_admin/favicon.svg"` | Static path or URL of the icon in the browser tab. `None` links no icon. |
-| `themes` | `("light", "dark")` | The DaisyUI themes the theme menu offers. The first is the default. |
+| `themes` | `("light", "dark")` | The light and the dark theme. The theme menu's Light and Dark show them, and System picks one by the browser's color scheme. |
 | `history` | `ModelHistory()` | Where the history goes; see [History](#history). |
 
 `site_title`, `site_header`, `index_title`, `site_url`, `empty_value_display`,

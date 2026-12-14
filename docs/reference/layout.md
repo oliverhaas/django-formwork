@@ -220,6 +220,19 @@ The theme menu offers System, Light and Dark. The browser keeps the choice and
 applies it before the page shows, so the page does not flash in the other
 theme. System follows the browser's color scheme.
 
+Light and Dark show DaisyUI's `light` and `dark` themes. To show a pair of your
+own, name it in the settings:
+
+```python
+FORMWORK_THEMES = ("caramellatte", "coffee")  # the light theme, then the dark one
+```
+
+System then picks between the two, also before the page shows and when the
+browser's color scheme changes. A project that serves several sites with
+different themes gives each page a `theme_pair` variable instead, for example from
+a context processor; it wins over the setting. The admin has a
+[`themes` attribute](admin.md#the-site) of its own.
+
 A signed-in user sees a menu with their name and email. It has a Log out
 button when the project has a URL named `account_logout`, as django-allauth
 does, or `logout`, as `django.contrib.auth.urls` does. To post somewhere else,

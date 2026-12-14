@@ -5,8 +5,10 @@
 {{ m.toasts(messages, oob=True) }}
 {% else %}
 <!DOCTYPE html>
-{#- The root color fills the scrollbar gutter, so it takes the page color. #}
-<html lang="{{ request.LANGUAGE_CODE|default("en") }}" class="formwork-admin [scrollbar-gutter:stable] [--root-bg:var(--color-base-200)]">
+{#- The root color fills the scrollbar gutter, so it takes the page color. The theme menu's Light and Dark show the
+    site's two themes. #}
+{%- set light_theme, dark_theme = themes %}
+<html lang="{{ request.LANGUAGE_CODE|default("en") }}" class="formwork-admin [scrollbar-gutter:stable] [--root-bg:var(--color-base-200)]" data-light-theme="{{ light_theme }}" data-dark-theme="{{ dark_theme }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,12 +17,16 @@
   {% if favicon %}
   <link rel="icon" href="{{ favicon if "//" in favicon else static(favicon) }}">
   {% endif %}
+  {#- The theme the user picked applies before the first paint, as admin.js applies it. #}
   <script>
     (function () {
+      var root = document.documentElement, light = root.dataset.lightTheme, dark = root.dataset.darkTheme, choice = "";
       try {
-        var theme = localStorage.getItem("formwork-admin-theme");
-        if (theme) document.documentElement.dataset.theme = theme;
+        choice = localStorage.getItem("formwork-admin-theme") || "";
       } catch (e) {}
+      var theme = choice === "light" ? light : choice === "dark" ? dark : choice;
+      if (!theme && (light !== "light" || dark !== "dark")) theme = matchMedia("(prefers-color-scheme: dark)").matches ? dark : light;
+      if (theme) root.dataset.theme = theme;
     })();
   </script>
   {#- The admin's typeface. The body's text waits for its Latin file, so the file loads with the page. #}
