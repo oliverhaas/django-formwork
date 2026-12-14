@@ -320,7 +320,7 @@ class AdminSite:
         if not cacheable:
             inner = never_cache(inner)
         if not getattr(view, "csrf_exempt", False):
-            inner = csrf_protect(inner)  # ty: ignore[invalid-assignment, invalid-argument-type]
+            inner = csrf_protect(inner)
         return update_wrapper(inner, view)
 
     # URLs

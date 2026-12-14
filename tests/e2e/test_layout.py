@@ -44,6 +44,19 @@ def test_menu_button_shows_the_links_on_a_narrow_screen(page, live_server, close
 
 
 @pytest.mark.e2e
+def test_long_site_name_shrinks_instead_of_widening_the_page(page, live_server):
+    """On a phone a long site name ends in an ellipsis, so the page fits the screen and the menu button stays on it."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    _navigate(page, live_server, "/layout/?brand=Klassenkamerad:in%20Treffpunkt%20Nord")
+    width = page.evaluate("document.documentElement.clientWidth")
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+    menu = page.get_by_role("button", name="Menu").bounding_box()
+    assert menu["x"] + menu["width"] <= width
+    name = page.get_by_title("Klassenkamerad:in Treffpunkt Nord")
+    assert name.evaluate("el => el.scrollWidth > el.clientWidth")
+
+
+@pytest.mark.e2e
 def test_theme_menu_shows_the_projects_own_light_and_dark_theme(page, live_server, settings):
     """Light and Dark map to FORMWORK_THEMES, and System picks between them by the color scheme, also on page load."""
     settings.FORMWORK_THEMES = ("cupcake", "coffee")

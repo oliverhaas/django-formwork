@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import pytest
 from django import forms
+from django.utils.safestring import mark_safe
 
 from django_formwork.forms import FormworkForm
-from django_formwork.widgets import CardCheckboxSelectMultiple, CardRadioSelect
+from django_formwork.widgets import CardCheckboxSelectMultiple, CardRadioSelect, ChoiceLabel
 
 from .conftest import render_form, render_widget
 
@@ -17,7 +18,8 @@ class PlanForm(FormworkForm):
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
-    ("widget_cls", "input_type"), [(CardRadioSelect, "radio"), (CardCheckboxSelectMultiple, "checkbox")]
+    ("widget_cls", "input_type"),
+    [(CardRadioSelect, "radio"), (CardCheckboxSelectMultiple, "checkbox")],
 )
 def test_card_choice_renders_one_card_per_option(widget_cls, input_type):
     """Each option is a card label around its input and text; the selected one is checked."""
@@ -36,6 +38,16 @@ def test_card_choice_escapes_option_labels():
     soup = render_widget(CardRadioSelect(choices=[("x", "<b>X</b>")]), name="plan")
     assert soup.select_one("b") is None
     assert soup.select_one("span").get_text() == "<b>X</b>"
+
+
+@pytest.mark.unit
+def test_card_choice_shows_the_icon_and_description_of_a_choice_label():
+    """A ChoiceLabel's icon and description show on its card next to and under the label."""
+    choice = ChoiceLabel("Pro", icon=mark_safe('<svg class="pro-icon"></svg>'), description="For teams")
+    soup = render_widget(CardRadioSelect(choices=[("pro", choice)]), name="plan", attrs={"id": "id_plan"})
+    card = soup.select_one("#id_plan > label")
+    assert card.select_one("svg.pro-icon") is not None
+    assert card.get_text(" ", strip=True) == "Pro For teams"
 
 
 @pytest.mark.integration

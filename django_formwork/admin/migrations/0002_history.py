@@ -41,7 +41,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "user",
-                    models.ForeignKey(
+                    models.ForeignKey(  # ty: ignore[deprecated]
                         blank=True,
                         null=True,
                         on_delete=django.db.models.deletion.SET_NULL,

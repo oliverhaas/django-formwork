@@ -183,7 +183,7 @@ def list_html(cell: Cell) -> SafeString:
     text = cell["text"]
     match cell["kind"]:
         case "empty":
-            return format_html('<span class="text-base-content/35">{}</span>', text)
+            return format_html('<span class="text-base-content/(--formwork-muted)">{}</span>', text)
         case "boolean" if text:
             return format_html(
                 '<span class="inline-flex align-middle text-[color:color-mix(in_oklab,var(--color-success)_75%,var(--color-base-content))]" title="{}"><i class="icon icon-circle-check size-[1.125rem]"'
@@ -215,7 +215,8 @@ def list_html(cell: Cell) -> SafeString:
             )
         case "json":
             return format_html(
-                '<code class="block max-w-xs truncate font-mono text-xs text-base-content/70">{}</code>', text
+                '<code class="block max-w-xs truncate font-mono text-xs text-base-content/70">{}</code>',
+                text,
             )
         case _:
             return conditional_escape(text)

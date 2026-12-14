@@ -26,7 +26,7 @@
   </div>
   {{ option_lists }}
   {% if empty_row %}<template x-ref="empty">{{ empty_row.form.render_row(empty_row) }}</template>{% endif %}
-  <p class="px-6 py-8 text-center text-sm text-base-content/50" x-show="!total"{% if rows %} x-cloak{% endif %}>
+  <p class="px-6 py-8 text-center text-sm text-base-content/(--formwork-muted)" x-show="!total"{% if rows %} x-cloak{% endif %}>
     {{ empty_text }}
   </p>
   {% if empty_row or footer %}

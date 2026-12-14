@@ -43,7 +43,7 @@
         {% set select_all = _("Select all %(count)s", count=number(cl.result_count)) %}
         {#- Every state shares one grid cell, and the widest one holds its width, so the buttons after it keep
             their place. A narrow bar has no width to spare: there the count is a number, as wide as its digits. #}
-        <div class="grid items-center text-sm font-medium tabular-nums text-base-content/45" :class="{ 'text-base-content/45': !count }">
+        <div class="grid items-center text-sm font-medium tabular-nums text-base-content/(--formwork-muted)" :class="{ 'text-base-content/(--formwork-muted)': !count }">
           <span class="invisible col-start-1 row-start-1 @max-2xl:hidden">{{ number(cl.result_count) }} <span>{{ _("selected") }}</span></span>
           <span class="col-start-1 row-start-1 flex items-center" x-show="!across">
             <span{% if more %} :class="{ '@max-2xl:hidden': allChecked }"{% endif %}><span x-text="count">0</span> <span class="@max-2xl:sr-only">{{ _("selected") }}</span></span>
@@ -72,9 +72,9 @@
       {#- Counts the cells that differ from their saved value, in the color that marks them. On a narrower bar
           the count stands alone, with its label as the tooltip, and on a narrow one Discard is an icon. #}
       <div class="ms-auto flex items-center gap-x-3 @max-2xl:gap-x-1" data-save-bar>
-        <span class="flex items-center gap-2 text-sm font-medium text-base-content/45" :class="{ 'text-base-content/45': !changes }" title="{{ _("Unsaved changes") }}">
+        <span class="flex items-center gap-2 text-sm font-medium text-base-content/(--formwork-muted)" :class="{ 'text-base-content/(--formwork-muted)': !changes }" title="{{ _("Unsaved changes") }}">
           <span class="@max-4xl:sr-only">{{ _("Unsaved changes") }}</span>
-          <span class="badge badge-sm min-w-6 tabular-nums text-base-content/60" :class="{ 'badge-accent': changes, 'text-base-content/60': !changes }"
+          <span class="badge badge-sm min-w-6 tabular-nums text-base-content/(--formwork-muted)" :class="{ 'badge-accent': changes, 'text-base-content/(--formwork-muted)': !changes }"
                 x-text="changes" data-change-count>0</span>
         </span>
         <span class="flex items-center gap-1">
@@ -170,7 +170,7 @@
                 <div>
                   {% set items = items_name|default(opts.verbose_name_plural) %}
                   <p class="text-base font-medium">{{ _("No %(name)s found", name=items) if filtered else _("No %(name)s yet", name=items) }}</p>
-                  <p class="mt-1 text-sm text-base-content/60">
+                  <p class="mt-1 text-sm text-base-content/(--formwork-muted)">
                     {%- if not filtered %}{{ empty_hint|default(_("Once added, they appear here.")) }}
                     {%- elif not cl.query %}{{ _("Nothing matches the filters.") }}
                     {%- elif cl.has_active_filters or cl.remaining_lookups %}{{ _("Nothing matches the search and filters.") }}
@@ -201,7 +201,7 @@
         so the first frame has the whole footer. #}
     <div id="changelist-footer"{% if not cl.result_count %} class="hidden"{% endif %}>
       <div class="flex flex-wrap items-center justify-between gap-3 border-t border-base-300 px-4 py-3">
-        <p class="text-sm text-base-content/60">
+        <p class="text-sm text-base-content/(--formwork-muted)">
           {% if cl.result_count %}
           {% if cl.show_all or not cl.multi_page %}
           {% trans trimmed count=cl.result_count, total=number(cl.result_count) %}{{ total }} result{% pluralize %}{{ total }} results{% endtrans %}
@@ -211,7 +211,7 @@
           {% trans trimmed start=number(cl.page.start_index()), end=number(cl.page.end_index()), total=number(cl.result_count) %}{{ start }}&#8211;{{ end }} of {{ total }}{% endtrans %}
           {% endif %}
           {% if cl.full_result_count is not none %}
-          <span class="text-base-content/40">({{ _("%(total)s total", total=number(cl.full_result_count)) }})</span>
+          <span class="text-base-content/(--formwork-muted)">({{ _("%(total)s total", total=number(cl.full_result_count)) }})</span>
           {% endif %}
           {% endif %}
         </p>
@@ -221,7 +221,7 @@
           <form method="get" action="{{ request.path }}" class="flex items-center gap-2"
                 hx-get="{{ request.path }}" hx-trigger="change" hx-target="#content" hx-swap="innerMorph" hx-push-url="true">
             {% for key, value in cl.per_page_inputs %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
-            <span class="whitespace-nowrap text-sm text-base-content/60 max-sm:hidden" aria-hidden="true">{{ _("Rows per page") }}</span>
+            <span class="whitespace-nowrap text-sm text-base-content/(--formwork-muted) max-sm:hidden" aria-hidden="true">{{ _("Rows per page") }}</span>
             <div class="w-fit">{{ cl.per_page_select }}</div>
             <noscript><button class="btn btn-sm">{{ _("Show") }}</button></noscript>
           </form>

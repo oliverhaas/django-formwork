@@ -89,7 +89,7 @@
               ring inside the crumb's clip. A phone keeps the last two crumbs: the parent to go back to and the page. #}
           <ul class="[&>li]:-mx-1 [&>li]:block [&>li]:min-w-0 [&>li]:truncate [&>li]:p-1 [&>li>*]:inline [&>li+li]:before:inline-block [&>li+li]:before:align-middle [&>li:last-child]:max-w-[70%] [&>li:last-child]:shrink-0 max-sm:[&>li:nth-last-child(2)]:before:hidden max-sm:[&>li:nth-last-child(n+3)]:hidden">
             {% block breadcrumbs %}
-            <li><a {{ m.page_link(url(site.name ~ ":index"), "index", site.index_title) }} class="text-base-content/60">{{ _("Home") }}</a></li>
+            <li><a {{ m.page_link(url(site.name ~ ":index"), "index", site.index_title) }} class="text-base-content/(--formwork-muted)">{{ _("Home") }}</a></li>
             {% if title is defined and title %}<li class="font-medium">{{ title }}</li>{% endif %}
             {% endblock %}
           </ul>

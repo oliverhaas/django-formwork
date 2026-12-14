@@ -803,9 +803,10 @@ rows with no background box. Pass `columns=2` for a two-column grid.
 
 **Parent classes:** `forms.RadioSelect`, `forms.CheckboxSelectMultiple`
 
-Choices drawn as large selectable cards with the label text centered, stacked
-on small screens and side by side from the `lg` breakpoint. The checked card
-fills with the primary color.
+Choices drawn as selectable cards, as many side by side as the container fits,
+so they stack in a narrow column such as a sidebar form. A `ChoiceLabel` choice
+shows its icon before the label and its description under it. The checked card
+gets a primary border and a light primary tint.
 
 ```python
 plan = forms.ChoiceField(

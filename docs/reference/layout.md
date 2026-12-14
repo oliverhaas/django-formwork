@@ -75,7 +75,7 @@ directory in `DIRS`, so that Django finds it before the one in the package:
 
 | Macro | Shows |
 |---|---|
-| `brand(name, icon="box", href="/")` | The site's name and icon at the start of the top bar. |
+| `brand(name, icon="box", href="/")` | The site's name and icon at the start of the top bar. A long name ends in an ellipsis on a narrow screen. |
 | `nav_link(target, label, icon="", exact=false)` | A link in the top bar. |
 | `pagination(page_obj)` | The page links of a list. |
 
