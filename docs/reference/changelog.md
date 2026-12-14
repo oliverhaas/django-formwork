@@ -74,6 +74,9 @@
 
 ### Fixed
 
+- A long site name in the top bar made the page wider than a phone screen, so
+  it scrolled sideways and cut off the menu button. The name now shrinks and
+  ends in an ellipsis, and shows in full as a tooltip (#122).
 - `CardRadioSelect` and `CardCheckboxSelectMultiple` kept all cards in one row
   from the `lg` breakpoint on, so in a narrow container, such as a sidebar form,
   the labels broke mid-word and the row overflowed. The cards now wrap into as
@@ -121,6 +124,15 @@
   no CSRF token. A page that extends `formwork/base.html` now sends the token
   in a header with each htmx request; see
   [Saving a row](formsets.md#saving-a-row) for other pages.
+- In the admin, a `list_filter` entry naming a plain field (such as a `CharField`
+  without `choices` or an `IntegerField`) rendered an unstyled text input with its
+  label above it and matched only an exact typed value. It now renders a floating
+  select of the field's distinct values, with an entry for empty values (`NULL` or
+  `""`) under the admin's `empty_value_display` and facet counts, keeping the
+  `?field=value` query parameter.
+- `django_formwork.admin.paginator` emitted a deprecation warning on Django 6.2
+  because it imported `cached_property` from `django.utils.functional`. It now
+  uses `functools.cached_property`.
 
 ## 0.1.1 (2026-12-06)
 
