@@ -82,27 +82,6 @@
 /* clamp() renders line-clamp-{max_lines}, 1 to 10 (MAX_LINES in widgets/display.py). */
 @source inline("line-clamp-{1..10}");
 
-/* Share of base-content in muted text: help text, hints, counts, empty cells.  It is one point above the
-   lowest share that keeps WCAG AA (4.5:1) on base-100 and on base-200 in Chromium, so rounding in other
-   browsers stays above the line.  The themes below need more than the default.  A project with its own
-   themes sets the variable for each of them. */
-@layer base {
-    :root {
-        --formwork-muted: 61%;
-    }
-    [data-theme="lemonade"] { --formwork-muted: 62%; }
-    [data-theme="autumn"], [data-theme="corporate"], [data-theme="cupcake"], [data-theme="garden"] { --formwork-muted: 63%; }
-    [data-theme="synthwave"] { --formwork-muted: 67%; }
-    [data-theme="aqua"], [data-theme="fantasy"], [data-theme="sunset"] { --formwork-muted: 68%; }
-    [data-theme="dim"] { --formwork-muted: 70%; }
-    [data-theme="luxury"] { --formwork-muted: 71%; }
-    [data-theme="nord"] { --formwork-muted: 72%; }
-    [data-theme="caramellatte"], [data-theme="emerald"] { --formwork-muted: 75%; }
-    [data-theme="coffee"], [data-theme="silk"], [data-theme="winter"] { --formwork-muted: 79%; }
-    [data-theme="retro"] { --formwork-muted: 84%; }
-    [data-theme="valentine"] { --formwork-muted: 90%; }
-}
-
 /* Focus ring in primary, like the floating label above a focused field.
    DaisyUI draws it in base-content.  Formwork's widget rules @apply it
    next to input/select/textarea, so it carries their specificity and the
@@ -1381,7 +1360,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="h
 }
 
 .input-stepper-button {
-    @apply absolute top-1/2 z-20 flex -translate-y-1/2 items-center justify-center rounded-field p-1 text-base-content/(--formwork-muted) cursor-pointer transition-colors hover:text-base-content disabled:pointer-events-none disabled:opacity-50;
+    @apply absolute top-1/2 z-20 flex -translate-y-1/2 items-center justify-center rounded-field p-1 text-base-content/60 cursor-pointer transition-colors hover:text-base-content disabled:pointer-events-none disabled:opacity-50;
 }
 
 /* An icon button at the end of a field, like the clear button of SearchInput
@@ -1619,7 +1598,7 @@ input.combobox-input {
 
 /* Upload prompt text */
 .dropzone-prompt-text {
-    @apply mt-2 text-sm text-base-content/(--formwork-muted);
+    @apply mt-2 text-sm text-base-content/60;
 }
 
 /* Browse link */
@@ -1652,7 +1631,7 @@ input.combobox-input {
 /* Muted file size below the badge, or the names of several files on one
    line: the zone has a fixed height. */
 .dropzone-file-size {
-    @apply text-xs text-base-content/(--formwork-muted) max-w-full truncate;
+    @apply text-xs text-base-content/60 max-w-full truncate;
 }
 
 /* Remove button: X icon pinned to the top-right corner (dropzone). */
@@ -1672,7 +1651,7 @@ input.combobox-input {
 
 /* Accepted file types hint text */
 .dropzone-accept-text {
-    @apply mt-1 text-xs text-base-content/(--formwork-muted);
+    @apply mt-1 text-xs text-base-content/60;
 }
 
 /* Client-side file rejection error */
@@ -1900,7 +1879,7 @@ details.formwork-disclosure[open] > summary > .formwork-disclosure-row > .icon {
 }
 
 .formwork-clamp > details > summary {
-    @apply cursor-pointer text-xs font-normal whitespace-nowrap text-base-content/(--formwork-muted) transition-colors select-none hover:text-base-content;
+    @apply cursor-pointer text-xs font-normal whitespace-nowrap text-base-content/60 transition-colors select-none hover:text-base-content;
     list-style: none;
 }
 

@@ -14,7 +14,7 @@
       {% if model.admin_url %}
       <a {{ m.page_link(model.admin_url, "list") }} class="list-col-grow min-w-0 truncate text-sm font-medium after:absolute after:inset-0">{{ model.name }}</a>
       {% else %}
-      <span class="list-col-grow min-w-0 truncate text-sm font-medium text-base-content/(--formwork-muted)">{{ model.name }}</span>
+      <span class="list-col-grow min-w-0 truncate text-sm font-medium text-base-content/60">{{ model.name }}</span>
       {% endif %}
       {% if model.view_only %}
       <span class="badge badge-ghost badge-sm gap-1">{{ icon("eye", "size-3") }} {{ _("View") }}</span>
@@ -30,7 +30,7 @@
 <div class="card card-border border-dashed border-base-300 bg-base-100 md:col-span-2 [column-span:all]">
   <div class="card-body items-center py-16 text-center">
     {{ icon("lock", "size-10 opacity-30") }}
-    <p class="text-base-content/(--formwork-muted)">{{ _("You don't have permission to view or edit anything.") }}</p>
+    <p class="text-base-content/60">{{ _("You don't have permission to view or edit anything.") }}</p>
   </div>
 </div>
 {% endfor %}

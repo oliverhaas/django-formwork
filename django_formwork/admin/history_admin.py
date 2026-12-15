@@ -177,7 +177,7 @@ class HistoryAdmin(ModelAdmin):
                 return str(row.history_object)
             name = self.source.name(row, row.history_entry) or f"#{row.history_entry.object_id}"
             return format_html(
-                '<span class="text-base-content/(--formwork-muted)">{}</span> <span class="text-xs text-base-content/(--formwork-muted)">({})</span>',
+                '<span class="text-base-content/60">{}</span> <span class="text-xs text-base-content/60">({})</span>',
                 name,
                 _("deleted"),
             )

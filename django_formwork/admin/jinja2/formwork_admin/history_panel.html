@@ -5,12 +5,12 @@
     {{ icon("rotate-ccw-clock", "size-4 text-base-content/50") }}
     <h2 id="history-title" class="font-semibold">{{ _("History") }}</h2>
     {% if history_list_url and history_entries %}
-    <a {{ m.page_link(history_list_url, "list") }} class="link link-hover ms-auto text-sm text-base-content/(--formwork-muted) hover:text-base-content">{{ _("Show all") }}</a>
+    <a {{ m.page_link(history_list_url, "list") }} class="link link-hover ms-auto text-sm text-base-content/60 hover:text-base-content">{{ _("Show all") }}</a>
     {% endif %}
   </div>
   {% if history_entries %}
   <ol class="list">{% include "formwork_admin/history_entries.html" %}</ol>
   {% else %}
-  <p class="px-4 py-7 text-center text-sm text-base-content/(--formwork-muted)">{{ _("No changes recorded yet.") }}</p>
+  <p class="px-4 py-7 text-center text-sm text-base-content/60">{{ _("No changes recorded yet.") }}</p>
   {% endif %}
 </aside>

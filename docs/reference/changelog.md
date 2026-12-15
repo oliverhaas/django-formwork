@@ -98,11 +98,9 @@
 - `CardRadioSelect` and `CardCheckboxSelectMultiple` showed only the text of a
   `ChoiceLabel`. Each card now shows the choice's icon and its description too,
   as the other choice widgets do (#123).
-- Help texts, hints, counts, empty cells and option descriptions are dark
-  enough to read: they reach a contrast of 4.5:1 (WCAG AA) on `base-100` and
-  `base-200` in every built-in theme. Before, 50% failed in nearly every theme
-  and 60% in about half of them. The level is the new variable
-  `--formwork-muted`, which a project sets for a theme of its own (#125).
+- Some hints, counts and empty cells were fainter than the other muted text, at
+  35% to 55% of the text color. They now show at 60%, the level of DaisyUI's own
+  labels (#125).
 - The admin's theme menu ignored the site's `themes` and always showed
   DaisyUI's `light` and `dark`. Its Light and Dark now show the two themes in
   `themes`, and System picks one of them by the browser's color scheme (#124).

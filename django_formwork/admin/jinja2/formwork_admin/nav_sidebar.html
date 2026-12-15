@@ -6,7 +6,7 @@
       <span class="grid size-8 place-items-center rounded-field bg-primary bg-linear-to-b from-white/[calc(var(--depth)*20%)] to-transparent text-primary-content shadow-md inset-shadow-2xs shadow-primary/[calc(var(--depth)*30%)] inset-shadow-white/[calc(var(--depth)*25%)]">{{ icon("layout-dashboard", "size-4.5") }}</span>
       <span class="min-w-0">
         <span class="block truncate text-sm font-semibold leading-tight">{{ site_header }}</span>
-        <span class="block truncate text-xs leading-tight text-base-content/(--formwork-muted)">{{ site_title }}</span>
+        <span class="block truncate text-xs leading-tight text-base-content/60">{{ site_title }}</span>
       </span>
     </a>
   </div>
@@ -22,7 +22,7 @@
     {% for app in available_apps %}
     <ul data-nav-app class="menu w-full [--menu-active-bg:color-mix(in_oklab,var(--color-primary)_10%,transparent)] [--menu-active-fg:var(--color-primary)]" x-show="appMatches($el)">
       <li class="menu-title">
-        <a {{ m.page_link(app.app_url, "app") }} class="text-xs font-semibold tracking-wide text-base-content/(--formwork-muted) uppercase transition-colors hover:text-base-content">{{ app.name }}</a>
+        <a {{ m.page_link(app.app_url, "app") }} class="text-xs font-semibold tracking-wide text-base-content/60 uppercase transition-colors hover:text-base-content">{{ app.name }}</a>
       </li>
       {% for model in app.models %}
       {% set active = model.admin_url and request.path.startswith(model.admin_url) %}
@@ -34,13 +34,13 @@
           {% if model.view_only %}<span class="opacity-40" title="{{ _("View only") }}">{{ icon("eye", "size-3.5") }}</span>{% endif %}
         </a>
         {% else %}
-        <span class="gap-3 text-base-content/(--formwork-muted)">{{ icon(model.icon, "size-4") }}<span class="flex-1 truncate">{{ model.name }}</span></span>
+        <span class="gap-3 text-base-content/60">{{ icon(model.icon, "size-4") }}<span class="flex-1 truncate">{{ model.name }}</span></span>
         {% endif %}
       </li>
       {% endfor %}
     </ul>
     {% endfor %}
-    <p class="px-4 py-6 text-center text-sm text-base-content/(--formwork-muted)" x-show="query && !anyMatch()" x-cloak>{{ _("No models match.") }}</p>
+    <p class="px-4 py-6 text-center text-sm text-base-content/60" x-show="query && !anyMatch()" x-cloak>{{ _("No models match.") }}</p>
   </div>
   {#- A link in the sidebar morphs the page and leaves the list where it is. A page load, a reload or
       the back button renders the list again: this runs while the page parses, so the first frame

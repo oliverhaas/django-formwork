@@ -7,7 +7,7 @@
 {% call m.auth_card(site_header) %}
 <div>
   <h1 class="text-xl font-semibold tracking-tight">{{ _("Log in") }}</h1>
-  <p class="mt-1 text-sm text-base-content/(--formwork-muted)">{{ _("Use your staff account to continue.") }}</p>
+  <p class="mt-1 text-sm text-base-content/60">{{ _("Use your staff account to continue.") }}</p>
 </div>
 
 {% if form.non_field_errors() %}
@@ -30,7 +30,7 @@
   </div>
   <input type="hidden" name="next" value="{{ next }}">
   {% if password_reset_url %}
-  <a href="{{ password_reset_url }}" class="link justify-self-end text-sm text-base-content/(--formwork-muted)">{{ _("Forgot your password?") }}</a>
+  <a href="{{ password_reset_url }}" class="link justify-self-end text-sm text-base-content/60">{{ _("Forgot your password?") }}</a>
   {% endif %}
   <button type="submit" class="btn btn-primary mt-4 w-full">{{ _("Log in") }}</button>
 </form>

@@ -41,7 +41,7 @@
   {% endblock %}
   {% if page_obj and page_obj.paginator.count %}
   <div class="flex flex-wrap items-center justify-between gap-3 border-t border-base-300 px-4 py-3">
-    <p class="text-sm text-base-content/(--formwork-muted) tabular-nums">
+    <p class="text-sm text-base-content/60 tabular-nums">
       {{ _("%(start)s–%(end)s of %(total)s", start=page_obj.start_index(), end=page_obj.end_index(), total=page_obj.paginator.count) }}
     </p>
     {{ pagination(page_obj) }}
