@@ -82,6 +82,8 @@
   tested with. Run it again after you upgrade formwork.
   It also no longer asks the GitHub API for the newest release, so a CI job no
   longer needs a `GITHUB_TOKEN` to avoid its rate limit.
+- The check of a true value in the admin's list has the theme's success color,
+  not a darker mix of it.
 
 ### Fixed
 

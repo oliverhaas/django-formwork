@@ -186,7 +186,7 @@ def list_html(cell: Cell) -> SafeString:
             return format_html('<span class="text-base-content/60">{}</span>', text)
         case "boolean" if text:
             return format_html(
-                '<span class="inline-flex align-middle text-[color:color-mix(in_oklab,var(--color-success)_75%,var(--color-base-content))]" title="{}"><i class="icon icon-circle-check size-[1.125rem]"'
+                '<span class="inline-flex align-middle text-success" title="{}"><i class="icon icon-circle-check size-[1.125rem]"'
                 ' aria-hidden="true"></i><span class="sr-only">{}</span></span>',
                 gettext("Yes"),
                 gettext("Yes"),
