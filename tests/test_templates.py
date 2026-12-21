@@ -511,13 +511,7 @@ class TestMorphingIds:
 
 
 class TestTemplateTags:
-    """formwork_css / formwork_js emit link and script tags for the static assets."""
-
-    def test_formwork_css_tag_is_deprecated(self):
-        template = Template("{% load formwork %}{% formwork_css %}")
-        with pytest.warns(DeprecationWarning, match="Tailwind"):
-            html = template.render(Context())
-        assert "formwork/formwork.css" in html
+    """formwork_js emits the script tag for the static assets."""
 
     def test_formwork_js_tag(self):
         template = Template("{% load formwork %}{% formwork_js %}")

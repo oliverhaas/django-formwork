@@ -3,8 +3,8 @@
  *
  * Import it after formwork.css in your Tailwind entry:
  *
- *   @import "path/to/django_formwork/static/formwork/formwork.css";
- *   @import "path/to/django_formwork/admin/static/formwork_admin/admin.css";
+ *   @import "path/to/django_formwork/tailwind/formwork.css";
+ *   @import "path/to/django_formwork/admin/tailwind/admin.css";
  *
  * The admin's templates and Python sources are registered with @source
  * below, relative to this file.  The templates carry DaisyUI and Tailwind
@@ -17,7 +17,7 @@
   --formwork-admin-css: "0.2.0";
 }
 
-@source "../../";
+@source "../";
 
 /* The admin's typeface, IBM Plex Sans (fonts/ibm-plex-sans.css). Its figures share one width,
    so the numbers in a column line up. On the body, so a site's own body font does not reach

@@ -2,8 +2,23 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- The Tailwind sources moved out of `static/`, so that `collectstatic` leaves
+  them alone: `formwork.css` is now `django_formwork/tailwind/formwork.css`,
+  and the admin's `admin.css` is now `django_formwork/admin/tailwind/admin.css`.
+  Change the `@import` lines in your Tailwind input to the new paths, or the
+  build stops with a file it cannot find. The static path of your built CSS
+  stays the same.
+- `{% formwork_css %}` is removed. Link the CSS that your Tailwind step builds.
+
 ### Fixed
 
+- `collectstatic` with `ManifestStaticFilesStorage` stopped on
+  `formwork/formwork.css` with "The file 'icons/lucide/info.svg' could not be
+  found" (#136). The `btn-icon` and `alert-icon` glyphs did not load when the
+  built CSS was not one directory below the static root, such as
+  `static/dist.css`. The CSS now carries these glyphs inline.
 - A project with `django_formwork.admin` and without `django.contrib.admin` did
   not start after it installed an app whose admin module registers on Django's
   site, such as django-allauth: `LookupError: No installed app with label

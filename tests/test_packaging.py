@@ -6,7 +6,9 @@ import sys
 from pathlib import Path
 
 import pytest
+from django.core.management import call_command
 
+import django_formwork
 from django_formwork._cdn import LOCAL_COPIES
 
 
@@ -137,3 +139,22 @@ def test_formworks_copy_of_each_script_is_the_npm_build_the_tests_run(cdn_url):
     assert json.loads((installed / "package.json").read_text())["version"] == version
     copy = repo / "django_formwork" / "static" / LOCAL_COPIES[cdn_url]
     assert copy.read_bytes() == (installed / "dist" / dist_path).read_bytes()
+
+
+@pytest.mark.integration
+def test_collectstatic_with_hashed_names_takes_every_static_file(settings, tmp_path):
+    package = Path(django_formwork.__file__).parent
+    settings.STATICFILES_FINDERS = ["django.contrib.staticfiles.finders.FileSystemFinder"]
+    settings.STATICFILES_DIRS = [package / "static", package / "admin" / "static"]
+    settings.STATIC_ROOT = tmp_path
+    settings.STORAGES = {
+        **settings.STORAGES,
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"},
+    }
+
+    call_command(
+        "collectstatic", interactive=False, verbosity=0, ignore_patterns=["formwork-dist.css", "icons", "iconx"]
+    )
+
+    paths = json.loads((tmp_path / "staticfiles.json").read_text())["paths"]
+    assert {"formwork/formwork.js", "formwork_admin/fonts/ibm-plex-sans.css"} <= paths.keys()

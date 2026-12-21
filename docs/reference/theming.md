@@ -66,7 +66,7 @@ import of `formwork.css`. A theme with the name of a built-in theme changes only
 the values it lists:
 
 ```css
-@import "path/to/site-packages/django_formwork/static/formwork/formwork.css";
+@import "path/to/site-packages/django_formwork/tailwind/formwork.css";
 
 @plugin "daisyui/theme" {
   name: "light";

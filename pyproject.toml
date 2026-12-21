@@ -69,7 +69,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["django_formwork"]
-# The wheel ships formwork.css (the Tailwind source). formwork-dist.css is a
+# The wheel ships tailwind/formwork.css (the Tailwind source). formwork-dist.css is a
 # gitignored build artifact (compiled from formwork.css via Tailwind) and is
 # not distributed; projects compile formwork.css through their own build.
 

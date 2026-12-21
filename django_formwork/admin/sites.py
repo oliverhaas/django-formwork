@@ -153,7 +153,7 @@ class AdminSite:
     password_change_template: str | None = None
     password_change_done_template: str | None = None
 
-    #: Static paths of the compiled CSS: formwork.css and formwork_admin/admin.css built by your Tailwind step.
+    #: Static paths of the compiled CSS: formwork.css and admin.css built by your Tailwind step.
     stylesheets: Sequence[str] = ("formwork/formwork-dist.css",)
     #: Scripts loaded before formwork's own: htmx, its Alpine bridge and its preload extension.
     #: Static paths or URLs; ``FORMWORK_LOCAL_SCRIPTS`` swaps these CDN builds for formwork's static copies.

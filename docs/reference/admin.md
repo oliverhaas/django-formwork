@@ -94,8 +94,8 @@ Import `admin.css` after `formwork.css` in your Tailwind entry and build it as i
 [Installation](../getting-started/installation.md#4-build-the-css):
 
 ```css
-@import "path/to/site-packages/django_formwork/static/formwork/formwork.css";
-@import "path/to/site-packages/django_formwork/admin/static/formwork_admin/admin.css";
+@import "path/to/site-packages/django_formwork/tailwind/formwork.css";
+@import "path/to/site-packages/django_formwork/admin/tailwind/admin.css";
 @import "./static/iconx/icons.css" layer(components);
 ```
 
