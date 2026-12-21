@@ -1816,8 +1816,8 @@ before. To run Django's admin next to this one, give one of the two sites anothe
 <h3 id="4-css">4. CSS<a class="headerlink" href="#4-css" title="Permanent link">&para;</a></h3>
 <p>Import <code>admin.css</code> after <code>formwork.css</code> in your Tailwind entry and build it as in
 <a href="../../getting-started/installation/#4-build-the-css">Installation</a>:</p>
-<div class="language-css highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">@</span><span class="k">import</span><span class="w"> </span><span class="s2">"path/to/site-packages/django_formwork/static/formwork/formwork.css"</span><span class="p">;</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="p">@</span><span class="k">import</span><span class="w"> </span><span class="s2">"path/to/site-packages/django_formwork/admin/static/formwork_admin/admin.css"</span><span class="p">;</span>
+<div class="language-css highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">@</span><span class="k">import</span><span class="w"> </span><span class="s2">"path/to/site-packages/django_formwork/tailwind/formwork.css"</span><span class="p">;</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="p">@</span><span class="k">import</span><span class="w"> </span><span class="s2">"path/to/site-packages/django_formwork/admin/tailwind/admin.css"</span><span class="p">;</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="p">@</span><span class="k">import</span><span class="w"> </span><span class="s2">"./static/iconx/icons.css"</span><span class="w"> </span><span class="nt">layer</span><span class="o">(</span><span class="nt">components</span><span class="o">)</span><span class="p">;</span>
 </span></code></pre></div>
 <p><code>admin.css</code> registers the admin's templates with <code>@source</code>, so Tailwind finds their
@@ -1854,7 +1854,10 @@ files instead. To load other builds, override <code>scripts</code> (htmx and its
 <h2 id="the-site">The site<a class="headerlink" href="#the-site" title="Permanent link">&para;</a></h2>
 <p><code>django_formwork.admin.site</code> is the default site. <code>FORMWORK_ADMIN_SITE</code> names its class,
 and every app's <code>admin</code> module is imported at startup (<code>FORMWORK_ADMIN_AUTODISCOVER</code>
-changes the module name). Attributes of <code>AdminSite</code> that Django's site does not have:</p>
+changes the module name). Without <code>django.contrib.admin</code> installed, an app whose <code>admin</code>
+module registers on Django's site, as django-allauth's do, gets no pages, as Django's own
+apps get none. Register its models in an admin module of your own to show them.</p>
+<p>Attributes of <code>AdminSite</code> that Django's site does not have:</p>
 <table>
 <thead>
 <tr>
