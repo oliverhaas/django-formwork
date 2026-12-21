@@ -80,6 +80,34 @@ jobs:
           files: ./coverage.xml
           fail_ci_if_error: false
 
+  test-freethreaded:
+    name: Test on free-threaded CPython (3.14t)
+    runs-on: ubuntu-latest
+    env:
+      # Without this, uv takes the interpreter from .python-version.
+      UV_PYTHON: 3.14t
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Set up Python
+        run: uv python install 3.14t
+
+      # psycopg-binary has no cp314t wheel, and these tests run on SQLite.
+      - name: Install Python dependencies
+        run: uv sync --group dev --no-install-package psycopg-binary
+
+      - name: Check that no dependency turns the GIL on
+        env:
+          DJANGO_SETTINGS_MODULE: settings.base
+          PYTHONPATH: tests
+        run: uv run --no-sync python -c "import django, sys; django.setup(); import greenlet, numpy, PIL.Image; sys.exit(sys._is_gil_enabled())"
+
+      - name: Run tests
+        run: uv run --no-sync pytest tests/ -m "not screenshot and not benchmark and not e2e" -n auto --no-cov
+
   # The ranked search (search_ranked) needs PostgreSQL with pg_trgm; the
   # browser tests stay on SQLite in the test job.
   test-postgres:
