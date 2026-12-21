@@ -5,6 +5,8 @@ The names match ``django.contrib.admin``, so an ``admin.py`` mostly switches its
 
 from __future__ import annotations
 
+import sys
+import traceback
 from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
@@ -94,8 +96,8 @@ __all__ = [
 def autodiscover() -> None:
     """Import every installed app's admin module (``FORMWORK_ADMIN_AUTODISCOVER``, ``admin`` by default).
 
-    Django's own apps are skipped: their admin modules register on the site of ``django.contrib.admin``,
-    which a project with only this admin does not install.
+    Skips Django's own apps and an admin module that fails on the site of ``django.contrib.admin``, such as
+    django-allauth's: a project with only this admin does not install that site.
     """
     from django.apps import apps
     from django.conf import settings
@@ -113,11 +115,20 @@ def autodiscover() -> None:
         registry = dict(site._registry)
         try:
             import_module(f"{app_config.name}.{module}")
-        except Exception:
+        except Exception as exc:
             # A failed import runs again on the next request, so it must not leave half its registrations.
             site._registry = registry
-            if module_has_submodule(app_config.module, module):
+            if module_has_submodule(app_config.module, module) and not _from_djangos_site(exc):
                 raise
+
+
+def _from_djangos_site(exc: Exception) -> bool:
+    """Whether ``exc`` comes from the site of ``django.contrib.admin``, which fails while that app is not installed."""
+    sites = sys.modules.get("django.contrib.admin.sites")
+    if sites is None or type(exc) is not LookupError:
+        return False
+    setup = sites.DefaultAdminSite._setup.__code__
+    return any(frame.f_code is setup for frame, _ in traceback.walk_tb(exc.__traceback__))
 
 
 def __getattr__(name: str) -> Any:

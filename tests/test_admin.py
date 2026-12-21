@@ -6,6 +6,7 @@ import io
 import json
 import re
 from datetime import UTC, date, datetime, time
+from importlib import import_module
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
@@ -16,6 +17,7 @@ from admin_app.admin import ItemAdmin, LowStockFilter, PartInline, ReviewInline
 from admin_app.models import Category, Item, Note, Part, Review, Tag
 from bs4 import BeautifulSoup
 from django import forms
+from django.apps import apps
 from django.contrib import admin as django_admin
 from django.contrib.admin import EmptyFieldListFilter, RelatedOnlyFieldListFilter, ShowFacets
 from django.contrib.admin import widgets as django_widgets
@@ -3752,6 +3754,34 @@ def test_inline_check_names_the_formwork_class_to_import(django_inline, module):
     [error] = check_model_admin(model_admin)
 
     assert f"from {module} " in error.hint
+
+
+def _app_with_admin_module(tmp_path, monkeypatch, name, source):
+    package = tmp_path / name
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    (package / "admin.py").write_text(source)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    app_config = SimpleNamespace(name=name, module=import_module(name))
+    monkeypatch.setattr(apps, "get_app_configs", lambda: [app_config])
+
+
+def test_autodiscover_skips_an_admin_module_that_registers_on_djangos_site(tmp_path, monkeypatch):
+    source = "from django.contrib import admin\nfrom django.contrib.auth.models import Permission\n\n"
+    source += "admin.site.register(Permission)\n"
+    _app_with_admin_module(tmp_path, monkeypatch, "registers_on_djangos_site", source)
+    registry = dict(site._registry)
+
+    admin.autodiscover()
+
+    assert site._registry == registry
+
+
+def test_autodiscover_raises_the_error_of_an_admin_module(tmp_path, monkeypatch):
+    _app_with_admin_module(tmp_path, monkeypatch, "broken_admin", 'raise LookupError("broken")\n')
+
+    with pytest.raises(LookupError, match="broken"):
+        admin.autodiscover()
 
 
 def test_string_action_resolves_to_the_admin_method():

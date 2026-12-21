@@ -146,7 +146,11 @@ files instead. To load other builds, override `scripts` (htmx and its extensions
 
 `django_formwork.admin.site` is the default site. `FORMWORK_ADMIN_SITE` names its class,
 and every app's `admin` module is imported at startup (`FORMWORK_ADMIN_AUTODISCOVER`
-changes the module name). Attributes of `AdminSite` that Django's site does not have:
+changes the module name). Without `django.contrib.admin` installed, an app whose `admin`
+module registers on Django's site, as django-allauth's do, gets no pages, as Django's own
+apps get none. Register its models in an admin module of your own to show them.
+
+Attributes of `AdminSite` that Django's site does not have:
 
 | Attribute | Default | Description |
 |---|---|---|

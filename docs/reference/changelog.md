@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A project with `django_formwork.admin` and without `django.contrib.admin` did
+  not start after it installed an app whose admin module registers on Django's
+  site, such as django-allauth: `LookupError: No installed app with label
+  'admin'`. The project now starts, and such an app gets no admin pages, as
+  Django's own apps get none (#142).
+
 ## 0.2.0 (2026-12-15)
 
 ### Added
