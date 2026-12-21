@@ -327,7 +327,7 @@ def test_formwork_clearable_file_input_row_and_label_open_the_picker(uploads_pag
     inp.focus()
     expect(inp).to_be_focused()
     with uploads_page.expect_file_chooser(timeout=3000):
-        uploads_page.keyboard.press("Space")
+        inp.press("Space")
 
 
 @pytest.mark.e2e

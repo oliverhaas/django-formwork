@@ -222,7 +222,7 @@ def test_file_dropzone_field_label_names_a_focusable_input(uploads_page):
     inp.focus()
     expect(inp).to_be_focused()
     with uploads_page.expect_file_chooser(timeout=3000):
-        uploads_page.keyboard.press("Space")
+        inp.press("Space")
 
 
 @pytest.mark.e2e
