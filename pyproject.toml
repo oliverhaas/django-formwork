@@ -46,7 +46,7 @@ dev = [
   "django-nplus1==0.6.2",
   "django-pghistory>=3",
   "django-stubs==6.1.3",
-  "mypy==2.4.1",
+  "mypy==2.5.0",
   "numpy>=2.5.4",
   "openpyxl==3.1.5",
   "pillow>=13.0.0",
@@ -58,8 +58,8 @@ dev = [
   "pytest-playwright==0.10.0",
   "pytest-xdist==3.8.0",
   "pytest==9.2.0",
-  "ruff==0.17.7",
-  "ty==1.4.0",
+  "ruff==0.17.8",
+  "ty==1.5.0",
 ]
 docs = ["mkdocs==1.6.1", "mkdocs-material==9.8.2", "mike==2.2.0"]
 
