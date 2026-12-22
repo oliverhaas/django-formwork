@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from contextlib import contextmanager
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from django import forms
@@ -12,6 +13,7 @@ from django.forms.widgets import ChoiceWidget
 from django.utils.choices import flatten_choices
 
 from django_formwork.widgets._base import widget_of
+from django_formwork.widgets.select import SearchableSelectMixin
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterator, Mapping
@@ -23,35 +25,42 @@ __all__ = ["FormworkBoundField"]
 
 
 @contextmanager
-def _offering_stored(widget: ChoiceWidget, labels: Mapping[str, Any]) -> Generator[None]:
-    """Let ``widget`` list each value in ``labels`` that it shows but has no option for, for one render.
+def _offering_stored(widget: ChoiceWidget, stored: Callable[[], Mapping[str, tuple[Any, Any]]]) -> Generator[None]:
+    """Let ``widget`` list each value of ``stored()`` that it shows but has no option for, for one render.
 
     The options change here alone: the field still rejects such a value, and the other rows do not list it.
+    ``stored()`` can load related rows, so a widget that offers all it shows does not call it.
     """
-    own = widget.optgroups
+    own, before = widget.optgroups, dict(vars(widget))
+    # Only a native select needs a blank option: without one it shows its first option for an empty value.
+    native = isinstance(widget, forms.Select) and not isinstance(widget, SearchableSelectMixin)
+    blank = native and not widget.allow_multiple_selected
 
-    def optgroups(name: str, value: list[str], attrs: dict[str, Any] | None = None) -> list[Any]:
+    def optgroups(name: str, value: Any, attrs: dict[str, Any] | None = None) -> list[Any]:  # noqa: ANN401
         groups = own(name, value, attrs)
         offered = {str(option["value"]) for _group, options, _index in groups for option in options}
-        for item in value:
-            # Only a native select needs a blank option: without one it shows its first option for an empty value.
-            if item in offered or item not in labels or not (item or widget.input_type == "select"):
+        shown = [value] if isinstance(value, str) else value
+        missing = [item for item in dict.fromkeys(shown) if item not in offered and (item or blank)]
+        choices = stored() if missing else {}
+        for item in missing:
+            if item not in choices:
                 continue
-            index = len(groups)
-            option = widget.create_option(name, item, labels[item], selected=True, index=index, attrs=attrs)
-            groups.insert(index if item else 0, (None, [option], index))
+            index = max(len(groups), len(offered))
+            option = widget.create_option(name, *choices[item], selected=True, index=index, attrs=attrs)
+            groups.insert(len(groups) if item else 0, (None, [option], index))
+            offered.add(item)
+            # The options of a table column come from a <template> that all its rows share. This row lists its own.
+            vars(widget)["options_template_id"] = ""
         return groups
 
-    # The options of a table column come from a <template> that all its rows share, so this row lists its own.
-    replaced = {"optgroups": optgroups, "options_template_id": ""}
-    before = {name: vars(widget)[name] for name in replaced if name in vars(widget)}
-    vars(widget).update(replaced)
+    vars(widget)["optgroups"] = optgroups
     try:
         yield
     finally:
-        for name in replaced:
-            del vars(widget)[name]
-        vars(widget).update(before)
+        for name in ("optgroups", "options_template_id"):
+            vars(widget).pop(name, None)
+            if name in before:
+                vars(widget)[name] = before[name]
 
 
 class FormworkBoundField(forms.BoundField):
@@ -152,7 +161,7 @@ class FormworkBoundField(forms.BoundField):
         if choices is None:
             return super().as_widget(widget, attrs, only_initial)
         form: Any = self.form
-        with _offering_stored(choices, form._stored_labels(self)):  # noqa: SLF001
+        with _offering_stored(choices, partial(form._stored_choices, self)):  # noqa: SLF001
             return super().as_widget(widget, attrs, only_initial)
 
     @property

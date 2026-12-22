@@ -370,10 +370,17 @@ def test_a_multiple_choice_keeps_the_stored_values_that_the_user_leaves_in_it_an
 
         class Meta:
             model = Item
-            fields = ["quantity", "tags"]
+            fields = ["tags", "quantity"]
 
+    # Without a column of buttons, the first cell also holds the key of the row, which is no option of its list.
     toaster = Item.objects.get(name="Toaster")
+    Item.objects.exclude(pk=toaster.pk).delete()
+    toaster.delete()
+    toaster.pk = Tag.objects.get(name="new").pk
+    toaster.save(force_insert=True)
+    toaster.tags.set(Tag.objects.all())
     formset_class = formwork_modelformset_factory(Item, form=OpenTagsForm, extra=0)
+    formset_class.can_add = False
     saved = Item.objects.filter(pk=toaster.pk)
     rows_page.open(lambda: formset_class(queryset=saved), form=True)
     page = rows_page.page
@@ -408,6 +415,34 @@ def test_a_multiple_choice_keeps_the_stored_values_that_the_user_leaves_in_it_an
     fixed.save()
     toaster.refresh_from_db()
     assert (toaster.quantity, [tag.name for tag in toaster.tags.order_by("name")]) == (7, ["eco", "used"])
+    assert rows_page.errors == []
+
+
+@pytest.mark.parametrize("widget", [forms.SelectMultiple, SelectMultiple])
+def test_a_table_posts_two_choices_that_replace_one_whose_value_joins_theirs(rows_page, items, widget):
+    class SizesForm(FormworkModelForm):
+        data = forms.MultipleChoiceField(choices=[("s", "Small"), ("m", "Medium"), ("s,m", "Set")], widget=widget())
+
+        class Meta:
+            model = Item
+            fields = ["data"]
+
+    Item.objects.exclude(name="Kettle").delete()
+    Item.objects.update(data=["s,m"])
+    formset_class = formwork_modelformset_factory(Item, form=SizesForm, extra=0)
+    rows_page.open(lambda: formset_class(queryset=Item.objects.all()), form=True)
+    cell = rows_page.page.locator("td[data-field=data]")
+    if widget is forms.SelectMultiple:
+        cell.locator("select").select_option(["s", "m"])
+    else:
+        cell.locator("summary").click()
+        for name in ("Set", "Small", "Medium"):
+            cell.get_by_role("option", name=name).click()
+
+    saved = formset_class(_posted(rows_page), queryset=Item.objects.all())
+    assert saved.is_valid(), saved.errors
+    saved.save()
+    assert sorted(Item.objects.get().data) == ["m", "s"]
     assert rows_page.errors == []
 
 

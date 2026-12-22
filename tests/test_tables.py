@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import datetime as dt
 from urllib.parse import parse_qs, urlsplit
 
@@ -615,8 +616,8 @@ def test_the_select_multiple_stubs_of_as_rows_show_the_closed_toggles_of_the_ful
     stubs = _rows(cell_url="/cells/")
     full = _rows()
     toggles = "details:has([name$=-tags]) > summary"
-    for copy in full.select(f"{toggles} .formwork-autowidth")[1:]:
-        copy.decompose()
+    for labels in full.select(f"{toggles} .formwork-autowidth")[1:]:
+        labels.decompose()
 
     assert len(stubs.select("[data-formwork-stub]:has([name$=-tags])")) == 3
     assert len(set(_closed(stubs, toggles))) == 3
@@ -1713,6 +1714,119 @@ def test_a_rejected_stored_choice_stays_in_its_cell_until_the_user_changes_it(lo
     loaned.refresh_from_db()
     saved = list(loaned.tags.all()) if name == "tags" else loaned.category
     assert (loaned.price, saved) == (5, [] if name == "tags" else other.category)
+
+
+class CoveredSelect(forms.Select):
+    """Reads the related row of a choice, as Django's documentation shows."""
+
+    def create_option(self, name, value, *args, **kwargs):
+        option = super().create_option(name, value, *args, **kwargs)
+        if value:
+            option["attrs"]["data-slug"] = value.instance.slug
+        return option
+
+
+@pytest.mark.parametrize(
+    ("field", "slug"),
+    [
+        (forms.ModelChoiceField(Category.objects.exclude(slug="garden"), widget=CoveredSelect()), "garden"),
+        (forms.TypedChoiceField(choices=[("", "None")], coerce=int), None),
+    ],
+    ids=["model-choice", "choice"],
+)
+def test_the_option_for_a_rejected_related_row_is_one_of_the_field(loaned, field, slug):
+    garden = Category.objects.get(slug="garden")
+    Item.objects.filter(pk=loaned.pk).update(category=garden)
+    meta = type("Meta", (), {"model": Item, "fields": ["price", "category"]})
+
+    failed = _edit(type("Form", (FormworkModelForm,), {"category": field, "Meta": meta}), loaned, {"price": "5"})
+    option = BeautifulSoup(failed.as_rows(), "html.parser").select_one("td[data-field=category] option[selected]")
+
+    assert list(failed.errors[0]) == ["category"]
+    assert (option["value"], option.get_text(), option.get("data-slug")) == (str(garden.pk), "Garden", slug)
+
+
+def test_changed_cells_with_an_error_share_the_options_of_their_column(loaned):
+    class FullRowForm(FormworkModelForm):
+        class Meta:
+            model = Item
+            fields = ["category"]
+            widgets = {"category": Select()}
+
+        def clean_category(self):
+            raise forms.ValidationError("The garden is full.")
+
+    garden = Category.objects.get(slug="garden")
+    formset_class = formwork_modelformset_factory(Item, form=FullRowForm, extra=0)
+    counts = []
+    for _ in range(2):
+        page = formset_class(queryset=Item.objects.order_by("pk"))
+        failed = _submit(page, {f"{form.prefix}-category": str(garden.pk) for form in page.forms})
+        assert [list(errors) for errors in failed.errors] == [["category"]] * len(page.forms)
+        with CaptureQueriesContext(connection) as captured:
+            soup = BeautifulSoup(failed.as_rows(), "html.parser")
+        counts.append(len(captured))
+        assert len(soup.select("td[data-field=category] [data-options]")) == len(page.forms)
+        Item.objects.bulk_create(Item(name=f"No. {number}", category=loaned.category) for number in range(3))
+
+    assert counts[0] == counts[1]
+
+
+def test_a_failed_row_shows_the_stored_choice_that_a_rule_replaced(loaned):
+    class ReopeningRowForm(OpenRowForm):
+        class Meta(OpenRowForm.Meta):
+            unchanged_cells = "trust"
+
+        def clean(self):
+            cleaned_data = super().clean()
+            return cleaned_data | {"status": "active", "category": Category.objects.get(slug="kitchen")}
+
+        def _post_clean(self):
+            super()._post_clean()
+            self.add_error("status", "Ask the owner.")
+            self.add_error("category", "Ask the owner.")
+
+    garden = Category.objects.get(slug="garden")
+    Item.objects.filter(pk=loaned.pk).update(status="archived", category=garden)
+
+    soup = BeautifulSoup(_edit(ReopeningRowForm, loaned, {"price": "5"}).as_rows(), "html.parser")
+
+    shown = [
+        soup.select_one(f"td[data-field={name}] summary").get_text(" ", strip=True) for name in ("status", "category")
+    ]
+    assert ["Archived" in shown[0], "Garden" in shown[1]] == [True, True], shown
+
+
+@pytest.mark.parametrize("leave_out", [True, False])
+def test_a_copy_that_the_model_checks_in_its_clean_is_checked_itself(loaned, monkeypatch, leave_out):
+    def clean(self):
+        draft = copy.copy(self)
+        draft.status = "unknown"
+        with pytest.raises(forms.ValidationError) as caught:
+            draft.clean_fields()
+        assert list(caught.value.message_dict) == ["status"]
+
+    monkeypatch.setattr(Item, "clean", clean)
+
+    assert _edit(LoanRowForm, loaned, {"price": "5"}, leave_out=leave_out).errors == [{}]
+
+
+def test_a_row_cleans_a_stored_value_that_python_cannot_copy(loaned):
+    class BytesField(forms.CharField):
+        def clean(self, value):
+            return memoryview(super().clean(value).encode())
+
+    class BytesRowForm(FormworkModelForm):
+        notes = BytesField()
+
+        class Meta:
+            model = Item
+            fields = ["price", "notes"]
+
+    formset = _edit(BytesRowForm, loaned, {"price": "5"})
+
+    assert formset.is_valid(), formset.errors
+    assert formset.forms[0].cleaned_data["notes"] == b"Steel"
 
 
 def test_a_select_without_a_blank_option_shows_that_the_stored_value_is_empty(loaned):

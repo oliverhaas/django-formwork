@@ -716,11 +716,17 @@ class _ForeignKeyChecks:
         if type(instance).clean_fields is not Model.clean_fields or "clean_fields" in vars(instance):
             yield
             return
-        instance.clean_fields = partial(self.clean_fields, instance)  # type: ignore[method-assign]
+
+        def clean_fields(exclude: Collection[str] | None = None) -> None:
+            # The model's clean() runs next. A copy that it makes of the instance must not check this one.
+            vars(instance).pop("clean_fields", None)
+            self.clean_fields(instance, exclude)
+
+        instance.clean_fields = clean_fields  # type: ignore[method-assign]
         try:
             yield
         finally:
-            del instance.clean_fields
+            vars(instance).pop("clean_fields", None)
 
     def clean_fields(self, instance: Model, exclude: Collection[str] | None = None) -> None:
         """Django's ``Model.clean_fields()``, with :meth:`clean` for ``field.clean()``."""

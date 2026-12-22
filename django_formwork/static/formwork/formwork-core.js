@@ -81,14 +81,19 @@ const getInitialOptions = (field) => {
 
 // Whether the user can check a field's first options again: the form may no longer offer one of them.
 const offersInitial = (field) => {
-  const values = new Set([...field.querySelectorAll("input")].map((el) => el.value));
+  // The first cell of a table row also holds the row's hidden inputs.
+  const options = field.querySelectorAll("input[type=checkbox][name], input[type=radio][name]");
+  const values = new Set([...options].map((el) => el.value));
   return getInitialOptions(field)?.every((value) => !value || values.has(value)) ?? false;
 };
+
+// A value can contain a comma, but no HTML attribute holds a NUL.
+const joinValues = (values) => values.join("\0");
 
 const getFieldValue = (el) => {
   if (el.type === "checkbox" || el.type === "radio") return el.checked ? el.value : "";
   // The value of a multiple select is its first selected option alone.
-  if (el.type === "select-multiple") return [...el.selectedOptions].map((option) => option.value).join(",");
+  if (el.type === "select-multiple") return joinValues([...el.selectedOptions].map((option) => option.value));
   return el.value;
 };
 
@@ -103,7 +108,7 @@ const getSelectMultipleValue = (details) => {
     if (el.value) values.add(el.value);
   }
   for (const el of details.querySelectorAll("input[type=checkbox]:checked")) values.add(el.value);
-  return [...values].sort().join(",");
+  return joinValues([...values].sort());
 };
 
 // Baseline for an htmx-mode SelectMultiple comes from data-selected, the
@@ -112,7 +117,7 @@ const getSelectMultipleBaseline = (details) => {
   const json = details.dataset.selected;
   if (json === undefined) return getSelectMultipleValue(details);
   try {
-    return JSON.parse(json).map(([value]) => String(value)).sort().join(",");
+    return joinValues(JSON.parse(json).map(([value]) => String(value)).sort());
   } catch {
     return "";
   }

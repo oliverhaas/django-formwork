@@ -70,6 +70,8 @@
 - A change in a native `<select multiple>` that kept its first selected option
   did not count as a change: the field got no mark, and an editable table did
   not save it.
+- In a formwork formset, a model whose `clean()` copies the object and calls
+  `full_clean()` on the copy got the check of the original object.
 - `collectstatic` with `ManifestStaticFilesStorage` stopped on
   `formwork/formwork.css` with "The file 'icons/lucide/info.svg' could not be
   found" (#136). The `btn-icon` and `alert-icon` glyphs did not load when the

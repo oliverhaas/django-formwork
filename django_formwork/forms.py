@@ -39,6 +39,7 @@ from django.forms.formsets import DELETION_FIELD_NAME
 from django.forms.models import (
     InlineForeignKeyField,
     ModelChoiceField,
+    ModelChoiceIteratorValue,
     ModelFormMetaclass,
     ModelMultipleChoiceField,
     construct_instance,
@@ -374,6 +375,7 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         # The cleaned stored value of each named cell, as _comparable() returns it.
         self._stored_values: dict[str, Any] = {}
+        self._stored_choice_cache: dict[str, dict[str, tuple[Any, Any]]] = {}
         super().__init__(*args, **kwargs)
         if self._validate_dirty_only and not hasattr(self.instance, "get_dirty_fields"):
             msg = (
@@ -476,10 +478,17 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
         except ValidationError as e:
             if not trusts:
                 raise self._stored_error(bf, e.error_list) from None
+            # Read before a rule changes the instance, for the option that shows the value.
+            self._stored_choices(bf)
             value = self._stored_value(bf)
         self._stored_values[bf.name] = self._comparable(bf.name, value)
+        if isinstance(value, Model | QuerySet | File):
+            return value
         # A post gives a new object each time. A rule that changes this one in place must not change the instance's.
-        return value if isinstance(value, Model | QuerySet | File) else copy.deepcopy(value)
+        try:
+            return copy.deepcopy(value)
+        except TypeError, copy.Error:  # Such as a memoryview, PostgreSQL's value of a BinaryField.
+            return value
 
     @staticmethod
     def _clean_stored(bf: BoundField) -> Any:  # noqa: ANN401
@@ -557,7 +566,15 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
         instance = self.instance
         clean_fields, replaced = instance.clean_fields, "clean_fields" in vars(instance)
 
+        def restore() -> None:
+            if replaced:
+                instance.clean_fields = clean_fields
+            else:
+                vars(instance).pop("clean_fields", None)
+
         def named(exclude: Collection[str] | None = None) -> None:
+            # The model's clean() runs next. It can copy or pickle the instance, or call clean_fields() itself.
+            restore()
             try:
                 clean_fields(exclude=exclude)
             except ValidationError as e:
@@ -576,10 +593,7 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
         try:
             yield
         finally:
-            if replaced:
-                instance.clean_fields = clean_fields
-            else:
-                del instance.clean_fields
+            restore()
 
     def _stored_error(self, bf: BoundField, errors: list[ValidationError]) -> ValidationError:
         """``errors`` of a cell the user did not touch: the first one says that it is the stored value, and which."""
@@ -600,35 +614,39 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
         params |= {"stored": quote, "error": error.messages[0]}
         return ValidationError([ValidationError(message, code=error.code, params=params), *others])
 
-    def _stored_labels(self, bf: BoundField) -> dict[str, Any]:
-        """The label of each stored value, by the text that an option posts for it.
+    def _stored_choices(self, bf: BoundField) -> dict[str, tuple[Any, Any]]:
+        """The value and the label of each stored value, as a choice of the field, by the text that its option posts.
 
         Also of a related row that the field does not offer. The error on a stored value and the option that shows it
         take the label from here and nowhere else.
         """
+        if bf.name not in self._stored_choice_cache:
+            self._stored_choice_cache[bf.name] = {str(value): (value, label) for value, label in self._label_stored(bf)}
+        return self._stored_choice_cache[bf.name]
+
+    def _label_stored(self, bf: BoundField) -> Generator[tuple[Any, Any]]:
         field: Any = bf.field
-        initial = bf.initial
-        if initial in field.empty_values:
-            return {"": model_fields.BLANK_CHOICE_LABEL}
         f = self.instance._meta.get_field(bf.name)  # noqa: SLF001
-        if not f.is_relation:
-            value = field.prepare_value(initial)
-            if isinstance(value, list | tuple | set):
-                return {str(item): item for item in value}
-            return {str(value): getattr(self.instance, f"get_{f.name}_display")() if f.choices else value}
-        labels: dict[str, Any] = {}
-        stored = self._stored_value(bf)
-        for row in stored if f.many_to_many else [stored]:
-            if row is None:
-                labels[str(initial)] = str(initial)
-                continue
-            try:
-                label = field.label_from_instance(row)
-            except AttributeError:
-                # A field without this method, or a label that reads an annotation of the field's queryset.
-                label = str(row)
-            labels[str(field.prepare_value(row))] = label
-        return labels
+        value = field.prepare_value(bf.initial)
+        if bf.initial in field.empty_values:
+            yield "", model_fields.BLANK_CHOICE_LABEL
+        elif f.is_relation:
+            stored = self._stored_value(bf)
+            rows = [(field.prepare_value(row), row) for row in stored] if f.many_to_many else [(value, stored)]
+            for key, row in rows:
+                if row is None:
+                    yield key, str(key)
+                    continue
+                try:
+                    label = field.label_from_instance(row)
+                except AttributeError:
+                    # A field without this method, or a label that reads an annotation of the field's queryset.
+                    label = str(row)
+                yield ModelChoiceIteratorValue(key, row) if isinstance(field, ModelChoiceField) else key, label
+        elif isinstance(value, list | tuple | set):
+            yield from ((item, item) for item in value)
+        else:
+            yield value, getattr(self.instance, f"get_{f.name}_display")() if f.choices else value
 
     def _quote_stored(self, bf: BoundField, error: ValidationError) -> str:
         """The stored value as the user knows it, shortened; ``""`` for a checkbox.
@@ -637,7 +655,7 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
         """
         if isinstance(bf.initial, bool):
             return ""
-        labels = self._stored_labels(bf)
+        labels = {text: label for text, (_value, label) in self._stored_choices(bf).items()}
         failed = str(error.params.get("value")) if isinstance(error.params, Mapping) else ""
         text = ", ".join(str(localize(label)) for label in ([labels[failed]] if failed in labels else labels.values()))
         return Truncator(" ".join(text.split())).chars(_QUOTE_LENGTH)
