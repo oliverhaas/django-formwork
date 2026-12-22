@@ -113,6 +113,10 @@ class HistoryAdmin(ModelAdmin):
 
     # The list
 
+    def lookup_allowed(self, lookup: str, value: str, request: HttpRequest) -> bool:
+        # The events of a user keep the hash, under the name it has in the user model.
+        return not self.parent._reads_password_hash(lookup) and super().lookup_allowed(lookup, value, request)
+
     def get_changelist(self, request: HttpRequest, **kwargs: Any) -> type[ChangeList]:
         return HistoryChangeList
 

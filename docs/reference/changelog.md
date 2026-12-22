@@ -14,6 +14,19 @@
 
 ### Fixed
 
+- Staff who can only view users could export every user's password hash, those of
+  superusers included. The default export of a user model now leaves out the
+  `password` field, in `UserAdmin` and in a plain `ModelAdmin`. A project that
+  needs the hashes names `password` in `export_fields`. Exports that ran in the
+  background keep their files, so delete the old ones of a user model:
+  `ExportJob.delete()` removes the row and its file.
+- Staff who can view a custom user model in a plain `ModelAdmin`, or the history
+  list of a user model that django-pghistory tracks, could work out a password
+  hash with lookups such as `?password__startswith=pbkdf2`. Both lists now refuse
+  such a lookup with a 400 response, as the list of `UserAdmin` does.
+- A user model's `password` in `list_display`, and the old value in the preview of
+  an import that changes it, showed the whole hash. Both now show the masked
+  summary that Django's admin shows.
 - `collectstatic` with `ManifestStaticFilesStorage` stopped on
   `formwork/formwork.css` with "The file 'icons/lucide/info.svg' could not be
   found" (#136). The `btn-icon` and `alert-icon` glyphs did not load when the

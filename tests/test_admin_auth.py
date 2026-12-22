@@ -8,6 +8,8 @@ from bs4 import BeautifulSoup
 from django.contrib.auth.models import Group, Permission, User
 from django.urls import reverse
 
+from django_formwork.admin import site
+from django_formwork.admin.history import HistorySource, ModelHistory
 from django_formwork.admin.models import HistoryEntry
 
 pytestmark = pytest.mark.django_db
@@ -41,6 +43,39 @@ def test_user_change_form_links_to_the_password_page(admin_client, ada):
 @pytest.mark.parametrize("lookup", ["password__startswith", "password"])
 def test_user_list_refuses_a_lookup_on_the_password_hash(admin_client, ada, lookup):
     assert admin_client.get(url(User, "changelist"), {lookup: "pbkdf2"}).status_code == 400
+
+
+def test_user_list_masks_the_password_hash_in_a_column(admin_client, ada, monkeypatch):
+    monkeypatch.setattr(site.get_model_admin(User), "list_display", ("username", "password"))
+
+    content = admin_client.get(url(User, "changelist")).content.decode()
+
+    assert "pbkdf2_sha256" in content
+    assert ada.password not in content
+
+
+def test_user_history_refuses_a_lookup_on_the_password_hash(admin_client, monkeypatch):
+    class UserEvents(HistorySource):
+        """A table with the tracked user's columns, as a pghistory event model has them."""
+
+        model = User
+        time_field = "date_joined"
+        ordering = ("-pk",)
+
+        def queryset(self):
+            return User.objects.none()
+
+        def entries(self, rows):
+            return []
+
+    class EventHistory(ModelHistory):
+        def source(self, model):
+            return UserEvents(model)
+
+    monkeypatch.setattr(site, "history", EventHistory())
+
+    assert admin_client.get(url(User, "history_list"), {"username__startswith": "a"}).status_code == 200
+    assert admin_client.get(url(User, "history_list"), {"password__startswith": "pbkdf2"}).status_code == 400
 
 
 def test_add_user_opens_the_new_users_change_page(admin_client):

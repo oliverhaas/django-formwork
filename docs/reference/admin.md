@@ -541,9 +541,9 @@ both admins:
 A date filter also reads `__lte` and the `__year`, `__month` and `__day` of
 `date_hierarchy`. A parameter that no filter reads narrows the list as in Django, such as
 `?name__startswith=A`, and stays while the filters change. `lookup_allowed()` refuses a
-lookup through a relation that `list_filter` does not name with a 400 response. A lookup
-that the list cannot apply returns to the list with `?e=1` and a warning that the list
-shows all rows.
+lookup through a relation that `list_filter` does not name, and any lookup on a user
+model's password hash, with a 400 response. A lookup that the list cannot apply returns
+to the list with `?e=1` and a warning that the list shows all rows.
 
 With `show_facets` at its default, `admin.ShowFacets.ALLOW`, the More menu has a Show
 counts switch. On a list whose filters all show in the row, the button shows an options
@@ -879,7 +879,7 @@ class TicketAdmin(admin.ModelAdmin):
 
 | Option | Default | Description |
 |---|---|---|
-| `export_fields` | every field | The columns: field names, `__` lookups, admin methods and callables, as in `list_display`. |
+| `export_fields` | every field but a user's password hash | The columns: field names, `__` lookups, admin methods and callables, as in `list_display`. |
 | `export_formats` | `("csv", "xlsx", "json")` | The formats the menu offers. An empty tuple hides the menu. |
 | `export_background_threshold` | `5000` | Above this many rows the export runs as a task. `None` keeps every export in the request. |
 
@@ -889,6 +889,11 @@ and decimals as text, as `DjangoJSONEncoder` does. A JSON field stays structured
 and becomes JSON text in CSV and Excel. Excel shows
 a datetime in the site's time zone, since Excel has no time zones. The CSV file starts
 with a byte order mark, so Excel reads it as UTF-8.
+
+Without `export_fields`, the export of a user model leaves out the `password` field, in
+`UserAdmin` and in a plain `ModelAdmin`, because everyone who can view the list can
+export it. To export the hashes, name `password` in `export_fields` or return it from
+`get_export_fields()`.
 
 Excel files need openpyxl. Without it, the menu leaves Excel out.
 
@@ -1019,8 +1024,11 @@ as `django.contrib.auth.admin` does on Django's own site. They work as Django's 
 - To add a user, the "Change user" permission is necessary too, because a user who can
   add users can add a superuser.
 - The permissions of a group or a user are grouped by model.
-- The list refuses a lookup on the password, such as `?password__startswith=pbkdf2`,
-  with a 400 response, as a lookup on the hash could read it out.
+- The list and the history list refuse a lookup on the password, such as
+  `?password__startswith=pbkdf2`, with a 400 response, as a lookup on the hash could
+  read it out.
+- The [export](#export) leaves out the password hash, unless `export_fields` names it. A
+  `password` column in `list_display` shows the masked summary of the change form.
 
 When `AUTH_USER_MODEL` names another model, only `Group` is registered. For a model that
 extends `AbstractUser`, subclass `UserAdmin`:

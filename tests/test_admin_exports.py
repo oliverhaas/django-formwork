@@ -9,16 +9,19 @@ from decimal import Decimal
 import pytest
 from admin_app.models import Category, Item, Part, Tag
 from bs4 import BeautifulSoup
-from django.contrib.auth.models import Permission
+from django.contrib.auth.base_user import AbstractBaseUser
+from django.contrib.auth.models import Permission, User
 from django.contrib.contenttypes.models import ContentType
-from django.db import connection
+from django.db import connection, models
 from django.db.models import Count
-from django.test.utils import CaptureQueriesContext
+from django.test.utils import CaptureQueriesContext, isolate_apps
 from django.urls import reverse
 from openpyxl import load_workbook
 
-from django_formwork.admin import display, site
+from django_formwork.admin import ModelAdmin, display, site
+from django_formwork.admin.auth import UserAdmin
 from django_formwork.admin.exports import run_export_job
+from django_formwork.admin.formats import FORMATS
 from django_formwork.admin.models import ExportJob
 
 pytestmark = pytest.mark.django_db
@@ -180,6 +183,69 @@ def test_export_needs_view_permission(client, django_user_model, items):
 
     user.user_permissions.add(Permission.objects.get(codename="view_item"))
     assert export(client, "csv").status_code == 200
+
+
+USER_EXPORT_URL = "admin:auth_user_export"
+
+
+@pytest.fixture
+def user_viewer(client, django_user_model, admin_user):
+    """Staff who can only view the users, one of them a superuser with a password."""
+    staff = django_user_model.objects.create_user("staff", password="pw-12345", is_staff=True)
+    staff.user_permissions.add(Permission.objects.get(codename="view_user"))
+    client.force_login(staff)
+    return client
+
+
+@pytest.mark.parametrize("export_format", ["csv", "xlsx", "json"])
+def test_user_export_leaves_out_the_password_hash(user_viewer, admin_user, export_format):
+    response = user_viewer.post(reverse(USER_EXPORT_URL), {"format": export_format})
+
+    table = FORMATS[export_format].read(io.BytesIO(response.content))
+    assert {"id", "username", "last_login", "date_joined", "groups"} <= set(table.headers)
+    assert "password" not in table.headers
+    assert len(table.rows) == 2
+    assert admin_user.password not in str(table.rows)
+
+
+def test_background_user_export_leaves_out_the_password_hash(
+    user_viewer, admin_user, monkeypatch, django_capture_on_commit_callbacks
+):
+    monkeypatch.setattr(site.get_model_admin(User), "export_background_threshold", 1)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        user_viewer.post(reverse(USER_EXPORT_URL), {"format": "csv"})
+
+    content = ExportJob.objects.get().file.read().decode("utf-8-sig")
+    assert "admin" in {row["username"] for row in csv.DictReader(io.StringIO(content))}
+    assert admin_user.password not in content
+
+
+def test_user_export_writes_the_password_hash_that_export_fields_names(user_viewer, admin_user, monkeypatch):
+    monkeypatch.setattr(site.get_model_admin(User), "export_fields", ["username", "password"])
+
+    rows = csv_rows(user_viewer.post(reverse(USER_EXPORT_URL), {"format": "csv"}))
+
+    assert {"username": "admin", "password": admin_user.password} in rows
+
+
+@isolate_apps("admin_app")
+@pytest.mark.parametrize("admin_class", [ModelAdmin, UserAdmin])
+def test_custom_user_model_keeps_the_password_hash_out_of_the_export_and_the_lookups(rf, admin_class):
+    class Member(AbstractBaseUser):
+        email = models.EmailField(unique=True)
+        password_changed_at = models.DateTimeField(null=True)
+
+        USERNAME_FIELD = "email"
+
+        class Meta:
+            app_label = "admin_app"
+
+    model_admin = admin_class(Member, site)
+    request = rf.get("/")
+
+    assert model_admin.get_export_fields(request) == ["id", "last_login", "email", "password_changed_at"]
+    assert not model_admin.lookup_allowed("password__startswith", "pbkdf2", request)
 
 
 def test_export_menu_offers_the_formats_and_keeps_the_filters(admin_client, items):

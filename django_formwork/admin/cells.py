@@ -8,6 +8,7 @@ import json
 from typing import TYPE_CHECKING, Any, Literal, TypedDict
 
 from django.contrib.admin.utils import NotRelationField, get_fields_from_path, lookup_field
+from django.contrib.auth.templatetags.auth import render_password_as_hash
 from django.core.exceptions import FieldDoesNotExist, ObjectDoesNotExist
 from django.db import models
 from django.utils import formats, timezone
@@ -28,6 +29,7 @@ __all__ = [
     "cell_for_value",
     "display_annotations",
     "display_attr",
+    "is_password_hash",
     "list_cell",
     "list_field",
     "list_html",
@@ -80,6 +82,16 @@ def cell_for_value(value: object, empty: str, *, boolean: bool = False) -> Cell:
     return _cell("text", value)
 
 
+def is_password_hash(field: Any) -> bool:
+    """The password of a user model, by the rule of Django's ``display_for_field()``, which masks it."""
+    if field.name != "password":
+        return False
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.base_user import AbstractBaseUser
+
+    return issubclass(field.model, AbstractBaseUser) or issubclass(get_user_model(), field.model)
+
+
 def cell_for_field(
     value: Any,
     field: models.Field[Any, Any],
@@ -89,6 +101,8 @@ def cell_for_field(
     colors: dict[str, str] | None = None,
 ) -> Cell:
     """A model field's value, shown by the field's type."""
+    if is_password_hash(field):
+        return _cell("html", render_password_as_hash(value))
     flatchoices = getattr(field, "flatchoices", None)
     if flatchoices:
         if value is None or value == "":

@@ -32,6 +32,7 @@ from django.core.exceptions import BadRequest, FieldDoesNotExist, FieldError, Pe
 from django.core.paginator import Paginator
 from django.db import IntegrityError, models, router, transaction
 from django.db.models import FETCH_PEERS, ManyToOneRel
+from django.db.models.constants import LOOKUP_SEP
 from django.db.models.deletion import Collector
 from django.forms.formsets import DELETION_FIELD_NAME, INITIAL_FORM_COUNT, all_valid
 from django.forms.models import BaseModelFormSet, modelform_defines_fields
@@ -54,7 +55,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from django_formwork.admin import exports, formats, history, imports
-from django_formwork.admin.cells import badge_color, list_cell
+from django_formwork.admin.cells import badge_color, is_password_hash, list_cell
 from django_formwork.admin.changelist import ERROR_FLAG, PRESERVED_FILTERS_VAR, ChangeList
 from django_formwork.admin.filters import build_filterset, list_filter_path
 from django_formwork.admin.helpers import (
@@ -817,8 +818,15 @@ class ModelAdmin(BaseModelAdmin):
     def _filterset_classes(self) -> dict[tuple[Any, ...], type[AdminFilterSet] | None]:
         return {}
 
+    def _reads_password_hash(self, lookup: str) -> bool:
+        """Whether a lookup is on a user's password hash, which it could read out one character at a time."""
+        name = lookup.partition(LOOKUP_SEP)[0]
+        return any(field.name == name and is_password_hash(field) for field in self.opts.concrete_fields)
+
     def lookup_allowed(self, lookup: str, value: str, request: HttpRequest) -> bool:
         """Django's check of a lookup in the changelist URL; a ``Filter`` in ``list_filter`` allows its field path."""
+        if self._reads_password_hash(lookup):
+            return False
         admin = SimpleNamespace(
             model=self.model,
             date_hierarchy=self.date_hierarchy,
@@ -856,10 +864,11 @@ class ModelAdmin(BaseModelAdmin):
         return self.has_view_or_change_permission(request)
 
     def get_export_fields(self, request: HttpRequest) -> Sequence[Any]:
-        """``export_fields``, or every field and many-to-many field of the model."""
+        """``export_fields``, or every field and many-to-many field of the model without a user's password hash."""
         if self.export_fields is not None:
             return self.export_fields
-        return [field.name for field in (*self.opts.concrete_fields, *self.opts.many_to_many)]
+        fields = (*self.opts.concrete_fields, *self.opts.many_to_many)
+        return [field.name for field in fields if not is_password_hash(field)]
 
     def get_export_columns(self, request: HttpRequest) -> list[exports.Column]:
         return exports.get_columns(self, request)
