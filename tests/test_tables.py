@@ -12,13 +12,14 @@ from bs4 import BeautifulSoup
 from django import forms
 from django.core.exceptions import ImproperlyConfigured
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.db import connection, models, transaction
+from django.forms.models import model_to_dict, modelformset_factory
 from django.http import Http404
 from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.utils.datastructures import MultiValueDict
 from django.utils.html import format_html
-from e2e.models import City, Region, UniqueCode
+from e2e.models import BasicFormData, City, DirtyTrackedData, DirtyUniquePair, Region, UniqueCode
 
 from django_formwork import (
     ColorField,
@@ -32,6 +33,7 @@ from django_formwork import (
     FormworkRowSaveMixin,
     formwork_modelformset_factory,
 )
+from django_formwork.checks import check_unchanged_cells
 from django_formwork.forms import PREFIX_INPUT_NAME, UNCHANGED_INPUT_NAME
 from django_formwork.renderers import engine
 from django_formwork.widgets import ChoiceLabel, ComboBox, ComboBoxMultiple, Select, SelectMultiple, TimePicker
@@ -1181,3 +1183,517 @@ def test_a_post_can_leave_out_only_the_model_fields_of_a_saved_row(stock, initia
 
     assert not formset.is_valid()
     assert list(formset.errors[0]) == [omitted]
+
+
+def _edit(form, stored, changes, *, leave_out=True, **options):
+    """The bound formset of the post that a browser sends for the row ``stored`` after these changes.
+
+    Its page leaves out the unchanged cells and names them. Without ``leave_out`` it posts every cell.
+    """
+    formset_class = formwork_modelformset_factory(type(stored), form=form, extra=0, **options)
+    page = formset_class(queryset=type(stored).objects.filter(pk=stored.pk))
+    soup = BeautifulSoup(f"{page.management_form}{page.as_rows()}", "html.parser")
+    data = MultiValueDict()
+    for cell in soup.select("input[name], textarea[name], option[selected]"):
+        if cell.get("type") not in ("checkbox", "file") or cell.has_attr("checked"):
+            control = cell.find_parent("select") or cell
+            data.appendlist(control["name"], cell.get("value", cell.get_text().removeprefix("\n")))
+    for name, value in changes.items():
+        data.setlist(f"form-0-{name}", value if isinstance(value, list) else [value])
+    if leave_out:
+        marker = soup.select_one("[data-formwork-unchanged]")
+        named = [name for name in marker["data-formwork-unchanged"].split() if name not in changes]
+        for name in named:
+            data.pop(f"form-0-{name}", None)
+        data[marker["name"]] = " ".join(named)
+    return formset_class(data, queryset=type(stored).objects.filter(pk=stored.pk))
+
+
+def _outcome(formset):
+    """The errors, ``cleaned_data`` and stored row that a save of the formset's only row gives, which is undone."""
+    (form,) = formset.forms
+    with transaction.atomic():
+        if formset.is_valid():
+            formset.save()
+        outcome = {
+            "errors": form.errors.get_json_data(),
+            "cleaned": {
+                name: list(value) if isinstance(value, models.QuerySet) else value
+                for name, value in form.cleaned_data.items()
+            },
+            "stored": model_to_dict(type(form.instance).objects.get(pk=form.instance.pk)),
+        }
+        transaction.set_rollback(True)
+    return outcome
+
+
+class LoanRowForm(FormworkModelForm):
+    class Meta:
+        model = Item
+        fields = ["price", "name", "category", "tags", "status", "released", "available_from", "data", "notes"]
+
+
+class RejectingRowForm(LoanRowForm):
+    def clean_released(self):
+        if self.cleaned_data["price"] == 0:
+            raise forms.ValidationError("A free item has no release date.", code="free")
+        return self.cleaned_data["released"]
+
+
+class DerivingRowForm(LoanRowForm):
+    def clean(self):
+        cleaned_data = super().clean()
+        cleaned_data["released"] = dt.date(2026, 4, int(cleaned_data["price"]) + 1)
+        cleaned_data["data"]["price"] = str(cleaned_data["price"])
+        return cleaned_data
+
+
+class RelatedRowForm(LoanRowForm):
+    def clean(self):
+        cleaned_data = super().clean()
+        tags = ", ".join(tag.name for tag in cleaned_data["tags"])
+        cleaned_data["notes"] = f"{cleaned_data['category'].slug}: {tags}"
+        return cleaned_data
+
+
+class MovingRowForm(LoanRowForm):
+    def clean_category(self):
+        return Category.objects.get(slug="garden")
+
+    def clean_tags(self):
+        return self.cleaned_data["tags"].exclude(name="eco")
+
+
+class NormalizingRowForm(LoanRowForm):
+    def clean_name(self):
+        return self.cleaned_data["name"].upper()
+
+
+class RefusingRowForm(LoanRowForm):
+    def clean(self):
+        super().clean()
+        self.add_error("status", "An active item needs a price.")
+        self.add_error(None, "Ask the owner.")
+
+
+class ReasonedRowForm(LoanRowForm):
+    reason = forms.CharField()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["notes"].disabled = True
+
+    def clean_notes(self):
+        return f"{self.cleaned_data['notes']} ({self.data[self.add_prefix('reason')]})"
+
+
+class EagerRowForm(LoanRowForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.price_changed = "price" in self.changed_data
+
+
+@pytest.fixture
+def loaned():
+    kitchen = Category.objects.create(name="Kitchen", slug="kitchen")
+    Category.objects.create(name="Garden", slug="garden")
+    item = Item.objects.create(
+        name="Kettle",
+        category=kitchen,
+        price=4,
+        status="active",
+        released=dt.date(2026, 3, 1),
+        available_from=dt.datetime(2026, 3, 1, 8, 30, tzinfo=dt.UTC),
+        data={"watts": 2000},
+        notes="Steel",
+    )
+    item.tags.set([Tag.objects.create(name=name) for name in ("eco", "retro")])
+    return item
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        LoanRowForm,
+        RejectingRowForm,
+        DerivingRowForm,
+        RelatedRowForm,
+        MovingRowForm,
+        NormalizingRowForm,
+        RefusingRowForm,
+        ReasonedRowForm,
+        EagerRowForm,
+    ],
+)
+@pytest.mark.parametrize("price", ["0", "5"])
+def test_a_row_gives_the_same_result_with_its_unchanged_cells_left_out_as_with_all_cells_posted(loaned, form, price):
+    changes = {"price": price, "reason": "Restocked"} if "reason" in form.base_fields else {"price": price}
+
+    full = _outcome(_edit(form, loaned, changes, leave_out=False))
+    partial = _outcome(_edit(form, loaned, changes))
+
+    assert partial == full
+
+
+class CandidateRowForm(FormworkModelForm):
+    class Meta:
+        model = BasicFormData
+        fields = ["name", "attachment"]
+
+    def clean_attachment(self):
+        self.cleaned_data["name"] += f": {self.cleaned_data['attachment'].name}"
+        return self.cleaned_data["attachment"]
+
+
+class DetachingRowForm(CandidateRowForm):
+    def clean_attachment(self):
+        return False
+
+
+@pytest.mark.parametrize(("form", "attachment"), [(CandidateRowForm, "cv.pdf"), (DetachingRowForm, "")])
+def test_a_row_reads_the_stored_file_of_an_unchanged_cell(form, attachment):
+    stored = BasicFormData.objects.create(name="Ada", email="ada@example.com", attachment="cv.pdf")
+
+    full = _outcome(_edit(form, stored, {"name": "Bob"}, leave_out=False))
+    partial = _outcome(_edit(form, stored, {"name": "Bob"}))
+
+    assert partial == full
+    assert partial["stored"]["attachment"].name == attachment
+
+
+def test_a_row_writes_only_the_cells_that_the_post_or_a_rule_changed(loaned):
+    Item.objects.filter(pk=loaned.pk).update(name=" Kettle ")
+    formset = _edit(LoanRowForm, loaned, {"price": "5"})
+    assert formset.is_valid(), formset.errors
+
+    with CaptureQueriesContext(connection) as captured:
+        formset.save()
+
+    loaned.refresh_from_db()
+    assert (formset.forms[0].cleaned_data["name"], loaned.name, loaned.price) == ("Kettle", " Kettle ", 5)
+    assert [query["sql"] for query in captured if "admin_app_item_tags" in query["sql"]] == []
+
+
+@pytest.mark.parametrize("in_formset", [True, False])
+def test_only_the_rows_of_a_formwork_formset_render_and_read_the_names_of_unchanged_cells(stock, in_formset):
+    kettle, _ = stock
+    data = {"name": "Kettle", "price": "5", UNCHANGED_INPUT_NAME: "is_featured"}
+    if in_formset:
+        # Django's own formset does not hand its forms what they need to clean the stored values.
+        data = {f"form-0-{name}": value for name, value in data.items()}
+        data |= {"form-TOTAL_FORMS": "1", "form-INITIAL_FORMS": "1", "form-0-id": kettle.pk}
+        formset_class = modelformset_factory(Item, form=StockRowForm, extra=0)
+        unbound, bound = formset_class(queryset=Item.objects.filter(pk=kettle.pk)).forms[0], formset_class(data)
+    else:
+        unbound, bound = StockRowForm(instance=kettle), StockRowForm(data, instance=kettle)
+
+    assert UNCHANGED_INPUT_NAME not in unbound.as_row()
+    assert UNCHANGED_INPUT_NAME in StockFormSet(queryset=Item.objects.all()).forms[0].as_row()
+    assert bound.is_valid(), bound.errors
+    bound.save()
+    kettle.refresh_from_db()
+    assert (kettle.price, kettle.is_featured) == (5, False)
+
+
+def _in_2026(value):
+    if value.year > 2026:
+        raise forms.ValidationError("Too late.", code="late")
+
+
+def _short(value):
+    if len(value) > 60:
+        raise forms.ValidationError("Too long.", code="long")
+
+
+class OpenRowForm(FormworkModelForm):
+    """Offers less than the rows can hold."""
+
+    category = forms.ModelChoiceField(Category.objects.exclude(slug="garden"), widget=Select())
+    tags = forms.ModelMultipleChoiceField(Tag.objects.exclude(name="retro"), required=False, widget=SelectMultiple())
+    status = forms.ChoiceField(choices=[("draft", "Draft"), ("active", "Active")], widget=Select())
+    released = forms.DateField(validators=[_in_2026])
+    notes = forms.CharField(validators=[_short])
+
+    class Meta:
+        model = Item
+        fields = ["price", "category", "tags", "status", "released", "notes"]
+
+
+class SecretRowForm(OpenRowForm):
+    notes = forms.CharField(validators=[_short], widget=forms.PasswordInput)
+
+
+NO_CHOICE = "Select a valid choice. That choice is not one of the available choices."
+NO_SUCH = "Select a valid choice. %s is not one of the available choices."
+
+
+@pytest.mark.parametrize(
+    ("form", "stored", "code", "message"),
+    [
+        (OpenRowForm, {"category": "garden"}, "invalid_choice", f"“Garden” is no longer valid. {NO_CHOICE}"),
+        (OpenRowForm, {"tags": ["eco", "retro"]}, "invalid_choice", f"“retro” is no longer valid. {NO_SUCH % 'retro'}"),
+        (
+            OpenRowForm,
+            {"status": "archived"},
+            "invalid_choice",
+            f"“Archived” is no longer valid. {NO_SUCH % 'Archived'}",
+        ),
+        (OpenRowForm, {"released": dt.date(2027, 3, 1)}, "late", "“March 1, 2027” is no longer valid. Too late."),
+        (OpenRowForm, {"notes": "Steel " * 11}, "long", f"“{'Steel ' * 8}S…” is no longer valid. Too long."),
+        (SecretRowForm, {"notes": "Steel " * 11}, "long", "is no longer valid. Too long."),
+        (OpenRowForm, {"notes": ""}, "required", "is empty. This field is required."),
+    ],
+    ids=["foreign-key", "many-to-many", "choice", "date", "long", "password", "empty"],
+)
+def test_a_stored_value_that_is_no_longer_valid_blocks_the_row_and_is_named(loaned, form, stored, code, message):
+    ((name, value),) = stored.items()
+    loaned.tags.set(Tag.objects.filter(name__in=value if name == "tags" else []))
+    if name != "tags":
+        value = Category.objects.get(slug=value) if name == "category" else value
+        Item.objects.filter(pk=loaned.pk).update(**{name: value})
+
+    formset = _edit(form, loaned, {"price": "5"})
+
+    assert not formset.is_valid()
+    assert formset.errors[0].get_json_data() == {name: [{"message": f"The stored value {message}", "code": code}]}
+
+
+def test_the_checks_of_the_model_field_name_the_stored_value_too_and_the_rules_of_the_model_do_not():
+    class TrackedRowForm(FormworkModelForm):
+        class Meta:
+            model = DirtyTrackedData
+            fields = ["name", "email", "note"]
+
+    legacy = DirtyTrackedData.objects.create(name="LEGACY_BAD", email="ada@example.com")
+    same = DirtyTrackedData.objects.create(name="ada@example.com", email="bob@example.com")
+
+    by_field = _edit(TrackedRowForm, legacy, {"note": "Called"})
+    by_rule = _edit(TrackedRowForm, same, {"email": "ada@example.com"})
+
+    assert by_field.errors == [
+        {"name": ["The stored value “LEGACY_BAD” is no longer valid. Legacy bad value not allowed."]}
+    ]
+    assert by_rule.errors == [{"name": ["Name must differ from email."]}]
+
+
+@pytest.mark.parametrize("cell_url", ["", "/cells/"])
+def test_a_rejected_stored_choice_can_be_replaced_from_the_error_state(loaned, cell_url):
+    archived = Category.objects.create(name="<b>Attic</b>", slug="garden-attic")
+    Item.objects.filter(pk=loaned.pk).update(category=archived)
+
+    class ShopRowForm(StockRowForm):
+        category = forms.ModelChoiceField(Category.objects.exclude(slug="garden-attic"), widget=Select())
+
+        class Meta(StockRowForm.Meta):
+            fields = ["price", "category"]
+
+    formset = _edit(ShopRowForm, loaned, {"price": "5"})
+    assert not formset.is_valid()
+
+    soup = BeautifulSoup(formset.as_rows(cell_url=cell_url), "html.parser")
+    cell = soup.select_one("tbody td[data-field=category]")
+    listbox = cell.select_one("[role=listbox]")
+    options = soup.find(id=listbox.get("data-options")) or listbox
+
+    assert f"The stored value “<b>Attic</b>” is no longer valid. {NO_CHOICE}" in cell.get_text()
+    assert [option["data-label"] for option in options.select("[role=option]")] == ["Garden", "Kitchen"]
+    # formwork-core.js posts a cell with this mark also when it shows what the page rendered.
+    assert cell.has_attr("data-formwork-changed")
+
+
+def test_an_untouched_row_with_an_invalid_stored_value_does_not_block_the_table(loaned):
+    stale = Item.objects.create(name="Lamp", category=Category.objects.get(slug="garden"), notes="Brass")
+    loaned.tags.clear()
+    names = "price category tags status released notes"
+    data = {
+        "form-TOTAL_FORMS": "2",
+        "form-INITIAL_FORMS": "2",
+        "form-0-id": loaned.pk,
+        "form-0-price": "5",
+        f"form-0-{UNCHANGED_INPUT_NAME}": names.removeprefix("price "),
+        "form-1-id": stale.pk,
+        f"form-1-{UNCHANGED_INPUT_NAME}": names,
+    }
+    formset_class = formwork_modelformset_factory(Item, form=OpenRowForm, extra=0, can_delete=True)
+
+    formset = formset_class(data, queryset=Item.objects.order_by("pk"))
+    assert formset.is_valid(), formset.errors
+    assert formset.save() == [loaned]
+    assert formset.forms[0].cleaned_data["category"] == loaned.category
+
+    edit = {"form-1-price": "6", f"form-1-{UNCHANGED_INPUT_NAME}": names.removeprefix("price ")}
+    edited = formset_class(data | edit, queryset=Item.objects.order_by("pk"))
+    assert not edited.is_valid()
+
+    deleted = formset_class(data | edit | {"form-1-DELETE": "on"}, queryset=Item.objects.order_by("pk"))
+    assert deleted.is_valid(), deleted.errors
+    deleted.save()
+    assert list(Item.objects.all()) == [loaned]
+
+
+@pytest.mark.parametrize(
+    ("setting", "option", "trusts"),
+    [
+        (None, None, False),
+        ("trust", None, True),
+        ("validate", "trust", True),
+        ("trust", "validate", False),
+    ],
+)
+def test_a_project_or_a_form_can_trust_the_stored_values(loaned, settings, setting, option, trusts):
+    if setting:
+        settings.FORMWORK_UNCHANGED_CELLS = setting
+
+    class Meta(OpenRowForm.Meta):
+        pass
+
+    if option:
+        Meta.unchanged_cells = option
+    garden = Category.objects.get(slug="garden")
+    Item.objects.filter(pk=loaned.pk).update(category=garden, status="archived", released=dt.date(2027, 3, 1), notes="")
+    formset = _edit(
+        type("Form", (OpenRowForm,), {"Meta": Meta}),
+        loaned,
+        {"price": "5"},
+    )
+
+    assert formset.is_valid() is trusts
+    if not trusts:
+        assert set(formset.errors[0]) == {"category", "tags", "status", "released", "notes"}
+        return
+    cleaned_data = formset.forms[0].cleaned_data
+    assert cleaned_data["category"] == garden
+    assert [tag.name for tag in cleaned_data["tags"]] == ["eco", "retro"]
+    assert (cleaned_data["status"], cleaned_data["released"], cleaned_data["notes"]) == (
+        "archived",
+        dt.date(2027, 3, 1),
+        "",
+    )
+    formset.save()
+    loaned.refresh_from_db()
+    assert (loaned.price, loaned.category, loaned.status, loaned.tags.count()) == (5, garden, "archived", 2)
+
+
+class TrustingRowForm(RejectingRowForm):
+    category = forms.ModelChoiceField(Category.objects.none())
+
+    class Meta(RejectingRowForm.Meta):
+        unchanged_cells = "trust"
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if cleaned_data["price"] == 1:
+            self.add_error("category", f"{cleaned_data['category'].name} takes no such item.")
+        return cleaned_data
+
+
+@pytest.mark.parametrize(
+    ("price", "errors"),
+    [
+        ("0", {"released": ["A free item has no release date."]}),
+        ("1", {"category": ["Kitchen takes no such item."]}),
+    ],
+)
+def test_the_rules_of_the_form_run_on_a_trusted_stored_value(loaned, price, errors):
+    formset = _edit(TrustingRowForm, loaned, {"price": price})
+
+    assert formset.errors == [errors]
+
+
+@pytest.mark.parametrize("unchanged_cells", ["validate", "trust"])
+def test_an_edit_that_makes_an_unchanged_cell_part_of_a_duplicate_blocks_the_row(unchanged_cells):
+    class PairRowForm(FormworkModelForm):
+        class Meta:
+            model = DirtyUniquePair
+            fields = ["region", "slug"]
+
+    PairRowForm.Meta.unchanged_cells = unchanged_cells
+    region = Region.objects.create(name="North")
+    _, second = [DirtyUniquePair.objects.create(region=region, slug=slug) for slug in ("hub", "depot")]
+    formset = _edit(PairRowForm, second, {"slug": "hub"})
+
+    assert formset.errors == [{"__all__": ["Dirty unique pair with this Region and Slug already exists."]}]
+    assert formset.forms[0].cleaned_data["region"] == region
+
+
+def test_validate_dirty_only_still_skips_the_unchanged_cells_of_a_row():
+    class TrackedRowForm(FormworkModelForm):
+        name = forms.CharField(max_length=3)
+
+        class Meta:
+            model = DirtyTrackedData
+            fields = ["name", "region", "note"]
+
+        def clean_region(self):
+            raise forms.ValidationError("No region is right.")
+
+    class DirtyOnlyRowForm(TrackedRowForm):
+        class Meta(TrackedRowForm.Meta):
+            validate_dirty_only = True
+
+    region = Region.objects.create(name="North")
+    stored = DirtyTrackedData.objects.create(name="LEGACY_BAD", email="ada@example.com", region=region)
+
+    validated = _edit(TrackedRowForm, stored, {"note": "Called"})
+    skipped = _edit(DirtyOnlyRowForm, stored, {"note": "Called"})
+
+    assert set(validated.errors[0]) == {"name", "region"}
+    assert skipped.is_valid(), skipped.errors
+    assert skipped.forms[0].cleaned_data == {
+        "id": stored.pk,
+        "name": "LEGACY_BAD",
+        "region": region.pk,
+        "note": "Called",
+    }
+
+
+def test_an_unknown_value_for_the_unchanged_cells_fails_clearly(loaned, settings):
+    with pytest.raises(ImproperlyConfigured, match=r"RowForm\.Meta\.unchanged_cells must be one of .*'keep'"):
+
+        class RowForm(FormworkModelForm):
+            class Meta:
+                model = Item
+                fields = ["name"]
+                unchanged_cells = "keep"
+
+    settings.FORMWORK_UNCHANGED_CELLS = "keep"
+    with pytest.raises(ImproperlyConfigured, match=r"FORMWORK_UNCHANGED_CELLS must be one of .*'keep'"):
+        _edit(LoanRowForm, loaned, {"price": "5"}).is_valid()
+    assert [error.id for error in check_unchanged_cells(None)] == ["django_formwork.E003"]
+
+
+@pytest.mark.parametrize("unchanged_cells", ["validate", "trust"])
+def test_more_changed_rows_look_up_their_unchanged_foreign_keys_with_the_same_queries(unchanged_cells):
+    class ReadingRowForm(FormworkModelForm):
+        category = forms.ModelChoiceField(Category.objects.exclude(slug__startswith="closed"))
+
+        class Meta:
+            model = Item
+            fields = ["price", "category"]
+
+        def clean(self):
+            cleaned_data = super().clean()
+            if category := cleaned_data.get("category"):
+                cleaned_data["price"] += len(category.slug)
+            return cleaned_data
+
+    ReadingRowForm.Meta.unchanged_cells = unchanged_cells
+    formset_class = formwork_modelformset_factory(Item, form=ReadingRowForm, extra=0)
+    counts = []
+    for number in range(3):
+        for state in ("open", "closed"):
+            category = Category.objects.create(name=state, slug=f"{state}-{number}")
+            Item.objects.create(name=state, category=category, price=4)
+        items = Item.objects.order_by("pk")
+        data = {"form-TOTAL_FORMS": str(len(items)), "form-INITIAL_FORMS": str(len(items))}
+        for index, item in enumerate(items):
+            data |= {f"form-{index}-id": item.pk, f"form-{index}-price": "5"}
+            data[f"form-{index}-{UNCHANGED_INPUT_NAME}"] = "category"
+        formset = formset_class(data, queryset=items.all())
+        with CaptureQueriesContext(connection) as captured:
+            valid = formset.is_valid()
+        counts.append(len(captured))
+        rejected = [form.instance.name for form in formset.forms if form.errors]
+        assert (valid, rejected) == ((True, []) if unchanged_cells == "trust" else (False, ["closed"] * (number + 1)))
+
+    assert counts[0] == counts[1] == counts[2]

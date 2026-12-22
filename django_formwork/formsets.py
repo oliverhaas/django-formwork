@@ -47,6 +47,7 @@ from collections import defaultdict
 from contextlib import contextmanager, nullcontext, suppress
 from functools import cached_property, partial
 from typing import TYPE_CHECKING, Any, TypeGuard, cast
+from uuid import UUID
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import DatabaseError, connection, connections, router, transaction
@@ -134,12 +135,6 @@ class _BatchedUniquenessMixin:
     if TYPE_CHECKING:
         forms: list[Any]
         is_bound: bool
-
-    def _construct_form(self, i: int, **kwargs: Any) -> Any:  # noqa: ANN401
-        form = super()._construct_form(i, **kwargs)  # type: ignore[misc]
-        # Exempts the form from FORMWORK_FORCE_ASYNC: a formset validates and saves synchronously.
-        form._formwork_in_formset = True  # noqa: SLF001
-        return form
 
     def full_clean(self) -> None:
         if self.is_bound:
@@ -650,12 +645,13 @@ class _RowField(ModelChoiceField):
 
 
 class _PostedChoices:
-    """The rows that the forms of a formset posted for one relation, by their value, loaded once for all forms."""
+    """The rows that the forms of a formset posted or keep for one relation, by value, loaded once for all forms."""
 
     def __init__(self, queryset: Any, key: str, values: Callable[[], set[str]]) -> None:  # noqa: ANN401
         self.queryset = queryset
         self.key = key
         self.values = values
+        self.looked_up: set[str] = set()
 
     @cached_property
     def rows(self) -> dict[str, Model]:
@@ -668,7 +664,7 @@ class _PostedChoices:
         )
         # Values that Django's own lookup never sends to the database keep that lookup.
         # ``__in`` would send an out-of-range integer, and PostgreSQL rejects a null character.
-        values = set()
+        values = self.looked_up
         for value in self.values():
             with suppress(ValueError, TypeError, ValidationError):
                 prepared = key.get_prep_value(value)
@@ -682,12 +678,21 @@ class _PostedChoices:
         return {str(getattr(row, self.key)): row for row in self.queryset.filter(**{f"{self.key}__in": values})}
 
     def to_python(self, field: ModelChoiceField, value: Any) -> Any:  # noqa: ANN401
-        """Django's ``to_python``, which finds a posted value among ``rows`` instead of its own query."""
-        if isinstance(value, str) and value not in field.empty_values:
-            field.validate_no_null_characters(value)
-            if (row := self.rows.get(value)) is not None:
+        """Django's ``to_python``, which finds a value among ``rows`` instead of its own query.
+
+        A post holds the key as text, an unchanged cell its stored value.
+        """
+        if value not in field.empty_values and not isinstance(value, Model):
+            text = str(value)
+            field.validate_no_null_characters(text)
+            if (row := self.rows.get(text)) is not None:
                 # Each form gets an instance of its own, as from its own query.
                 return copy.copy(row)
+            # Text is left to Django's own query, as the database may compare it by a collation.
+            if isinstance(value, int | UUID) and text in self.looked_up:
+                raise ValidationError(
+                    field.error_messages["invalid_choice"], code="invalid_choice", params={"value": value}
+                )
         return type(field).to_python(field, value)
 
 
@@ -822,6 +827,12 @@ class _LoadedAtOnceMixin:
         ):
             kwargs.setdefault("empty_permitted", True)
         form = super()._construct_form(i, **kwargs)  # type: ignore[misc]
+        # Exempts the form from FORMWORK_FORCE_ASYNC, as a formset validates and saves synchronously, and lets a
+        # saved row render and read the marker of its unchanged cells.
+        form._formwork_in_formset = True  # noqa: SLF001
+        # A form whose __init__() reads changed_data has these without the marker.
+        for name in ("changed_data", "_unchanged_fields"):
+            form.__dict__.pop(name, None)
         if untouched:
             # Nothing posted is changed, and a re-render shows the stored values.
             form.__dict__["changed_data"] = []
@@ -829,7 +840,20 @@ class _LoadedAtOnceMixin:
         if form.is_bound:
             # A FormworkModelForm checks its foreign keys with these; a plain ModelForm ignores them.
             form._foreign_key_checks = self._foreign_key_checks  # noqa: SLF001
+            form._load_related = self._load_related  # noqa: SLF001
         return form
+
+    def _forms_that_keep(self, name: str) -> list[Any]:
+        """The changed forms whose post names the cell ``name`` as unchanged, once all forms exist."""
+        return [
+            form
+            for form in self.__dict__.get("forms", ())
+            if name in getattr(form, "_unchanged_fields", ()) and form.has_changed()
+        ]
+
+    def _load_related(self, name: str) -> None:
+        """Load the rows that the unchanged cells of a foreign key name, also those its field does not offer."""
+        prefetch_related_objects([form.instance for form in self._forms_that_keep(name)], name)
 
     @cached_property
     def _untouched_rows(self) -> dict[int, Model | None]:
@@ -897,6 +921,10 @@ class _LoadedAtOnceMixin:
             value = field.widget.value_from_datadict(self.data, self.files, f"{self.add_prefix(i)}-{name}")
             if isinstance(value, str) and value not in field.empty_values:
                 values.add(value)
+        for form in self._forms_that_keep(name):
+            value = form[name].initial
+            if value not in field.empty_values:
+                values.add(str(field.prepare_value(value)))
         return values
 
     def _rows(self, queryset: Any) -> dict[Any, Model]:  # noqa: ANN401

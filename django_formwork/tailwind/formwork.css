@@ -2110,8 +2110,9 @@ tbody > tr[data-has-details] > td:not([data-formwork-field]) {
         --range-thumb: var(--formwork-dirty-content, var(--color-accent-content));
     }
 
-    .formwork-dirty details.formwork-select > summary,
-    .formwork-dirty details.formwork-select-multiple > summary {
+    /* This is no --input-color, so the error color does not win by itself. */
+    .formwork-dirty details.formwork-select > summary:not([aria-invalid="true"]),
+    .formwork-dirty details.formwork-select-multiple > summary:not([aria-invalid="true"]) {
         border-color: var(--formwork-dirty-color, var(--color-accent));
     }
 }

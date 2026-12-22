@@ -5,6 +5,7 @@ import datetime as dt
 import pytest
 from admin_app.models import Category, Item, Tag
 from django import forms
+from django.forms import ModelChoiceField
 from django.utils.datastructures import MultiValueDict
 from django.utils.html import format_html
 from django.views import View
@@ -297,6 +298,48 @@ def test_a_table_posts_only_its_changed_rows_and_cells_and_keeps_what_changed_si
         "Lamp": ("garden", dt.date(2026, 5, 6)),
         "Toaster XL": ("kitchen", None),
     }
+    assert rows_page.errors == []
+
+
+class OpenRowForm(RowForm):
+    category = ModelChoiceField(Category.objects.exclude(slug="garden"), widget=Select())
+
+
+OpenRowFormSet = formwork_modelformset_factory(Item, form=OpenRowForm, extra=0)
+
+
+class OpenRowCell(FormworkCellMixin):
+    formset_class = OpenRowFormSet
+    queryset = Item.objects.all()
+
+
+@pytest.mark.parametrize("cell_view", [None, OpenRowCell])
+def test_a_stored_choice_that_the_form_no_longer_offers_shows_its_error_and_takes_another(rows_page, items, cell_view):
+    Item.objects.filter(name="Lamp").update(category=Category.objects.get(slug="garden"))
+    page = rows_page.page
+    rows_page.open(lambda: OpenRowFormSet(queryset=Item.objects.order_by("pk")), cell_view, form=True)
+    notes = _row(rows_page, "Lamp").locator("td[data-field=notes] input[type=text]")
+    notes.press_sequentially("Brass")
+    notes.press("Enter")
+    failed = OpenRowFormSet(_posted(rows_page), queryset=Item.objects.order_by("pk"))
+    assert not failed.is_valid()
+
+    rows_page.open(lambda: failed, cell_view, form=True)
+    cell = _row(rows_page, "Lamp").locator("td[data-field=category]")
+    toggle = cell.locator("summary")
+    chips = _row(rows_page, "Lamp").locator("td[data-field=notes] .formwork-chips")
+    border = "el => getComputedStyle(el).borderTopColor"
+    assert toggle.evaluate(border) != chips.evaluate(border)
+    cell.hover()
+    expect(page.get_by_role("tooltip")).to_contain_text("The stored value “Garden” is no longer valid.")
+    toggle.click()
+    cell.get_by_role("option", name="Kitchen").click()
+    fixed = OpenRowFormSet(_posted(rows_page), queryset=Item.objects.order_by("pk"))
+
+    assert fixed.is_valid(), fixed.errors
+    fixed.save()
+    lamp = Item.objects.get(name="Lamp")
+    assert (lamp.category.slug, lamp.notes) == ("kitchen", "Lamp, Kettle, Brass")
     assert rows_page.errors == []
 
 

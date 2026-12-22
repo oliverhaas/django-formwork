@@ -38,7 +38,7 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 
 On startup, formwork imports the `forms` module of every installed app, so a form with a server-side search registers it before the first request.
 
-`manage.py check` reports two setup mistakes: `django_formwork.E001` when a form declares a server-side search but the URLconf does not include `django_formwork.urls`, and `django_formwork.E002` when `"django.forms"` is missing from `INSTALLED_APPS`.
+`manage.py check` reports three setup mistakes: `django_formwork.E001` when a form declares a server-side search but the URLconf does not include `django_formwork.urls`, `django_formwork.E002` when `"django.forms"` is missing from `INSTALLED_APPS`, and `django_formwork.E003` when [`FORMWORK_UNCHANGED_CELLS`](../reference/formsets.md#unchanged-cells) has an unknown value.
 
 ## 3. Install the icons
 

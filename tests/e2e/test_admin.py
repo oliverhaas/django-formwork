@@ -819,6 +819,34 @@ def test_a_list_save_without_the_permission_says_so_and_leaves_no_change_on_the_
     assert admin_page.errors == []
 
 
+def test_a_list_save_names_a_stored_relation_the_form_no_longer_offers_and_saves_another(
+    admin_page, live_server, kitchen, monkeypatch
+):
+    class OpenItemForm(FormworkModelForm):
+        category = forms.ModelChoiceField(Category.objects.exclude(slug="attic"))
+
+    model_admin = site.get_model_admin(Item)
+    monkeypatch.setattr(model_admin, "form", OpenItemForm)
+    monkeypatch.setattr(model_admin, "list_editable", ["category", "quantity"])
+    attic = Category.objects.create(name="Attic", slug="attic")
+    item = Item.objects.create(name="Kettle", category=attic, quantity=3)
+    admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
+    save = admin_page.get_by_role("button", name="Save", exact=True)
+    admin_page.locator("#changelist-table [name$=-quantity]").fill("4")
+    save.click()
+    cell = admin_page.locator("#changelist-table td[data-field=category][data-invalid]")
+    cell.hover()
+    expect(cell.get_by_role("tooltip")).to_contain_text("The stored value “Attic” is no longer valid.")
+
+    cell.locator("select").select_option("Kitchen")
+    save.click()
+
+    expect(admin_page.get_by_role("status").filter(has_text="was changed successfully")).to_be_visible()
+    item.refresh_from_db()
+    assert (item.category, item.quantity) == (kitchen, 4)
+    assert admin_page.errors == []
+
+
 def test_a_list_cell_error_shows_in_a_tooltip_and_keeps_the_row_height(admin_page, live_server, kitchen):
     Item.objects.create(name="Kettle", category=kitchen, quantity=3)
     admin_page.goto(f"{live_server.url}/admin/admin_app/item/")

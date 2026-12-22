@@ -18,16 +18,18 @@ Both classes register the server search of each field whose widget takes a
 
 from __future__ import annotations
 
+import copy
 import inspect
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from functools import cached_property
 from itertools import chain
 from typing import TYPE_CHECKING, Any, Self, TypeVar
 
 from asgiref.sync import sync_to_async
-from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured, ObjectDoesNotExist, ValidationError
 from django.db.models import Model, UniqueConstraint
-from django.forms import Form, ModelForm
+from django.forms import ChoiceField, FileField, Form, ModelForm
 from django.forms.forms import DeclarativeFieldsMetaclass
 from django.forms.formsets import DELETION_FIELD_NAME
 from django.forms.models import (
@@ -37,8 +39,11 @@ from django.forms.models import (
     ModelMultipleChoiceField,
     construct_instance,
 )
+from django.utils.formats import localize
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
+from django.utils.text import Truncator
+from django.utils.translation import gettext as _
 
 from django_formwork.async_forms import AsyncFormMixin, AsyncModelFormMixin
 from django_formwork.boundfield import FormworkBoundField
@@ -47,6 +52,8 @@ from django_formwork.renderers import FormworkRenderer, formwork_renderer
 from django_formwork.search import register_form_searches
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Generator
+
     from django.forms import BoundField
     from django.utils.safestring import SafeString
 
@@ -62,22 +69,41 @@ _M = TypeVar("_M", bound=Model)
 #: The values of ``error_display`` and ``help_display``.
 _DISPLAY_CHOICES = ("auto", "inline", "tooltip")
 
+#: The values of ``unchanged_cells`` and ``FORMWORK_UNCHANGED_CELLS``.
+_UNCHANGED_CELLS_CHOICES = ("validate", "trust")
+
 #: Hidden input carrying the form prefix so the save endpoint can rebind the
 #: same field namespace the row was rendered with.
 PREFIX_INPUT_NAME = "_formwork_prefix"
 
 #: Hidden input of a saved table row. formwork-core.js leaves out each cell that did not change and names its field
-#: here. Such a field keeps its stored value.
+#: here. The server cleans the stored value of such a field.
 UNCHANGED_INPUT_NAME = "_formwork_unchanged"
+
+#: How much of a stored value its error message quotes.
+_QUOTE_LENGTH = 50
+
+
+def unchanged_cells_setting() -> str:
+    """``FORMWORK_UNCHANGED_CELLS``, for each form whose ``Meta`` does not set ``unchanged_cells``."""
+    value = getattr(settings, "FORMWORK_UNCHANGED_CELLS", "validate")
+    if value not in _UNCHANGED_CELLS_CHOICES:
+        msg = f"FORMWORK_UNCHANGED_CELLS must be one of {_UNCHANGED_CELLS_CHOICES}, got {value!r}"
+        raise ImproperlyConfigured(msg)
+    return value
 
 
 def _check_meta(cls: type) -> None:
     """Fail at import on a ``Meta`` option that would otherwise fail per request or not at all."""
     meta = getattr(cls, "Meta", None)
-    for option in ("error_display", "help_display"):
-        value = getattr(meta, option, "auto")
-        if value not in _DISPLAY_CHOICES:
-            msg = f"{cls.__name__}.Meta.{option} must be one of {_DISPLAY_CHOICES}, got {value!r}"
+    for option, choices in (
+        ("error_display", _DISPLAY_CHOICES),
+        ("help_display", _DISPLAY_CHOICES),
+        ("unchanged_cells", _UNCHANGED_CELLS_CHOICES),
+    ):
+        value = getattr(meta, option, choices[0])
+        if value not in choices:
+            msg = f"{cls.__name__}.Meta.{option} must be one of {choices}, got {value!r}"
             raise ImproperlyConfigured(msg)
     # Only where Meta sets it: a factory-built subclass can narrow the fields an inherited list names.
     mandatory = vars(meta).get("mandatory", ()) if meta is not None else ()
@@ -182,9 +208,9 @@ class _DirtyOnlyFormMixin:
     Otherwise expect a pk in ``cleaned_data[<relation>]`` for a field the user
     left alone, not an instance.
 
-    Without the flag, the same path covers only the fields a saved table row's
-    post names in ``UNCHANGED_INPUT_NAME``: a model form keeps their stored
-    values (see ``_keepable_fields``).
+    Without the flag, a saved table row still names its unchanged cells in
+    ``UNCHANGED_INPUT_NAME``.  A model form cleans their stored values like
+    Django cleans a disabled field (see ``_clean_field``).
     """
 
     if TYPE_CHECKING:
@@ -226,16 +252,20 @@ class _DirtyOnlyFormMixin:
         return [name for name, bf in self._bound_items() if name not in unchanged and bf._has_changed()]  # noqa: SLF001
 
     def _unchanged(self, bf: BoundField) -> bool:
+        """Whether ``validate_dirty_only`` skips the field."""
         if bf.name in self._unchanged_fields:
             return True
-        if not self._validate_dirty_only:
-            return False
         omitted = bf.field.widget.value_omitted_from_data(self.data, self.files, bf.html_name)
         return omitted or not bf._has_changed()  # type: ignore[attr-defined]  # noqa: SLF001
 
     def _resolves_initial(self, bf: BoundField) -> bool:  # noqa: ARG002
         """True when an unchanged field's initial goes through ``to_python()`` into ``cleaned_data``."""
         return False
+
+    def _clean_field(self, bf: BoundField) -> Any:  # noqa: ANN401
+        """The field's cleaned value, before ``clean_<name>()``."""
+        field: Any = bf.field
+        return field._clean_bound_field(bf)  # noqa: SLF001
 
     def _drop_display_fields(self) -> None:
         for name, field in self.fields.items():
@@ -251,7 +281,7 @@ class _DirtyOnlyFormMixin:
             field = bf.field
             if isinstance(field, DisplayField):
                 continue
-            if self._unchanged(bf):
+            if self._validate_dirty_only and self._unchanged(bf):
                 try:
                     resolve = self._resolves_initial(bf)
                     self.cleaned_data[name] = field.to_python(bf.initial) if resolve else bf.initial
@@ -259,7 +289,7 @@ class _DirtyOnlyFormMixin:
                     self.add_error(name, e)
                 continue
             try:
-                self.cleaned_data[name] = field._clean_bound_field(bf)  # noqa: SLF001
+                self.cleaned_data[name] = self._clean_field(bf)
                 method = getattr(self, f"clean_{name}", None)
                 if method is not None:
                     self.cleaned_data[name] = method()
@@ -275,7 +305,7 @@ class _DirtyOnlyFormMixin:
             field = bf.field
             if isinstance(field, DisplayField):
                 continue
-            if self._unchanged(bf):
+            if self._validate_dirty_only and self._unchanged(bf):
                 try:
                     resolve = self._resolves_initial(bf)
                     self.cleaned_data[name] = (
@@ -287,7 +317,7 @@ class _DirtyOnlyFormMixin:
             try:
                 # A field's clean() may hit the ORM (e.g. ModelChoiceField
                 # resolving a FK), so run it off the event loop.
-                self.cleaned_data[name] = await sync_to_async(field._clean_bound_field)(bf)  # noqa: SLF001
+                self.cleaned_data[name] = await sync_to_async(self._clean_field)(bf)
                 method = getattr(self, f"clean_{name}", None)
                 if method is not None:
                     if inspect.iscoroutinefunction(method):
@@ -305,9 +335,19 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
     Requires the bound instance to provide ``get_dirty_fields()`` when
     ``validate_dirty_only`` is on (via :class:`~django_formwork.FormworkModel`
     or any direct mix of ``filthyfields.DirtyFieldsMixin``).
+
+    It also cleans the cells that a table row's post names as unchanged: their
+    stored values pass the same rules as posted ones, and only a value that
+    ``clean_<name>()`` or ``clean()`` changes is assigned to the instance.
     """
 
+    #: Set by a formwork formset, whose rows alone render and read ``UNCHANGED_INPUT_NAME``.
+    _formwork_in_formset = False
+    #: Set by a formwork formset: loads the related rows of a foreign key for all its forms.
+    _load_related: Callable[[str], None] | None = None
+
     if TYPE_CHECKING:
+        errors: Any
         instance: Any
         fields: Any
         _meta: Any
@@ -319,8 +359,11 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
         validate_constraints: Any
         avalidate_unique: Any
         avalidate_constraints: Any
+        __getitem__: Any
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
+        # The cleaned stored value of each named cell, as _comparable() returns it.
+        self._stored_values: dict[str, Any] = {}
         super().__init__(*args, **kwargs)
         if self._validate_dirty_only and not hasattr(self.instance, "get_dirty_fields"):
             msg = (
@@ -332,7 +375,7 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
             raise ImproperlyConfigured(msg)
 
     def _get_validation_exclusions(self) -> set[str]:
-        """Django's exclusions plus every unchanged field.
+        """Django's exclusions, and with ``validate_dirty_only`` every unchanged field.
 
         Unchanged members of a compound uniqueness check that a dirty field
         participates in are kept validatable: Django drops such a check
@@ -340,27 +383,24 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
         surface as a database IntegrityError instead of a form error.
         """
         exclude: set[str] = super()._get_validation_exclusions()  # type: ignore[misc]
-        if self.instance._state.adding:  # noqa: SLF001
-            return exclude
-        if self._validate_dirty_only:
+        if self._validate_dirty_only and not self.instance._state.adding:  # noqa: SLF001
             dirty = set(self.instance.get_dirty_fields(check_relationship=True))
             keep = self._compound_check_members(dirty)
             for f in self.instance._meta.fields:  # noqa: SLF001
                 if not f.primary_key and f.name not in dirty and f.name not in keep:
                     exclude.add(f.name)
-        elif unchanged := self._unchanged_fields:
-            exclude.update(unchanged - self._compound_check_members(set(self.fields) - unchanged))
         return exclude
 
     def _keepable_fields(self) -> frozenset[str]:
-        """The model fields the form assigns to a stored instance, which keep their stored values when unchanged.
+        """The model fields of a formset's saved row, whose stored values the server knows.
 
-        A field of the form alone could skip its validation this way, so it always posts its value.
+        A field of the form alone has none, so it always posts its value. The marker is rendered and read by this one
+        condition: a page that left out cells for a form that ignores the marker would blank them.
         """
-        if self.instance._state.adding:  # noqa: SLF001
+        if not self._formwork_in_formset or self.instance._state.adding:  # noqa: SLF001
             return frozenset()
         opts = self.instance._meta  # noqa: SLF001
-        assigned = {f.name for f in chain(opts.concrete_fields, opts.many_to_many) if not f.primary_key}
+        assigned = {f.name for f in chain(opts.concrete_fields, opts.many_to_many) if f.editable and not f.primary_key}
         if self._meta.fields is not None:
             assigned.intersection_update(self._meta.fields)
         assigned.difference_update(self._meta.exclude or ())
@@ -405,20 +445,171 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
 
         The FK descriptor rejects the raw pk that an unchanged relation holds.
         """
-        exclude: set[str] = set(self._meta.exclude or ())
-        if (self._validate_dirty_only or self._unchanged_fields) and not self.instance._state.adding:  # noqa: SLF001
-            for name, bf in self._bound_items():
-                if self._unchanged(bf):
-                    exclude.add(name)
+        exclude: set[str] = set(self._meta.exclude or ()) | self._unchanged_fields
+        if self._validate_dirty_only and not self.instance._state.adding:  # noqa: SLF001
+            exclude.update(name for name, bf in self._bound_items() if self._unchanged(bf))
         return exclude
 
-    def _post_clean(self) -> None:
-        # Reordered copy of Django's ModelForm._post_clean(): construct_instance()
-        # runs BEFORE _get_validation_exclusions() so the latter can consult
-        # instance.get_dirty_fields() on the post-form state.
+    @property
+    def _trusts_stored(self) -> bool:
+        """Whether a stored value counts as valid even when the field's own checks reject it."""
+        mode = getattr(getattr(type(self), "Meta", None), "unchanged_cells", None) or unchanged_cells_setting()
+        return mode == "trust"
+
+    def _clean_field(self, bf: BoundField) -> Any:  # noqa: ANN401
+        """The cleaned value of the post, or of the stored value for a cell that the post names as unchanged."""
+        if bf.name not in self._unchanged_fields:
+            return super()._clean_field(bf)
+        trusts = self._trusts_stored
+        try:
+            value = self._clean_stored(bf)
+        except ValidationError as e:
+            if not trusts:
+                raise self._stored_error(bf, e.error_list) from None
+            value = self._stored_value(bf)
+        self._stored_values[bf.name] = self._comparable(bf.name, value)
+        return value
+
+    @staticmethod
+    def _clean_stored(bf: BoundField) -> Any:  # noqa: ANN401
+        """Clean the stored value as Django does for a disabled field."""
+        field: Any = bf.field
+        if isinstance(field, FileField):
+            # As a post without a new file. A disabled FileField would read the size of the stored file.
+            return field.clean(None, bf.initial)
+        field.disabled = True
+        try:
+            return field._clean_bound_field(bf)  # noqa: SLF001
+        finally:
+            field.disabled = False
+
+    def _stored_value(self, bf: BoundField) -> Any:  # noqa: ANN401
+        """The stored value as ``cleaned_data`` holds it: the related rows for a relation, ``None`` for one gone."""
+        f = self.instance._meta.get_field(bf.name)  # noqa: SLF001
+        if f.many_to_many:
+            return getattr(self.instance, f.name).all()
+        if not f.is_relation:
+            return bf.initial
+        if self._load_related is not None:
+            self._load_related(f.name)
+        try:
+            return getattr(self.instance, f.name)
+        except ObjectDoesNotExist:
+            return None
+
+    def _comparable(self, name: str, value: Any) -> Any:  # noqa: ANN401
+        """``value`` in a form that ``==`` compares and that a rule cannot change in place."""
+        if self.instance._meta.get_field(name).many_to_many:  # noqa: SLF001
+            return {getattr(item, "pk", item) for item in value or ()}
+        return copy.deepcopy(value) if isinstance(value, dict | list | set) else value
+
+    def _kept_fields(self) -> set[str]:
+        """The named cells whose values no rule changed: the instance keeps the stored ones."""
+        return {
+            name
+            for name, stored in self._stored_values.items()
+            if name not in self.cleaned_data or self._comparable(name, self.cleaned_data[name]) == stored
+        }
+
+    def _assign_stored(self, kept: set[str]) -> None:
+        """Assign the values that ``clean_<name>()`` or ``clean()`` gave to cells the post names as unchanged."""
+        for name in self._stored_values.keys() & self.cleaned_data.keys():
+            f = self.instance._meta.get_field(name)  # noqa: SLF001
+            value = self.cleaned_data[name]
+            if f.many_to_many:
+                continue  # _save_m2m() writes these.
+            if name not in kept:
+                f.save_form_data(self.instance, value)
+            elif isinstance(value, Model) and not f.is_cached(self.instance):
+                # The model's clean() finds the related row without a query, as after a full post.
+                f.set_cached_value(self.instance, value)
+
+    def _check_stored(self, names: set[str]) -> None:
+        """Run the model fields' own checks on kept cells, whose errors name the stored value."""
+        try:
+            self.instance.clean_fields(exclude={f.name for f in self.instance._meta.fields} - names)  # noqa: SLF001
+        except ValidationError as e:
+            for name, errors in e.update_error_dict({}).items():
+                if name not in names:
+                    continue
+                messages = self.fields[name].error_messages
+                for error in errors:
+                    # As _update_errors() does: the form's text for a code replaces the model's.
+                    error.message = messages.get(error.code, error.message)
+                self.add_error(name, self._stored_error(self[name], errors))
+
+    def _stored_error(self, bf: BoundField, errors: list[ValidationError]) -> ValidationError:
+        """``errors`` of a cell the user did not touch: the first one says that it is the stored value, and which."""
+        if isinstance(bf.field, ChoiceField):
+            # A select shows no value for a choice it lacks. The user has read which one it was, so the next save posts
+            # what the cell shows then, and an optional cell can be cleared.
+            self.changed_data.append(bf.name)
+        error, *others = errors
+        params = dict(error.params or {})
+        quote = self._quote_stored(bf, params.get("value"))
+        if quote and error.code == "invalid_choice" and "value" in params:
+            # The user knows the label, not the key.
+            error.params = {**params, "value": quote}
+        if bf.initial in bf.field.empty_values:
+            message = _("The stored value is empty. %(error)s")
+        elif quote:
+            message = _("The stored value “%(stored)s” is no longer valid. %(error)s")
+        else:
+            message = _("The stored value is no longer valid. %(error)s")
+        params |= {"stored": quote, "error": error.messages[0]}
+        return ValidationError([ValidationError(message, code=error.code, params=params), *others])
+
+    def _quote_stored(self, bf: BoundField, failed: Any) -> str:  # noqa: ANN401
+        """The stored value as the user knows it, shortened; ``""`` for a password and for a checkbox.
+
+        Of several related rows only the one with the key ``failed``, which the error is about.
+        """
+        field, initial = bf.field, bf.initial
+        if getattr(field.widget, "input_type", None) == "password" or isinstance(initial, bool):
+            return ""
+        f = self.instance._meta.get_field(bf.name)  # noqa: SLF001
+        if f.is_relation:
+            stored = self._stored_value(bf)
+            rows = list(stored) if f.many_to_many else [stored]
+            rows = [row for row in rows if field.prepare_value(row) == failed] or rows
+            label = getattr(field, "label_from_instance", str)
+            text = ", ".join(str(initial if row is None else label(row)) for row in rows)
+        elif f.choices:
+            text = str(getattr(self.instance, f"get_{f.name}_display")())
+        else:
+            text = str(localize(field.prepare_value(initial)))
+        return Truncator(" ".join(text.split())).chars(_QUOTE_LENGTH)
+
+    @contextmanager
+    def _without_kept(self) -> Generator[None]:
+        """``cleaned_data`` without the kept cells, for saving the many-to-many values."""
+        cleaned_data, kept = self.cleaned_data, self._kept_fields()
+        self.cleaned_data = {name: value for name, value in cleaned_data.items() if name not in kept}
+        try:
+            yield
+        finally:
+            self.cleaned_data = cleaned_data
+
+    def _save_m2m(self) -> None:
+        with self._without_kept():
+            super()._save_m2m()  # type: ignore[misc]
+
+    async def _asave_m2m(self) -> None:
+        with self._without_kept():
+            await super()._asave_m2m()  # type: ignore[misc]
+
+    def _clean_instance(self) -> None:
+        """Fill the instance and run its ``full_clean()``, for both ``_post_clean()`` and ``_apost_clean()``.
+
+        Reordered copy of Django's ``ModelForm._post_clean()``: ``construct_instance()`` runs BEFORE
+        ``_get_validation_exclusions()`` so the latter can consult ``instance.get_dirty_fields()`` on the post-form
+        state.
+        """
         opts = self._meta
+        kept = self._kept_fields()
         try:
             self.instance = construct_instance(self, self.instance, opts.fields, self._dirty_construct_exclude())  # type: ignore[arg-type]
+            self._assign_stored(kept)
         except ValidationError as e:
             self._update_errors(e)
 
@@ -431,10 +622,14 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
         checks = getattr(self, "_foreign_key_checks", None)
         try:
             with checks.serving(self.instance) if checks else nullcontext():
-                self.instance.full_clean(exclude=exclude, validate_unique=False, validate_constraints=False)
+                if kept and not self._trusts_stored:
+                    self._check_stored(kept - exclude)
+                self.instance.full_clean(exclude=exclude | kept, validate_unique=False, validate_constraints=False)
         except ValidationError as e:
             self._update_errors(e)
 
+    def _post_clean(self) -> None:
+        self._clean_instance()
         # A FormworkBaseModelFormSet runs every child's against-the-database
         # uniqueness and constraint checks once, in a batched pass on the formset
         # (see django_formwork.formsets). When so instructed, skip both here and
@@ -448,27 +643,7 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
                 self.validate_constraints()
 
     async def _apost_clean(self) -> None:
-        # Same reorder as _post_clean(), async variant.
-        opts = self._meta
-        try:
-            self.instance = construct_instance(self, self.instance, opts.fields, self._dirty_construct_exclude())  # type: ignore[arg-type]
-        except ValidationError as e:
-            self._update_errors(e)
-
-        exclude = self._get_validation_exclusions()
-        for name, field in self.fields.items():
-            if isinstance(field, InlineForeignKeyField):
-                exclude.add(name)
-
-        try:
-            await sync_to_async(self.instance.full_clean)(
-                exclude=exclude,
-                validate_unique=False,
-                validate_constraints=False,
-            )
-        except ValidationError as e:
-            self._update_errors(e)
-
+        await sync_to_async(self._clean_instance)()
         # See _post_clean(): the formset batches the uniqueness and constraint
         # checks; skip both here and record that we deferred when instructed.
         if getattr(self, "_defer_unique_to_formset", False):
@@ -670,6 +845,11 @@ class FormworkModelForm(
     (``unique_together``, multi-field ``UniqueConstraint``, ``unique_for_*``)
     with a changed field stays validated, so the compound check still runs.
     Requires the bound model to inherit :class:`~django_formwork.FormworkModel`.
+
+    ``Meta.unchanged_cells`` is for the rows of a formset, whose post leaves
+    out the cells the user did not change: ``"validate"`` rejects a stored
+    value that no longer passes the field's own checks, ``"trust"`` keeps it.
+    The default comes from the ``FORMWORK_UNCHANGED_CELLS`` setting.
 
     ``Meta.error_display``, ``Meta.help_display`` and ``Meta.mandatory`` work
     as on :class:`FormworkForm`.

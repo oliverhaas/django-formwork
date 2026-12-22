@@ -96,9 +96,9 @@ search exists in every worker before the first request. A single
 `ImproperlyConfigured` for a widget without `search_decorator`: pass an auth
 decorator such as `login_required`, or `None` for a public endpoint. A bad `Meta`
 option fails the same way, when Python creates the class: an `error_display` or
-`help_display` other than `"auto"`, `"inline"` or `"tooltip"`, a `mandatory` that is a string or
-names a field the form lacks, and `validate_dirty_only` on a model without
-`get_dirty_fields()`. See
+`help_display` other than `"auto"`, `"inline"` or `"tooltip"`, an `unchanged_cells` other than
+`"validate"` or `"trust"`, a `mandatory` that is a string or names a field the form
+lacks, and `validate_dirty_only` on a model without `get_dirty_fields()`. See
 [Views](views.md#server-side-search) for the endpoint and the
 [quickstart](../getting-started/quickstart.md#server-side-search) for a worked
 example.
@@ -274,6 +274,20 @@ where it covers the field-level skips.
 
 The [cookbook](../cookbook.md#step-6-skip-validation-for-unchanged-fields)
 walks through a legacy-data example.
+
+## unchanged_cells
+
+`Meta.unchanged_cells` is for the form of an [editable table](formsets.md#editable-tables),
+where a changed row posts only its changed cells. It decides what happens to a stored
+value that the user did not change and that no longer passes the field's own validation:
+
+- `"validate"`, the default, shows an error on the cell.
+- `"trust"` keeps the value.
+
+The setting `FORMWORK_UNCHANGED_CELLS` changes the default. Both values run
+`clean_<field>()`, `clean()` and the uniqueness and constraint checks for the unchanged
+cells, which `validate_dirty_only` skips. With `validate_dirty_only` on, `unchanged_cells`
+has no effect. See [Unchanged cells](formsets.md#unchanged-cells).
 
 ## Changed-field highlight
 

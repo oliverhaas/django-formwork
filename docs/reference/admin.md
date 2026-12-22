@@ -639,6 +639,13 @@ The other rows still save, and a warning says how many did not. The first kind t
 its stored values as text, and the second goes from the list. A save never adds a record: a
 post with new rows gets a 400, as in Django's admin.
 
+Save also validates the other cells of a changed row. A cell whose stored value is no
+longer valid, such as a relation to an archived row, shows an error that names the value,
+and the row saves once the user picks another one. To keep such values, set
+`unchanged_cells = "trust"` on the `Meta` of the `form` of the `ModelAdmin` or of a
+tabular inline, or `FORMWORK_UNCHANGED_CELLS = "trust"` in the settings for the whole
+project (see [Unchanged cells](formsets.md#unchanged-cells)).
+
 While cells have unsaved changes:
 
 - the actions wait, and their buttons are disabled until the changes are saved.

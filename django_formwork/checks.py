@@ -1,4 +1,4 @@
-"""System checks for the settings that formwork's renderer and search endpoint need."""
+"""System checks for the settings of formwork and those that its renderer and search endpoint need."""
 
 from __future__ import annotations
 
@@ -7,8 +7,10 @@ from typing import TYPE_CHECKING, Any
 from django.apps import apps
 from django.conf import settings
 from django.core.checks import Error, Tags, register
+from django.core.exceptions import ImproperlyConfigured
 from django.urls import NoReverseMatch, reverse
 
+from django_formwork.forms import unchanged_cells_setting
 from django_formwork.search import _registry
 
 if TYPE_CHECKING:
@@ -48,3 +50,13 @@ def check_forms_app(app_configs: Sequence[AppConfig] | None, **kwargs: Any) -> l
             id="django_formwork.E002",
         ),
     ]
+
+
+@register
+def check_unchanged_cells(app_configs: Sequence[AppConfig] | None, **kwargs: Any) -> list[Error]:  # noqa: ARG001
+    """A wrong value would fail only when somebody saves a table."""
+    try:
+        unchanged_cells_setting()
+    except ImproperlyConfigured as e:
+        return [Error(str(e), id="django_formwork.E003")]
+    return []

@@ -45,7 +45,7 @@ from django_formwork.admin.helpers import FIRST_OBJECTS
 from django_formwork.admin.info import describe_fields, describe_search, describe_table
 from django_formwork.admin.models import HistoryEntry
 from django_formwork.admin.widgets import RELATION_SEARCH_KEY, AdminDateWidget
-from django_formwork.forms import FormworkModelForm
+from django_formwork.forms import UNCHANGED_INPUT_NAME, FormworkModelForm
 from django_formwork.formsets import FormworkBaseInlineFormSet, FormworkBaseModelFormSet
 from django_formwork.pagination import page_links
 from django_formwork.search import SEARCH_PAGE_SIZE
@@ -1629,6 +1629,71 @@ def test_list_editable_error_marks_its_cell(admin_client, catalog):
     assert [cell.find("input")["name"] for cell in soup.select("#changelist-table td[data-invalid]")] == [
         "form-0-quantity",
     ]
+
+
+def _trust_stored_values(form, by, settings):
+    if by == "setting":
+        settings.FORMWORK_UNCHANGED_CELLS = "trust"
+        return form
+    return type("TrustingForm", (form,), {"Meta": type("Meta", (), {"unchanged_cells": "trust"})})
+
+
+@pytest.mark.parametrize("trusted_by", ["form", "setting"])
+def test_list_editable_names_a_stored_value_that_is_no_longer_valid_until_the_admin_trusts_it(
+    admin_client, catalog, monkeypatch, settings, trusted_by
+):
+    class OfficeForm(FormworkModelForm):
+        category = forms.ModelChoiceField(Category.objects.exclude(slug="kitchen"))
+
+    model_admin = site.get_model_admin(Item)
+    monkeypatch.setattr(model_admin, "form", OfficeForm)
+    monkeypatch.setattr(model_admin, "list_editable", ["category", "quantity"])
+    data = {
+        **management("form", 1, 1),
+        "form-0-id": catalog.alpha.pk,
+        "form-0-quantity": "7",
+        f"form-0-{UNCHANGED_INPUT_NAME}": "category",
+        "_save": "1",
+    }
+
+    response = admin_client.post(url(Item, "changelist"), data)
+    (cell,) = BeautifulSoup(response.content, "html.parser").select("#changelist-table td[data-invalid]")
+    assert cell["data-field"] == "category"
+    assert "The stored value “Kitchen” is no longer valid. Select a valid choice." in cell.get_text()
+
+    monkeypatch.setattr(model_admin, "form", _trust_stored_values(OfficeForm, trusted_by, settings))
+    assert admin_client.post(url(Item, "changelist"), data).status_code == 302
+    catalog.alpha.refresh_from_db()
+    assert (catalog.alpha.category, catalog.alpha.quantity) == (catalog.kitchen, 7)
+
+
+@pytest.mark.parametrize("trusted_by", ["form", "setting"])
+def test_an_inline_names_a_stored_value_that_is_no_longer_valid_until_the_inline_trusts_it(
+    admin_client, catalog, monkeypatch, settings, trusted_by
+):
+    class LegForm(FormworkModelForm):
+        name = forms.ChoiceField(choices=[("Leg", "Leg")])
+
+    monkeypatch.setattr(PartInline, "form", LegForm)
+    data = item_data(
+        catalog.kitchen,
+        **management("parts", total=1, initial=1),
+        **{
+            "parts-0-id": catalog.lid.pk,
+            "parts-0-item": catalog.alpha.pk,
+            "parts-0-quantity": "5",
+            f"parts-0-{UNCHANGED_INPUT_NAME}": "name",
+        },
+    )
+
+    response = admin_client.post(url(Item, "change", catalog.alpha.pk), data)
+    cell = BeautifulSoup(response.content, "html.parser").select_one("#parts-group td[data-field=name]")
+    assert "The stored value “Lid” is no longer valid. Select a valid choice." in cell.get_text()
+
+    monkeypatch.setattr(PartInline, "form", _trust_stored_values(LegForm, trusted_by, settings))
+    assert admin_client.post(url(Item, "change", catalog.alpha.pk), data).status_code == 302
+    catalog.lid.refresh_from_db()
+    assert (catalog.lid.name, catalog.lid.quantity) == ("Lid", 5)
 
 
 def test_list_editable_cell_control_is_described_by_its_help_and_its_error(admin_client, catalog, monkeypatch):

@@ -144,7 +144,8 @@ def task_edit_all(request):
   changed, and new and deleted rows. A saved row that the post leaves out is
   neither validated nor saved. A changed row posts only its changed cells and names
   the others as unchanged. Those keep the value stored when the form saves, so a
-  change that someone else saved after the page loaded stays. A field that is not
+  change that someone else saved after the page loaded stays. The form cleans them
+  with the changed ones, see [Unchanged cells](#unchanged-cells). A field that is not
   a model field, and every field of a new row, always posts its value. After a
   failed save, the rows the post left out show their stored values. A formset
   with `can_order` posts every row, and without JavaScript the table posts every
@@ -185,6 +186,39 @@ and its first and last columns take the card's padding.
 
 The rows need `tables.js`. `{% formwork_js %}` loads it, and so does
 `{{ formset.media }}` after `{% formwork_core_js %}`.
+
+### Unchanged cells
+
+A cell that a changed row leaves out behaves like a disabled field in Django: its stored
+value goes through the field's validation and `clean_<field>()`, and `cleaned_data` holds
+what a full post of the row gives, such as the related object of a foreign key. When
+`clean_<field>()` or `clean()` changes the value, the save writes the new one. Otherwise
+the save does not touch the field.
+
+A stored value can fail that validation, for example when the owner of a task has left
+the field's queryset since. The cell then shows an error, and the row saves once the user
+picks a valid value:
+
+> The stored value “Ada” is no longer valid. Select a valid choice. That choice is not one
+> of the available choices.
+
+`Meta.unchanged_cells = "trust"` on the form accepts such a value and keeps it:
+
+```python
+class TaskRowForm(FormworkModelForm):
+    class Meta:
+        model = Task
+        fields = ["title", "owner", "due_date"]
+        unchanged_cells = "trust"  # the default is "validate"
+```
+
+`"trust"` covers the checks of the form field and of the model field: type, choices,
+queryset and validators. `clean_<field>()`, `clean()`, uniqueness and constraints can
+still reject the row, as the change in another cell can break them.
+
+`FORMWORK_UNCHANGED_CELLS = "trust"` in the settings changes the default for every form
+whose `Meta` does not set the option. Only a formwork formset reads which cells a row
+leaves out, so the option has no effect on a form outside one.
 
 ### Saving row by row
 

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import pytest
+from asgiref.sync import sync_to_async
 from django import forms
 from django.core.exceptions import ValidationError
 from django.test import override_settings
 from e2e.models import BasicFormData, City, DirtyTrackedData, Region
 
-from django_formwork import DisplayField
-from django_formwork.forms import FormworkForm, FormworkModelForm
+from django_formwork import DisplayField, formwork_modelformset_factory
+from django_formwork.forms import UNCHANGED_INPUT_NAME, FormworkForm, FormworkModelForm
 
 pytestmark = pytest.mark.django_db
 
@@ -313,6 +314,63 @@ class TestAsyncModelFormRelational:
         )
         assert await form.ais_valid() is True, form.errors
         assert form.cleaned_data["region"] == south
+
+
+class SouthOnlyRowForm(CityModelForm):
+    region = forms.ModelChoiceField(Region.objects.filter(name="South"))
+
+
+class TrustingRowForm(SouthOnlyRowForm):
+    class Meta(CityModelForm.Meta):
+        unchanged_cells = "trust"
+
+    def clean_region(self):
+        self.cleaned_data["name"] += f", {self.cleaned_data['region'].name}"
+        return self.cleaned_data["region"]
+
+
+class MovingRowForm(CityModelForm):
+    def clean_region(self):
+        return Region.objects.filter(name="South").first()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("form_cls", "errors", "stored"),
+    [
+        (CityModelForm, [], ("Leeds", "North")),
+        (SouthOnlyRowForm, ["region"], ("York", "North")),
+        (TrustingRowForm, [], ("Leeds, North", "North")),
+        (MovingRowForm, [], ("Leeds", "South")),
+    ],
+)
+async def test_a_row_cleans_its_unchanged_cells_the_same_way_in_ais_valid(form_cls, errors, stored):
+    north = await Region.objects.acreate(name="North")
+    await Region.objects.acreate(name="South")
+    city = await City.objects.acreate(name="York", region=north)
+    formset_cls = formwork_modelformset_factory(City, form=form_cls, extra=0)
+    data = {
+        "form-TOTAL_FORMS": "1",
+        "form-INITIAL_FORMS": "1",
+        "form-0-id": city.pk,
+        "form-0-name": "Leeds",
+        f"form-0-{UNCHANGED_INPUT_NAME}": "region",
+    }
+    rows = [
+        await sync_to_async(lambda: formset_cls(data, queryset=City.objects.filter(pk=city.pk)).forms[0])()
+        for _ in range(2)
+    ]
+
+    assert await sync_to_async(rows[0].is_valid)() is await rows[1].ais_valid()
+
+    assert list(rows[1].errors) == errors
+    assert rows[0].errors.get_json_data() == rows[1].errors.get_json_data()
+    assert rows[0].cleaned_data == rows[1].cleaned_data
+    if not errors:
+        assert rows[1].cleaned_data["region"].name == stored[1]
+        await rows[1].asave()
+    saved = await City.objects.select_related("region").aget(pk=city.pk)
+    assert (saved.name, saved.region.name) == stored
 
 
 # ---------------------------------------------------------------------------
