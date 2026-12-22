@@ -18,12 +18,17 @@
   superusers included. The default export of a user model now leaves out the
   `password` field, in `UserAdmin` and in a plain `ModelAdmin`. A project that
   needs the hashes names `password` in `export_fields`. Exports that ran in the
-  background keep their files, so delete the old ones of a user model:
-  `ExportJob.delete()` removes the row and its file.
+  background keep their files, so delete the old ones of a user model. Call
+  `delete()` on each `ExportJob`, which removes its file too. The `delete()` of a
+  queryset leaves the files in the storage.
 - Staff who can view a custom user model in a plain `ModelAdmin`, or the history
   list of a user model that django-pghistory tracks, could work out a password
   hash with lookups such as `?password__startswith=pbkdf2`. Both lists now refuse
-  such a lookup with a 400 response, as the list of `UserAdmin` does.
+  such a lookup with a 400 response, as the list of `UserAdmin` does. So do a list
+  whose `list_filter` reaches the hash through a relation, and the list of a
+  user's pghistory event model, whose default export leaves the hash out as well.
+  A `SimpleListFilter` on a user model with `parameter_name = "password"` needs
+  another name, because the list refuses that one too.
 - A user model's `password` in `list_display`, and the old value in the preview of
   an import that changes it, showed the whole hash. Both now show the masked
   summary that Django's admin shows.

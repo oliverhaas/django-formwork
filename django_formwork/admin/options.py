@@ -820,8 +820,18 @@ class ModelAdmin(BaseModelAdmin):
 
     def _reads_password_hash(self, lookup: str) -> bool:
         """Whether a lookup is on a user's password hash, which it could read out one character at a time."""
-        name = lookup.partition(LOOKUP_SEP)[0]
-        return any(field.name == name and is_password_hash(field) for field in self.opts.concrete_fields)
+        opts = self.opts
+        for name in lookup.split(LOOKUP_SEP):
+            try:
+                field = opts.pk if name == "pk" else opts.get_field(name)
+            except FieldDoesNotExist:
+                return False
+            if is_password_hash(field):
+                return True
+            if not field.is_relation or field.related_model is None:
+                return False
+            opts = field.related_model._meta
+        return False
 
     def lookup_allowed(self, lookup: str, value: str, request: HttpRequest) -> bool:
         """Django's check of a lookup in the changelist URL; a ``Filter`` in ``list_filter`` allows its field path."""

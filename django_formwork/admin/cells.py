@@ -83,13 +83,17 @@ def cell_for_value(value: object, empty: str, *, boolean: bool = False) -> Cell:
 
 
 def is_password_hash(field: Any) -> bool:
-    """The password of a user model, by the rule of Django's ``display_for_field()``, which masks it."""
+    """The password of a user model, by the rule of Django's ``display_for_field()``, which masks it.
+
+    A pghistory event model copies the column, so its field counts as the tracked model's.
+    """
     if field.name != "password":
         return False
     from django.contrib.auth import get_user_model
     from django.contrib.auth.base_user import AbstractBaseUser
 
-    return issubclass(field.model, AbstractBaseUser) or issubclass(get_user_model(), field.model)
+    model = getattr(field.model, "pgh_tracked_model", None) or field.model
+    return issubclass(model, AbstractBaseUser) or issubclass(get_user_model(), model)
 
 
 def cell_for_field(

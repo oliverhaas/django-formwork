@@ -9,6 +9,7 @@ from decimal import Decimal
 import pytest
 from admin_app.models import Category, Item, Part, Tag
 from bs4 import BeautifulSoup
+from django.contrib.admin import EmptyFieldListFilter
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import Permission, User
 from django.contrib.contenttypes.models import ContentType
@@ -246,6 +247,33 @@ def test_custom_user_model_keeps_the_password_hash_out_of_the_export_and_the_loo
 
     assert model_admin.get_export_fields(request) == ["id", "last_login", "email", "password_changed_at"]
     assert not model_admin.lookup_allowed("password__startswith", "pbkdf2", request)
+
+
+@isolate_apps("admin_app")
+def test_event_model_of_a_user_keeps_the_password_hash_out_of_the_export_and_the_lookups(rf):
+    class UserEvent(models.Model):  # noqa: DJ008
+        pgh_tracked_model = User  # as pghistory sets it on an event model
+
+        username = models.CharField(max_length=150)
+        password = models.CharField(max_length=128)
+
+        class Meta:
+            app_label = "admin_app"
+
+    model_admin = ModelAdmin(UserEvent, site)
+
+    assert model_admin.get_export_fields(rf.get("/")) == ["id", "username"]
+    assert not model_admin.lookup_allowed("password__startswith", "pbkdf2", rf.get("/"))
+
+
+def test_relation_filter_on_the_password_hash_allows_no_lookup_on_it(rf, monkeypatch):
+    model_admin = ModelAdmin(ExportJob, site)
+    monkeypatch.setattr(
+        model_admin, "list_filter", [("user__password", EmptyFieldListFilter), ("user__email", EmptyFieldListFilter)]
+    )
+
+    assert model_admin.lookup_allowed("user__email__startswith", "a", rf.get("/"))
+    assert not model_admin.lookup_allowed("user__password__startswith", "pbkdf2", rf.get("/"))
 
 
 def test_export_menu_offers_the_formats_and_keeps_the_filters(admin_client, items):
