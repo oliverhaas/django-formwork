@@ -753,6 +753,46 @@ def test_a_list_save_that_failed_saves_after_the_fix(admin_page, live_server, ki
     assert admin_page.errors == []
 
 
+def test_an_edit_of_a_row_that_got_locked_or_left_the_list_does_not_stay_on_the_page(
+    admin_page, live_server, kitchen, monkeypatch
+):
+    """Both happen while the list is open. The locked row keeps its height, and the selection follows the rows."""
+    mug, toaster, kettle = (
+        Item.objects.create(name=name, category=kitchen, quantity=3) for name in ("Mug", "Toaster", "Kettle")
+    )
+    allowed = lambda request, obj=None: obj != toaster  # noqa: E731
+    admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
+    row = {item: admin_page.locator(f"#changelist-table tr[data-pk='{item.pk}']") for item in (kettle, toaster, mug)}
+    count = admin_page.locator("[data-change-count]")
+    selected = admin_page.locator("#changelist-actions [x-text=count]").first
+    height = row[toaster].bounding_box()["height"]
+    for item, quantity in ((kettle, "4"), (toaster, "5"), (mug, "6")):
+        row[item].locator("[data-editable] input").fill(quantity)
+    row[mug].locator("input[data-index]").check()
+    expect(count).to_have_text("3")
+    monkeypatch.setattr(site.get_model_admin(Item), "has_change_permission", allowed)
+    Item.objects.filter(pk=mug.pk).delete()
+
+    row[mug].locator("[data-editable] input").press("Enter")
+
+    toasts = admin_page.locator("#formwork-admin-toasts")
+    expect(toasts).to_contain_text("1 item was not saved: you may not change it.")
+    expect(toasts).to_contain_text("1 item was not saved: it is no longer in this list.")
+    expect(toasts).to_contain_text("1 item was changed successfully.")
+    expect(row[mug]).to_have_count(0)
+    expect(row[toaster].locator("td[data-field=quantity]")).to_have_text("3")
+    expect(row[toaster].locator("td[data-field=quantity] input")).to_have_count(0)
+    expect(row[kettle].locator("[data-editable] input")).to_have_value("4")
+    assert row[toaster].bounding_box()["height"] == height
+    expect(count).to_have_text("0")
+    expect(admin_page.locator("[data-save]")).to_be_disabled()
+    expect(selected).to_have_text("0")
+    admin_page.locator("#changelist-table thead input[type=checkbox]").check()
+    expect(selected).to_have_text("2")
+    assert dict(Item.objects.values_list("name", "quantity")) == {"Kettle": 4, "Toaster": 3}
+    assert admin_page.errors == []
+
+
 def test_a_list_cell_error_shows_in_a_tooltip_and_keeps_the_row_height(admin_page, live_server, kitchen):
     Item.objects.create(name="Kettle", category=kitchen, quantity=3)
     admin_page.goto(f"{live_server.url}/admin/admin_app/item/")

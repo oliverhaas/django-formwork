@@ -28,11 +28,11 @@
     </td>
     {%- endif %}
     {% for bf in cells %}
-    {# A field that posts nothing, a DisplayField or a disabled field, shows its value. A boxed field sets its
-       value in from the cell's edge, as its header does. #}
+    {# A field that posts nothing, a DisplayField or a disabled field, shows its value. In a column of boxed
+       fields the value is set in from the cell's edge, as the header is, also in a row without a field. #}
     {% set editable = not bf.field.disabled %}
     {% set column = columns[loop.index0] %}
-    <td class="{{ "min-w-48" if column.wrap else "whitespace-nowrap" }}{{ " text-right" if column.numeric }}" data-field="{{ bf.name }}"{% if editable %} data-editable{% if bf.field.widget.input_type not in ("checkbox", "radio") %} data-indent{% endif %} data-formwork-field{% if form.is_bound and bf.name in form.changed_data %} data-formwork-changed{% if bf.initial_checked %} data-formwork-initial="{{ bf.initial_checked }}"{% endif %}{% endif %}{% if bf.errors %} data-invalid{% endif %}{% endif %}>
+    <td class="{{ "min-w-48" if column.wrap else "whitespace-nowrap" }}{{ " text-right" if column.numeric }}" data-field="{{ bf.name }}"{% if column.indent %} data-indent{% endif %}{% if editable %} data-editable data-formwork-field{% if form.is_bound and bf.name in form.changed_data %} data-formwork-changed{% if bf.initial_checked %} data-formwork-initial="{{ bf.initial_checked }}"{% endif %}{% endif %}{% if bf.errors %} data-invalid{% endif %}{% endif %}>
       {% if loop.first %}{{ hidden }}{% endif %}
       {% if editable %}{% call(bf) bf.table_cell() %}
       {# The cell has no <label>, so the field's label names the widget. #}

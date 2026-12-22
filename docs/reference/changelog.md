@@ -42,6 +42,17 @@
   site, such as django-allauth: `LookupError: No installed app with label
   'admin'`. The project now starts, and such an app gets no admin pages, as
   Django's own apps get none (#142).
+- In an admin list with `list_editable`, a user could change a row for which
+  `has_change_permission(request, obj)` is `False`: the row had fields, and a
+  save stored them. Such a row now shows its values as text, and a save skips
+  it, saves the other rows and warns how many it did not save.
+- A save of an admin list with `list_editable` created a second record when the
+  row had left the admin's `get_queryset()` while the list was open, for example
+  because someone else archived it, or failed with a server error when the model
+  has other required fields. A forged post could also add records without the
+  add permission. A save now skips a row that is no longer in the list, saves
+  the others and warns how many it did not save. A post that adds rows gets a
+  400.
 
 ## 0.2.0 (2026-12-15)
 

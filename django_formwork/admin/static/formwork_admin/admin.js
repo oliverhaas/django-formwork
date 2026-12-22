@@ -271,7 +271,11 @@ document.addEventListener("alpine:init", () => {
       };
       focusError();
       this.$root.addEventListener("htmx:after:swap", (event) => {
-        if (event.target.id === "changelist-form") focusError();
+        if (event.target.id !== "changelist-form") return;
+        focusError();
+        // A save takes the rows that are no longer in the list off the page.
+        this.readRows();
+        this.selected = this.selected.filter((pk) => this.pks.includes(pk));
       });
       // formwork may have counted before Alpine started.
       this.changes = this.$root.querySelectorAll("#changelist-form .formwork-dirty").length;
@@ -306,9 +310,11 @@ document.addEventListener("alpine:init", () => {
       this.across = false;
       this.last = null;
       this.total = Number(list.dataset.total);
-      this.$nextTick(() => {
-        this.pks = [...list.querySelectorAll("input[data-index]")].map((box) => box.value);
-      });
+      this.$nextTick(() => this.readRows());
+    },
+
+    readRows() {
+      this.pks = [...this.$root.querySelectorAll("#changelist-table input[data-index]")].map((box) => box.value);
     },
 
     get count() {
@@ -330,17 +336,17 @@ document.addEventListener("alpine:init", () => {
 
     // Shift-click checks or unchecks every row between the last click and this one.
     range(event) {
-      const index = Number(event.target.dataset.index);
+      const pk = event.target.value;
       const checked = event.target.checked;
-      if (event.shiftKey && this.last !== null && this.last !== index) {
-        const [start, end] = this.last < index ? [this.last, index] : [index, this.last];
+      const [start, end] = [this.pks.indexOf(this.last), this.pks.indexOf(pk)].sort((a, b) => a - b);
+      if (event.shiftKey && start !== -1 && start !== end) {
         const span = new Set(this.pks.slice(start, end + 1));
         this.$nextTick(() => {
           const rest = this.selected.filter((pk) => !span.has(pk));
           this.selected = checked ? [...rest, ...span] : rest;
         });
       }
-      this.last = index;
+      this.last = pk;
       this.across = false;
     },
 

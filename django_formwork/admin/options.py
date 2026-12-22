@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import io
 import json
+from contextlib import suppress
 from functools import cached_property, partial, update_wrapper
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, ClassVar, cast
@@ -56,7 +57,7 @@ from django.utils.translation import ngettext
 
 from django_formwork.admin import exports, formats, history, imports
 from django_formwork.admin.cells import badge_color, is_password_hash, list_cell
-from django_formwork.admin.changelist import ERROR_FLAG, PRESERVED_FILTERS_VAR, ChangeList
+from django_formwork.admin.changelist import ERROR_FLAG, PRESERVED_FILTERS_VAR, ChangeList, row_number
 from django_formwork.admin.filters import build_filterset, list_filter_path
 from django_formwork.admin.helpers import (
     FIRST_OBJECTS,
@@ -1768,17 +1769,21 @@ class ModelAdmin(BaseModelAdmin):
                 # The post holds the changed rows alone, and the save reads no other row.
                 edited = {*self._get_edited_object_pks(request, FormSet.get_default_prefix())}
                 formset = FormSet(request.POST, request.FILES, queryset=cl.root_queryset.filter(pk__in=edited))
+                if any(form.has_changed() for form in formset.extra_forms):
+                    msg = "list_editable does not allow adding."
+                    raise BadRequest(msg)
+                locked, gone = self._drop_unsavable_rows(request, formset)
+                self._message_unsaved(request, len(locked), len(gone))
                 if formset.is_valid():
-                    # The form number of each saved row, which is its place on the page.
                     saved: dict[Any, int] = {}
                     with transaction.atomic(using=router.db_for_write(self.model)):
-                        for number, form in enumerate(formset.forms):
+                        for form in formset.forms:
                             if form.has_changed():
                                 obj = self.save_form(request, form, change=True)
                                 self.save_model(request, obj, form, change=True)
                                 self.save_related(request, form, formsets=[], change=True)
                                 self.log_change(request, obj, self.construct_change_message(request, form, []))
-                                saved[obj.pk] = number
+                                saved[obj.pk] = row_number(form)
                     if saved:
                         name = model_ngettext(self.opts, len(saved))
                         msg = ngettext(
@@ -1788,7 +1793,7 @@ class ModelAdmin(BaseModelAdmin):
                         )
                         self.message_user(request, msg % {"count": len(saved), "name": name}, messages.SUCCESS)
                     if request.headers.get("HX-Request") == "true":
-                        return self._saved_rows(request, cl, FormSet, saved, actions)
+                        return self._saved_rows(request, cl, FormSet, saved, locked, gone, actions)
                     return HttpResponseRedirect(request.get_full_path())
                 # A failed save shows the page with its errors. The rows the post leaves out keep their places,
                 # so the formset reads them in the page's order.
@@ -1796,6 +1801,7 @@ class ModelAdmin(BaseModelAdmin):
                 formset = FormSet(request.POST, request.FILES, queryset=rows.order_by(*cl.ordering))
             else:
                 formset = FormSet(queryset=cast("models.QuerySet[Any]", cl.page.object_list))
+            self._drop_unsavable_rows(request, formset)
             share_choices(formset, share=self.share_choices)
             if self.list_editable_stubs:
                 stub_formset(formset, self._cell_url, share=self.share_choices)
@@ -1845,17 +1851,23 @@ class ModelAdmin(BaseModelAdmin):
         cl: ChangeList,
         FormSet: type[BaseModelFormSet[Any, Any]],  # noqa: N803
         saved: dict[Any, int],
+        locked: dict[Any, int],
+        gone: list[int],
         actions: list[dict[str, Any]],
     ) -> HttpResponse:
         """The answer to a list save through htmx: the saved rows, each morphing into its row of the page.
 
         The page's other rows stay as they are, and a saved row keeps its place until the page loads again.
+        An edit that was not saved must not stay on the page as if it were: a locked row comes back with its
+        stored values, and a row that is no longer in the list goes.
         The page posts its layout, the columns that wrap and the details column, which the rows keep."""
-        queryset = self.get_changelist_queryset(request, cl.root_queryset.filter(pk__in=saved)).order_by("pk")
+        numbers = saved | locked
+        queryset = self.get_changelist_queryset(request, cl.root_queryset.filter(pk__in=numbers)).order_by("pk")
         objs = cl.prepare(list(queryset))
         formset = FormSet(queryset=queryset)
         for form in formset.forms:
-            form.prefix = formset.add_prefix(saved[form.instance.pk])
+            form.prefix = formset.add_prefix(numbers[form.instance.pk])
+        self._drop_unsavable_rows(request, formset)
         share_choices(formset, share=self.share_choices)
         if self.list_editable_stubs:
             stub_formset(formset, self._cell_url, share=self.share_choices)
@@ -1866,12 +1878,14 @@ class ModelAdmin(BaseModelAdmin):
         cl.wrapping = set(request.POST.getlist("_wrap"))
         cl.expandable = "_expandable" in request.POST
         details = cl.details_of(objs) if cl.expandable else [None] * len(objs)
+        editable = {form.instance.pk: form for form in formset.forms}
         rows = [
-            cl.row(saved[obj.pk], obj, form, html) for obj, form, html in zip(objs, formset.forms, details, strict=True)
+            cl.row(numbers[obj.pk], obj, editable.get(obj.pk), html) for obj, html in zip(objs, details, strict=True)
         ]
         context = {
             "cl": cl,
             "rows": rows,
+            "gone": gone,
             "select": ACTION_CHECKBOX_NAME if actions else "",
             "messages": messages.get_messages(request),
         }
@@ -1881,14 +1895,58 @@ class ModelAdmin(BaseModelAdmin):
             response["HX-Trigger"] = "formwork-admin:saved"
         return response
 
-    def _get_edited_object_pks(self, request: HttpRequest, prefix: str) -> list[str]:
-        pk_name = self.opts.pk.name
-        start, end = f"{prefix}-", f"-{pk_name}"
-        return [
-            cast("str", value)
-            for key, value in request.POST.items()
-            if key.startswith(start) and key.endswith(end) and key[len(start) : -len(end)].isdigit()
-        ]
+    def _drop_unsavable_rows(
+        self, request: HttpRequest, formset: BaseModelFormSet[Any, Any]
+    ) -> tuple[dict[Any, int], list[int]]:
+        """Take the forms of the rows the user may not save out of ``formset``, before it validates.
+
+        Validation writes the posted values to the object, and the permission is about the stored one. A row
+        without a form shows its values as text. Returns the numbers of the rows that posted an edit: by primary
+        key those the user may not change, then those that are not in the list."""
+        locked: dict[Any, int] = {}
+        gone: list[int] = []
+        kept = []
+        for form in formset.forms:
+            obj = form.instance
+            if obj._state.adding:
+                # The posted row is not in the queryset. A page posts the rows with an edit alone.
+                if form.add_prefix(self.opts.pk.name) in form.data:
+                    gone.append(row_number(form))
+            elif self.has_change_permission(request, obj):
+                kept.append(form)
+            elif form.is_bound and form.has_changed():
+                locked[obj.pk] = row_number(form)
+        formset.forms = kept
+        return locked, gone
+
+    def _message_unsaved(self, request: HttpRequest, locked: int, gone: int) -> None:
+        if locked:
+            msg = ngettext(
+                "%(count)s %(name)s was not saved: you may not change it.",
+                "%(count)s %(name)s were not saved: you may not change them.",
+                locked,
+            )
+            name = model_ngettext(self.opts, locked)
+            self.message_user(request, msg % {"count": locked, "name": name}, messages.WARNING)
+        if gone:
+            msg = ngettext(
+                "%(count)s %(name)s was not saved: it is no longer in this list.",
+                "%(count)s %(name)s were not saved: they are no longer in this list.",
+                gone,
+            )
+            name = model_ngettext(self.opts, gone)
+            self.message_user(request, msg % {"count": gone, "name": name}, messages.WARNING)
+
+    def _get_edited_object_pks(self, request: HttpRequest, prefix: str) -> list[Any]:
+        pk = self.opts.pk
+        start, end = f"{prefix}-", f"-{pk.name}"
+        pks = []
+        for key, value in request.POST.items():
+            if key.startswith(start) and key.endswith(end) and key[len(start) : -len(end)].isdigit():
+                # A value that is no primary key names no row.
+                with suppress(ValidationError):
+                    pks.append(pk.to_python(value))
+        return pks
 
     def add_view(
         self, request: HttpRequest, form_url: str = "", extra_context: dict[str, Any] | None = None

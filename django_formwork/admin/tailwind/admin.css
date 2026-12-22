@@ -65,8 +65,14 @@
   padding-block: 0.375rem;
 }
 
-#changelist-table td[data-editable] {
+#changelist-table td:is([data-editable], [data-indent]) {
   padding-block: 0.1875rem;
+}
+
+/* A row the user may not change is as high as its neighbors, whose cells hold a field of 2rem. */
+#changelist-table td[data-indent]:not([data-editable]) {
+  box-sizing: content-box;
+  height: 2rem;
 }
 
 /* A badge or a checkbox is as high as a line of the row's text. On the text's baseline it would reach
@@ -126,16 +132,19 @@
 
 /* A field in a box keeps its focus ring in its cell, where a pinned column next to it can't cover it.
    The cell's padding leaves room for the ring, so the column stays narrow. The header sets its label in
-   by that padding and the box's border and padding, so the label lines up with the value. */
+   by that padding and the box's border and padding, so the label lines up with the value. So does the
+   cell of a row the user may not change, which shows the value without a field. */
 td[data-indent] {
   padding-inline: 0.375rem;
 }
 
-th[data-indent]:not(.text-right) {
+th[data-indent]:not(.text-right),
+td[data-indent]:not([data-editable], .text-right) {
   padding-inline-start: calc(1.125rem + var(--border));
 }
 
-th[data-indent].text-right {
+th[data-indent].text-right,
+td[data-indent].text-right:not([data-editable]) {
   padding-inline-end: calc(1.125rem + var(--border));
 }
 

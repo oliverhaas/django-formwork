@@ -1698,6 +1698,254 @@ def test_list_editable_failed_save_keeps_every_change_marked(admin_client, catal
     assert [cell.find("input")["name"] for cell in marked] == ["form-0-quantity", "form-1-quantity"]
 
 
+def lock_items(monkeypatch, *locked):
+    """The user may change every item but ``locked``."""
+    allowed = lambda request, obj=None: obj not in locked  # noqa: E731
+    monkeypatch.setattr(site.get_model_admin(Item), "has_change_permission", allowed)
+
+
+@pytest.fixture(params=[True, False], ids=["stubs", "widgets"])
+def list_stubs(request, monkeypatch):
+    """The list edits a select too, which loads on its first use or renders with the page."""
+    monkeypatch.setattr(site.get_model_admin(Item), "list_editable", ["category", "quantity"])
+    monkeypatch.setattr(site.get_model_admin(Item), "list_editable_stubs", request.param)
+    return request.param
+
+
+def save_list(client, *rows, query="", htmx=False):
+    """Post an edit of the quantity of each of ``rows``, pairs of an object or a key and the value.
+
+    As formwork-core.js posts it: the category, which some of the lists edit too, is named as unchanged."""
+    data = management("form", len(rows), len(rows)) | {"_save": "1"}
+    for number, (row, value) in enumerate(rows):
+        data |= {
+            f"form-{number}-id": getattr(row, "pk", row),
+            f"form-{number}-quantity": value,
+            f"form-{number}-_formwork_unchanged": "category",
+        }
+    headers = {"HX-Request": "true"} if htmx else None
+    return client.post(url(Item, "changelist") + query, data, headers=headers)
+
+
+def sent_messages(response):
+    return [str(message) for message in response.wsgi_request._messages._queued_messages]
+
+
+def test_list_editable_row_the_user_may_not_change_shows_its_values_as_text(
+    admin_client, catalog, monkeypatch, list_stubs
+):
+    columns = ["category", "status", "quantity", "is_featured", "released"]
+    monkeypatch.setattr(site.get_model_admin(Item), "list_display", ["id", "name", *columns])
+    monkeypatch.setattr(site.get_model_admin(Item), "list_editable", columns)
+    lock_items(monkeypatch, catalog.beta)
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser")
+
+    alpha, beta = (
+        soup.select_one(f"#changelist-table tr[data-pk='{obj.pk}']") for obj in (catalog.alpha, catalog.beta)
+    )
+    cells = {cell["data-field"]: cell for cell in beta.select("td[data-field]")}
+    assert len(alpha.select("td[data-editable]")) == len(columns)
+    assert bool(alpha.select("[data-formwork-stub]")) == list_stubs
+    assert beta.select("[name^=form-], [data-formwork-stub], [data-editable], [data-formwork-field]") == []
+    assert [cells[name].get_text(strip=True) for name in ("category", "status", "quantity")] == [
+        "Office",
+        "Draft",
+        "50",
+    ]
+    # Each value stands in its column, set in as the values of the fields are.
+    assert [(cell["data-field"], cell["class"], cell.has_attr("data-indent")) for cell in cells.values()] == [
+        (cell["data-field"], cell["class"], cell.has_attr("data-indent")) for cell in alpha.select("td[data-field]")
+    ]
+
+
+def test_list_editable_without_a_row_the_user_may_change(admin_client, catalog, monkeypatch):
+    lock_items(monkeypatch, catalog.alpha, catalog.beta)
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser")
+    response = save_list(admin_client, (catalog.alpha, 7), (catalog.beta, 8))
+
+    assert len(soup.select("#changelist-table tr[data-pk]")) == 2
+    assert soup.select("#changelist-table [name$='-quantity']") == []
+    assert response.status_code == 302
+    assert set(Item.objects.values_list("quantity", flat=True)) == {0, 50}
+    assert sent_messages(response) == ["2 items were not saved: you may not change them."]
+
+
+@pytest.mark.usefixtures("list_stubs")
+def test_list_editable_save_skips_a_row_the_user_may_not_change(admin_client, catalog, monkeypatch):
+    """The value posted for the locked row is not valid, which must not keep the other row from saving."""
+    lock_items(monkeypatch, catalog.beta)
+
+    response = save_list(admin_client, (catalog.beta, -1), (catalog.alpha, 77))
+
+    assert response.status_code == 302
+    assert dict(Item.objects.values_list("name", "quantity")) == {"Alpha kettle": 77, "Beta lamp": 50}
+    assert list(HistoryEntry.objects.values_list("object_id", flat=True)) == [str(catalog.alpha.pk)]
+    assert sent_messages(response) == [
+        "1 item was not saved: you may not change it.",
+        "1 item was changed successfully.",
+    ]
+
+
+@pytest.mark.usefixtures("list_stubs")
+def test_list_editable_save_through_htmx_puts_the_stored_values_back_in_a_locked_row(
+    admin_client, catalog, monkeypatch
+):
+    lock_items(monkeypatch, catalog.beta)
+
+    response = save_list(admin_client, (catalog.beta, 9), (catalog.alpha, 77), htmx=True)
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    beta = soup.select_one("hx-partial[hx-target='#changelist-row-0']")
+    alpha = soup.select_one("hx-partial[hx-target='#changelist-row-1']")
+    assert beta.select_one("td[data-field=quantity]").get_text(strip=True) == "50"
+    assert beta.select("[name^=form-]") == []
+    assert alpha.select_one("[name='form-1-quantity']")["value"] == "77"
+    assert "1 item was not saved: you may not change it." in soup.select_one("#formwork-admin-toasts").get_text()
+    assert Item.objects.get(pk=catalog.beta.pk).quantity == 50
+
+
+def test_list_editable_save_with_locked_rows_alone_reports_no_success(admin_client, catalog, monkeypatch):
+    lock_items(monkeypatch, catalog.alpha, catalog.beta)
+
+    response = save_list(admin_client, (catalog.alpha, 7), (catalog.beta, 50), htmx=True)
+
+    toasts = BeautifulSoup(response.content, "html.parser").select_one("#formwork-admin-toasts").get_text()
+    # The row that posts its stored value had no edit.
+    assert "1 item was not saved: you may not change it." in toasts
+    assert "successfully" not in toasts
+    assert "HX-Trigger" not in response
+    assert set(Item.objects.values_list("quantity", flat=True)) == {0, 50}
+
+
+def test_list_editable_asks_for_the_permission_on_the_stored_row(admin_client, catalog, monkeypatch):
+    """A posted value can neither open a locked row nor keep its own row open."""
+    allowed = lambda request, obj=None: obj is None or obj.quantity < 10  # noqa: E731
+    monkeypatch.setattr(site.get_model_admin(Item), "has_change_permission", allowed)
+
+    response = save_list(admin_client, (catalog.alpha, 77), (catalog.beta, 5), htmx=True)
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert dict(Item.objects.values_list("name", "quantity")) == {"Alpha kettle": 77, "Beta lamp": 50}
+    assert [cell.get_text(strip=True) for cell in soup.select("td[data-field=quantity]")] == ["77", "50"]
+    assert soup.select("[name$='-quantity']") == []
+
+
+@pytest.mark.usefixtures("list_stubs")
+def test_list_editable_failed_save_shows_a_locked_row_as_text_and_leaves_out_a_vanished_one(
+    admin_client, catalog, monkeypatch
+):
+    gamma, delta = (Item.objects.create(name=name, category=catalog.office) for name in ("Gamma mug", "Delta pan"))
+    lock_items(monkeypatch, catalog.beta)
+    Item.objects.filter(pk=catalog.alpha.pk).delete()
+    rows = [(delta, 4), (gamma, -1), (catalog.beta, -2), (catalog.alpha, -3)]
+
+    response = save_list(admin_client, *rows)
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    beta = soup.select_one(f"#changelist-table tr[data-pk='{catalog.beta.pk}']")
+    assert response.status_code == 200
+    assert set(Item.objects.values_list("quantity", flat=True)) == {0, 50}
+    assert beta.select_one("td[data-field=quantity]").get_text(strip=True) == "50"
+    assert beta.select("[name^=form-], [data-formwork-stub], [data-invalid]") == []
+    assert [cell.find("input")["name"] for cell in soup.select("td[data-invalid]")] == ["form-1-quantity"]
+    assert "Please correct the error below." in soup.select_one("#changelist [role=alert]").get_text()
+    toasts = soup.select_one("#formwork-admin-toasts").get_text()
+    assert "1 item was not saved: you may not change it." in toasts
+    assert "1 item was not saved: it is no longer in this list." in toasts
+
+
+def test_list_editable_rows_carry_the_numbers_of_their_forms_after_a_row_vanished(admin_client, catalog, monkeypatch):
+    """The answer to the next save finds a row of the page by the number of its form."""
+    gamma, delta = (Item.objects.create(name=name, category=catalog.office) for name in ("Gamma mug", "Delta pan"))
+    lock_items(monkeypatch, catalog.beta)
+    Item.objects.filter(pk=delta.pk).delete()
+
+    response = save_list(admin_client, (delta, 4), (gamma, -1), (catalog.beta, 50), (catalog.alpha, 3))
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    ids = [body["id"] for body in soup.select("#changelist-table > tbody")]
+    fields = soup.select("#changelist-table [name$='-quantity']")
+    assert len(set(ids)) == 3
+    assert [(field.find_parent("tbody")["id"], field["name"]) for field in fields] == [
+        ("changelist-row-1", "form-1-quantity"),
+        ("changelist-row-3", "form-3-quantity"),
+    ]
+
+
+@pytest.mark.parametrize("htmx", [False, True])
+def test_list_editable_save_never_inserts_a_row_that_left_the_list(admin_client, catalog, monkeypatch, htmx):
+    """The columns fill a new object, which the save must not create."""
+    monkeypatch.setattr(site.get_model_admin(Category), "list_display", ["slug", "name"])
+    monkeypatch.setattr(site.get_model_admin(Category), "list_editable", ["name"])
+    garden = Category.objects.create(name="Garden", slug="garden")
+    monkeypatch.setattr(
+        site.get_model_admin(Category),
+        "get_queryset",
+        lambda request: Category.objects.annotate(num_items=Count("items")).exclude(slug="garden"),
+    )
+    data = {**management("form", 1, 1), "form-0-id": garden.pk, "form-0-name": "Patio", "_save": "1"}
+
+    headers = {"HX-Request": "true"} if htmx else None
+    response = admin_client.post(url(Category, "changelist"), data, headers=headers)
+
+    assert list(Category.objects.values_list("name", flat=True)) == ["Garden", "Kitchen", "Office"]
+    assert not HistoryEntry.objects.exists()
+    message = "1 category was not saved: it is no longer in this list."
+    if htmx:
+        soup = BeautifulSoup(response.content, "html.parser")
+        (row,) = soup.find_all("hx-partial")
+        assert (row["hx-target"], row["hx-swap"]) == ("#changelist-row-0", "delete")
+        assert message in soup.select_one("#formwork-admin-toasts").get_text()
+        assert "successfully" not in response.content.decode()
+        assert "HX-Trigger" not in response
+    else:
+        assert response.status_code == 302
+        assert sent_messages(response) == [message]
+
+
+def test_list_editable_save_leaves_out_the_rows_that_vanished(admin_client, catalog):
+    """An item needs a category, so a new one from the posted columns would fail. The last key was never one."""
+    Item.objects.filter(pk=catalog.beta.pk).delete()
+
+    response = save_list(admin_client, (catalog.beta, 5), (catalog.alpha, 77), ("abc", -1))
+
+    assert response.status_code == 302
+    assert list(Item.objects.values_list("name", "quantity")) == [("Alpha kettle", 77)]
+    assert sent_messages(response) == [
+        "2 items were not saved: they are no longer in this list.",
+        "1 item was changed successfully.",
+    ]
+
+
+def test_list_editable_saves_a_row_that_left_the_filter_and_not_one_that_left_the_list(admin_client, catalog):
+    gamma = Item.objects.create(name="Gamma mug", category=catalog.office)
+    Item.objects.filter(pk=catalog.beta.pk).update(status=Item.Status.ACTIVE)
+    Item.objects.filter(pk=gamma.pk).delete()
+
+    response = save_list(admin_client, (catalog.beta, 51), (gamma, 4), query="?status=draft", htmx=True)
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert {part["hx-target"]: part["hx-swap"] for part in soup.find_all("hx-partial")} == {
+        "#changelist-row-0": "outerMorph",
+        "#changelist-row-1": "delete",
+    }
+    assert dict(Item.objects.values_list("name", "quantity")) == {"Alpha kettle": 0, "Beta lamp": 51}
+
+
+def test_list_editable_post_cannot_add_a_row(staff_client, catalog, monkeypatch):
+    monkeypatch.setattr(site.get_model_admin(Category), "list_display", ["slug", "name"])
+    monkeypatch.setattr(site.get_model_admin(Category), "list_editable", ["name"])
+    row = {"form-0-id": catalog.office.pk, "form-0-name": "Study"}
+    data = {**management("form", 2, 1), **row, "form-1-name": "Forged", "_save": "1"}
+
+    response = staff_client("view_category", "change_category").post(url(Category, "changelist"), data)
+
+    assert response.status_code == 400
+    assert list(Category.objects.values_list("name", flat=True)) == ["Kitchen", "Office"]
+
+
 @pytest.mark.parametrize("posted", [False, True])
 def test_list_editable_cell_is_the_field_cell_of_a_formset_row(admin_client, catalog, monkeypatch, posted):
     """The list writes out the field cells of ``formwork/tables/row.html``, with their marks and errors."""

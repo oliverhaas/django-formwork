@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 from functools import cached_property
+from itertools import count
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from django.contrib.admin.exceptions import DisallowedModelAdminLookup, DisallowedModelAdminToField
@@ -77,6 +78,11 @@ WRAP_AFTER = 40
 
 # What a filter's cleaned value is while it does not narrow the list.
 _EMPTY: tuple[object, ...] = (None, "", [], ())
+
+
+def row_number(form: Any) -> int:
+    """The number of a form in the editable formset, which its row on the page has too."""
+    return int(form.prefix.rpartition("-")[2])
 
 
 class BarFilter(NamedTuple):
@@ -584,6 +590,12 @@ class ChangeList:
         return set(self.list_display_links)
 
     @cached_property
+    def column_fields(self) -> list[BoundField]:
+        """A field per column, from a form without an object."""
+        form = self.formset.empty_form if self.formset is not None else self.display_form()
+        return form.visible_fields()
+
+    @cached_property
     def columns(self) -> list[dict[str, Any]]:
         """One header per column of the table, with its sort link and direction.
 
@@ -591,9 +603,8 @@ class ChangeList:
         A sorted column also links to the order without it, Django's "Remove from sorting"."""
         sorted_columns = self.sorted_columns
         positions = {key: position for position, key in enumerate(self.column_names)}
-        form = self.formset.empty_form if self.formset is not None else self.display_form()
         columns = []
-        for bound_field in form.visible_fields():
+        for bound_field in self.column_fields:
             key = bound_field.name
             entry = self.column_names[key]
             editable = not bound_field.field.disabled
@@ -667,25 +678,35 @@ class ChangeList:
     @cached_property
     def rows(self) -> list[dict[str, Any]]:
         """A row per object of the page: its form of the editable formset, else a form that shows its values."""
-        posted = {form.instance.pk: form for form in self.formset.forms} if self.formset is not None else {}
+        forms = {form.instance.pk: form for form in self.formset.forms} if self.formset is not None else {}
         # The rows render with the page, so the column lists load their choices in its shared pages, as the
         # relation filters do.
         if self.formset is not None:
             self.option_lists = column_options(self.formset)
             cache_cells(self.formset)
+        # The answer to a save finds each row by its form's number. After a failed save the numbers can differ from
+        # the places on the page, as rows leave the list or join it. A row without a form takes a number no form has.
+        numbers = {pk: row_number(form) for pk, form in forms.items()}
+        taken = {*numbers.values()}
+        spare = (number for number in count() if number not in taken)
         return [
-            self.row(index, obj, posted.get(obj.pk), self.details[index]) for index, obj in enumerate(self.result_list)
+            self.row(numbers[obj.pk] if obj.pk in numbers else next(spare), obj, forms.get(obj.pk), details)
+            for obj, details in zip(self.result_list, self.details, strict=True)
         ]
 
     def row(self, index: int, obj: models.Model, form: Any, details: str | None) -> dict[str, Any]:
-        """The row of ``obj`` at ``index`` of the page, with ``form`` of the editable formset or a form that shows it."""
+        """The row of ``obj`` with the number ``index``, with ``form`` of the editable formset or a form that shows it."""
+        editable = form is not None
         form = form or self.display_form(instance=obj)
         form.template_name_row = "formwork_admin/change_list_row.html"
         row = form.get_row_context(
             link=self.change_url(obj) if self.linked else "", details=details, expandable=self.expandable
         )
+        if not editable:
+            # An editable list has no column for a primary key in list_display, which its forms hold hidden.
+            row["cells"] = [form[field.name] for field in self.column_fields]
         pick = self.pick(obj)
-        # The forms that only show values share no prefix, so the page numbers the rows' ids. The details
+        # The forms that only show values share no prefix, so the number is in the row's id. The details
         # keep the object's, so a morph keeps them open on the object's row.
         row.update(
             row_id=f"changelist-row-{index}",
