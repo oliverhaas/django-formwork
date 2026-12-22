@@ -1734,6 +1734,7 @@ def sent_messages(response):
 def test_list_editable_row_the_user_may_not_change_shows_its_values_as_text(
     admin_client, catalog, monkeypatch, list_stubs
 ):
+    """Each value stands in its column, set in as the values of the fields are."""
     columns = ["category", "status", "quantity", "is_featured", "released"]
     monkeypatch.setattr(site.get_model_admin(Item), "list_display", ["id", "name", *columns])
     monkeypatch.setattr(site.get_model_admin(Item), "list_editable", columns)
@@ -1753,10 +1754,36 @@ def test_list_editable_row_the_user_may_not_change_shows_its_values_as_text(
         "Draft",
         "50",
     ]
-    # Each value stands in its column, set in as the values of the fields are.
     assert [(cell["data-field"], cell["class"], cell.has_attr("data-indent")) for cell in cells.values()] == [
         (cell["data-field"], cell["class"], cell.has_attr("data-indent")) for cell in alpha.select("td[data-field]")
     ]
+
+
+def test_list_editable_locked_row_takes_no_field_from_the_projects_form_and_formset(admin_client, catalog, monkeypatch):
+    """The row's form posts without a prefix, so an edit in a field of it would be lost without a word."""
+
+    class RowForm(FormworkModelForm):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.fields["quantity"].disabled = self.instance.pk == catalog.beta.pk
+
+    model_admin = site.get_model_admin(Item)
+    get_formset = model_admin.get_changelist_formset
+    monkeypatch.setattr(model_admin, "form", RowForm)
+    monkeypatch.setattr(
+        model_admin,
+        "get_changelist_formset",
+        lambda request, **kwargs: get_formset(request, **kwargs | {"fields": ["category", "quantity"]}),
+    )
+    lock_items(monkeypatch, catalog.beta)
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser")
+
+    beta = soup.select_one(f"#changelist-table tr[data-pk='{catalog.beta.pk}']")
+    cells = [beta.select_one(f"td[data-field={name}]") for name in ("category", "quantity")]
+    assert [cell.get_text(strip=True) for cell in cells] == ["Office", "50"]
+    assert [field["name"] for field in beta.select("[name]")] == ["_selected_action"]
+    assert soup.select_one("#changelist-table [name$='-quantity']")
 
 
 def test_list_editable_without_a_row_the_user_may_change(admin_client, catalog, monkeypatch):
@@ -1807,15 +1834,15 @@ def test_list_editable_save_through_htmx_puts_the_stored_values_back_in_a_locked
 
 
 def test_list_editable_save_with_locked_rows_alone_reports_no_success(admin_client, catalog, monkeypatch):
+    """The row that posts its stored value had no edit. The event loads the open details of the rows again."""
     lock_items(monkeypatch, catalog.alpha, catalog.beta)
 
     response = save_list(admin_client, (catalog.alpha, 7), (catalog.beta, 50), htmx=True)
 
     toasts = BeautifulSoup(response.content, "html.parser").select_one("#formwork-admin-toasts").get_text()
-    # The row that posts its stored value had no edit.
     assert "1 item was not saved: you may not change it." in toasts
     assert "successfully" not in toasts
-    assert "HX-Trigger" not in response
+    assert response["HX-Trigger"] == "formwork-admin:saved"
     assert set(Item.objects.values_list("quantity", flat=True)) == {0, 50}
 
 
@@ -1899,7 +1926,6 @@ def test_list_editable_save_never_inserts_a_row_that_left_the_list(admin_client,
         assert (row["hx-target"], row["hx-swap"]) == ("#changelist-row-0", "delete")
         assert message in soup.select_one("#formwork-admin-toasts").get_text()
         assert "successfully" not in response.content.decode()
-        assert "HX-Trigger" not in response
     else:
         assert response.status_code == 302
         assert sent_messages(response) == [message]

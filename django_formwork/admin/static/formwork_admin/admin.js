@@ -310,6 +310,8 @@ document.addEventListener("alpine:init", () => {
       this.across = false;
       this.last = null;
       this.total = Number(list.dataset.total);
+      // formwork counts the changes of a form, and a list without fields has none.
+      if (!list.querySelector("#changelist-form")) this.changes = 0;
       this.$nextTick(() => this.readRows());
     },
 
@@ -705,9 +707,11 @@ for (const [name, busy] of [["htmx:before:request", true], ["htmx:finally:reques
   });
 }
 
-// A list save that worked answers with the saved rows and sends this event. The slots that show content load
-// it again for the saved values and keep it meanwhile; one that still waits for its first load needs nothing.
+// A list save without errors answers with the posted rows and sends this event, also when it skipped all of
+// them. The error count of a failed save before it goes. The slots that show content load it again for the
+// stored values and keep it meanwhile; one that still waits for its first load needs nothing.
 document.addEventListener("formwork-admin:saved", () => {
+  document.querySelector("#changelist-form > [role=alert]")?.remove();
   for (const slot of document.querySelectorAll("#content [data-slot][hx-get]")) {
     if (!slot.hidden && !slot.querySelector(":scope > [data-slot-skeleton]")) {
       slot.dispatchEvent(new CustomEvent("formwork-admin:reload"));

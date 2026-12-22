@@ -631,9 +631,9 @@ height. The first cell with an error takes the focus, and Escape closes the tool
 error of a whole row, from the form's `clean()`, shows on a line above the row, as in
 Django's admin. A screen reader reads a cell's help text and error with its control.
 
-The list asks `has_change_permission(request, obj)` for each row. A row the user may not
+The list asks `has_change_permission(request, obj)` for each row. A row the user cannot
 change shows its values as text in every column. A save skips two kinds of row: one the
-user may not change, also when the permission went away after the page loaded, and one that
+user cannot change, also when the permission went away after the page loaded, and one that
 is no longer in the admin's `get_queryset()`, such as a record that someone else archived.
 The other rows still save, and a warning says how many did not. The first kind then shows
 its stored values as text, and the second goes from the list. A save never adds a record: a

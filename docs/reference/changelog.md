@@ -45,7 +45,9 @@
 - In an admin list with `list_editable`, a user could change a row for which
   `has_change_permission(request, obj)` is `False`: the row had fields, and a
   save stored them. Such a row now shows its values as text, and a save skips
-  it, saves the other rows and warns how many it did not save.
+  it, saves the other rows and warns how many it did not save. The same warning
+  shows when the user lost the change permission for the model while the list
+  was open; the save dropped the edits without a message.
 - A save of an admin list with `list_editable` created a second record when the
   row had left the admin's `get_queryset()` while the list was open, for example
   because someone else archived it, or failed with a server error when the model
@@ -53,6 +55,11 @@
   add permission. A save now skips a row that is no longer in the list, saves
   the others and warns how many it did not save. A post that adds rows gets a
   400.
+- After a failed save of an admin list, "Please correct the error below." stayed
+  above the rows when the next save worked. It now goes with that save.
+- A read-only row of an admin list, such as a row in the related-object dialog,
+  had fields when the admin's `get_changelist_formset()` set `fields`. It shows
+  its values as text and no longer uses the project's form or formset.
 
 ## 0.2.0 (2026-12-15)
 

@@ -743,11 +743,14 @@ def test_a_list_save_that_failed_saves_after_the_fix(admin_page, live_server, ki
     expect(quantity).to_have_attribute("aria-invalid", "true")
     expect(admin_page.locator("[data-change-count]")).to_have_text("1")
     expect(save).to_be_enabled()
+    alert = admin_page.get_by_text("Please correct the error below.")
+    expect(alert).to_be_visible()
 
     quantity.fill("4")
     save.click()
 
     expect(admin_page.get_by_role("status").filter(has_text="was changed successfully")).to_be_visible()
+    expect(alert).to_have_count(0)
     item.refresh_from_db()
     assert item.quantity == 4
     assert admin_page.errors == []
@@ -790,6 +793,28 @@ def test_an_edit_of_a_row_that_got_locked_or_left_the_list_does_not_stay_on_the_
     admin_page.locator("#changelist-table thead input[type=checkbox]").check()
     expect(selected).to_have_text("2")
     assert dict(Item.objects.values_list("name", "quantity")) == {"Kettle": 4, "Toaster": 3}
+    assert admin_page.errors == []
+
+
+def test_a_list_save_without_the_permission_says_so_and_leaves_no_change_on_the_page(
+    admin_page, live_server, kitchen, monkeypatch
+):
+    """The user loses the permission while the list is open. The actions wait for unsaved changes, and none are left."""
+    item = Item.objects.create(name="Kettle", category=kitchen, quantity=3)
+    admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
+    quantity = admin_page.locator("#changelist-table td[data-field=quantity]")
+    quantity.locator("input").fill("4")
+    monkeypatch.setattr(site.get_model_admin(Item), "has_change_permission", lambda request, obj=None: False)
+
+    quantity.locator("input").press("Enter")
+
+    toasts = admin_page.locator("#formwork-admin-toasts")
+    expect(toasts).to_contain_text("1 item was not saved: you may not change it.")
+    expect(quantity).to_have_text("3")
+    admin_page.locator("#changelist-table input[data-index]").check()
+    expect(admin_page.get_by_role("button", name="Delete", exact=True)).to_be_enabled()
+    item.refresh_from_db()
+    assert item.quantity == 3
     assert admin_page.errors == []
 
 

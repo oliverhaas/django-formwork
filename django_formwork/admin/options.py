@@ -1763,9 +1763,10 @@ class ModelAdmin(BaseModelAdmin):
             return response or HttpResponseRedirect(request.get_full_path())
 
         formset = None
+        saving = request.method == "POST" and "_save" in request.POST
         if cl.list_editable and self.has_change_permission(request):
             FormSet = self.get_changelist_formset(request)  # noqa: N806
-            if request.method == "POST" and "_save" in request.POST:
+            if saving:
                 # The post holds the changed rows alone, and the save reads no other row.
                 edited = {*self._get_edited_object_pks(request, FormSet.get_default_prefix())}
                 formset = FormSet(request.POST, request.FILES, queryset=cl.root_queryset.filter(pk__in=edited))
@@ -1806,6 +1807,10 @@ class ModelAdmin(BaseModelAdmin):
             if self.list_editable_stubs:
                 stub_formset(formset, self._cell_url, share=self.share_choices)
             cl.formset = formset
+        elif cl.list_editable and saving:
+            # The user lost the permission while the list was open. The page now shows every row as text.
+            prefix = self.get_changelist_formset(request).get_default_prefix()
+            self._message_unsaved(request, len({*self._get_edited_object_pks(request, prefix)}), 0)
 
         context = self.page_context(
             request,
@@ -1891,8 +1896,7 @@ class ModelAdmin(BaseModelAdmin):
         }
         response = self.render(request, self._templates(None, "change_list_saved.html"), context)
         response["HX-Reswap"] = "none"
-        if saved:
-            response["HX-Trigger"] = "formwork-admin:saved"
+        response["HX-Trigger"] = "formwork-admin:saved"
         return response
 
     def _drop_unsavable_rows(

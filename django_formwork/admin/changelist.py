@@ -27,6 +27,7 @@ from django.core.paginator import InvalidPage
 from django.db import models
 from django.db.models.constants import LOOKUP_SEP
 from django.db.models.expressions import Combinable, F, OrderBy, OuterRef, Subquery
+from django.forms import modelform_factory
 from django.http import QueryDict
 from django.urls import reverse
 from django.utils.formats import number_format
@@ -38,9 +39,11 @@ from django.utils.translation import gettext as _
 
 from django_formwork.admin.cells import annotate_rows, display_annotations, display_attr, list_field
 from django_formwork.admin.filters import SEARCH_VAR
+from django_formwork.admin.helpers import list_display_field
 from django_formwork.admin.paginator import EstimatedCountPaginator
 from django_formwork.admin.widgets import IS_POPUP_VAR, TO_FIELD_VAR
 from django_formwork.fields import DisplayField
+from django_formwork.forms import FormworkModelForm
 from django_formwork.pagination import PageLink, page_links
 from django_formwork.widgets import Select
 from django_formwork.widgets.select import cache_cells, column_options
@@ -763,7 +766,14 @@ class ChangeList:
 
     @cached_property
     def display_form(self) -> type[Any]:
-        return self.model_admin.get_changelist_formset(self.request, fields=()).form
+        """A form with every column as a value.
+
+        The project's form and formset are for the rows with fields. One of their fields in a row without a form
+        would take an edit that no save reads."""
+        columns = {
+            name: list_display_field(entry, self.model_admin, self.model) for name, entry in self.column_names.items()
+        }
+        return modelform_factory(self.model, form=type("RowForm", (FormworkModelForm,), columns), fields=())
 
     def pick(self, obj: models.Model) -> dict[str, str] | None:
         """What a click on the row's link hands to the relation of a popup: the value it posts and the row's name."""
