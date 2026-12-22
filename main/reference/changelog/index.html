@@ -1779,6 +1779,24 @@
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
+<li>Staff who can only view users could export every user's password hash, those of
+  superusers included. The default export of a user model now leaves out the
+  <code>password</code> field, in <code>UserAdmin</code> and in a plain <code>ModelAdmin</code>. A project that
+  needs the hashes names <code>password</code> in <code>export_fields</code>. Exports that ran in the
+  background keep their files, so delete the old ones of a user model. Call
+  <code>delete()</code> on each <code>ExportJob</code>, which removes its file too. The <code>delete()</code> of a
+  queryset leaves the files in the storage.</li>
+<li>Staff who can view a custom user model in a plain <code>ModelAdmin</code>, or the history
+  list of a user model that django-pghistory tracks, could work out a password
+  hash with lookups such as <code>?password__startswith=pbkdf2</code>. Both lists now refuse
+  such a lookup with a 400 response, as the list of <code>UserAdmin</code> does. So do a list
+  whose <code>list_filter</code> reaches the hash through a relation, and the list of a
+  user's pghistory event model, whose default export leaves the hash out as well.
+  A <code>SimpleListFilter</code> on a user model with <code>parameter_name = "password"</code> needs
+  another name, because the list refuses that one too.</li>
+<li>A user model's <code>password</code> in <code>list_display</code>, and the old value in the preview of
+  an import that changes it, showed the whole hash. Both now show the masked
+  summary that Django's admin shows.</li>
 <li><code>collectstatic</code> with <code>ManifestStaticFilesStorage</code> stopped on
   <code>formwork/formwork.css</code> with "The file 'icons/lucide/info.svg' could not be
   found" (#136). The <code>btn-icon</code> and <code>alert-icon</code> glyphs did not load when the

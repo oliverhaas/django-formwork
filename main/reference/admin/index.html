@@ -2280,9 +2280,9 @@ both admins:</p>
 <p>A date filter also reads <code>__lte</code> and the <code>__year</code>, <code>__month</code> and <code>__day</code> of
 <code>date_hierarchy</code>. A parameter that no filter reads narrows the list as in Django, such as
 <code>?name__startswith=A</code>, and stays while the filters change. <code>lookup_allowed()</code> refuses a
-lookup through a relation that <code>list_filter</code> does not name with a 400 response. A lookup
-that the list cannot apply returns to the list with <code>?e=1</code> and a warning that the list
-shows all rows.</p>
+lookup through a relation that <code>list_filter</code> does not name, and any lookup on a user
+model's password hash, with a 400 response. A lookup that the list cannot apply returns
+to the list with <code>?e=1</code> and a warning that the list shows all rows.</p>
 <p>With <code>show_facets</code> at its default, <code>admin.ShowFacets.ALLOW</code>, the More menu has a Show
 counts switch. On a list whose filters all show in the row, the button shows an options
 icon and its menu holds the switch and Clear all filters. The switch adds <code>_facets</code> to
@@ -2589,7 +2589,7 @@ order, not only the current page.</p>
 <tbody>
 <tr>
 <td><code>export_fields</code></td>
-<td>every field</td>
+<td>every field but a user's password hash</td>
 <td>The columns: field names, <code>__</code> lookups, admin methods and callables, as in <code>list_display</code>.</td>
 </tr>
 <tr>
@@ -2610,6 +2610,10 @@ and decimals as text, as <code>DjangoJSONEncoder</code> does. A JSON field stays
 and becomes JSON text in CSV and Excel. Excel shows
 a datetime in the site's time zone, since Excel has no time zones. The CSV file starts
 with a byte order mark, so Excel reads it as UTF-8.</p>
+<p>Without <code>export_fields</code>, the export of a user model leaves out the <code>password</code> field, in
+<code>UserAdmin</code> and in a plain <code>ModelAdmin</code>, because everyone who can view the list can
+export it. To export the hashes, name <code>password</code> in <code>export_fields</code> or return it from
+<code>get_export_fields()</code>.</p>
 <p>Excel files need openpyxl. Without it, the menu leaves Excel out.</p>
 <p>Whoever can see the list can export it. <code>has_export_permission()</code> changes that, and
 <code>get_export_fields()</code>, <code>get_export_queryset()</code> and <code>get_export_formats()</code> take the
@@ -2740,8 +2744,11 @@ as <code>django.contrib.auth.admin</code> does on Django's own site. They work a
 <li>To add a user, the "Change user" permission is necessary too, because a user who can
   add users can add a superuser.</li>
 <li>The permissions of a group or a user are grouped by model.</li>
-<li>The list refuses a lookup on the password, such as <code>?password__startswith=pbkdf2</code>,
-  with a 400 response, as a lookup on the hash could read it out.</li>
+<li>The list and the history list refuse a lookup on the password, such as
+  <code>?password__startswith=pbkdf2</code>, with a 400 response, as a lookup on the hash could
+  read it out.</li>
+<li>The <a href="#export">export</a> leaves out the password hash, unless <code>export_fields</code> names it. A
+  <code>password</code> column in <code>list_display</code> shows the masked summary of the change form.</li>
 </ul>
 <p>When <code>AUTH_USER_MODEL</code> names another model, only <code>Group</code> is registered. For a model that
 extends <code>AbstractUser</code>, subclass <code>UserAdmin</code>:</p>
