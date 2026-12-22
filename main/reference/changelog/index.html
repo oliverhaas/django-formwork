@@ -1797,6 +1797,10 @@
 <li>A user model's <code>password</code> in <code>list_display</code>, and the old value in the preview of
   an import that changes it, showed the whole hash. Both now show the masked
   summary that Django's admin shows.</li>
+<li>In an editable table, an option picked in a <code>SelectMultiple</code> also went to the
+  first row when all rows of the column share their options: the first row could
+  save the picks of the other rows, and its own picks twice. Each row now posts
+  its own picks, once.</li>
 <li><code>collectstatic</code> with <code>ManifestStaticFilesStorage</code> stopped on
   <code>formwork/formwork.css</code> with "The file 'icons/lucide/info.svg' could not be
   found" (#136). The <code>btn-icon</code> and <code>alert-icon</code> glyphs did not load when the
