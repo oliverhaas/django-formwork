@@ -15,9 +15,11 @@
   inline now validates the cells that the user did not change, too. A stored
   value that no longer passes the field's own checks, such as a foreign key
   whose object left the queryset, blocks the row, and the cell names the value:
-  "The stored value “Ada” is no longer valid. Select a valid choice. ..." Set
-  `Meta.unchanged_cells = "trust"` on the form, or the new setting
-  `FORMWORK_UNCHANGED_CELLS = "trust"` for the project, to keep such values.
+  "The stored value “Ada” is no longer valid. Select a valid choice. ..." A
+  select shows that value as an extra option of the row until the user picks
+  another one or clears it. Set `Meta.unchanged_cells = "trust"` on the form, or
+  the new setting `FORMWORK_UNCHANGED_CELLS = "trust"` for the project, to keep
+  such values.
   A custom form field in such a row must accept the stored Python value in
   `clean()`, as Django asks of a disabled field. See
   [Unchanged cells](formsets.md#unchanged-cells).
@@ -55,15 +57,19 @@
   the start let the row through when only the start changed, an end that
   `clean()` derives from the start kept its old value, and
   `cleaned_data["owner"]` was a key instead of the object, so a rule that reads
-  `owner.active` ended in a 500. The row now gives the same result as with every
-  cell posted: `cleaned_data` holds the same values, and a value that a rule
-  changes is saved. A cell that no rule changes still keeps the value stored
-  when the form saves.
+  `owner.active` ended in a 500. The other cells now go through the same rules
+  as posted ones, and a value that `clean_<field>()` or `clean()` changes in
+  `cleaned_data` is saved. A cell that they do not change still keeps the value
+  stored when the form saves, also where the form field itself would strip or
+  reformat it.
 - A `FormworkModelForm` outside a table accepted `_formwork_unchanged` in its
   post, so a user could keep a field's stored value although the form's
   `clean()` resets it. Such a form now ignores the name.
 - A changed `Select` or `SelectMultiple` with an error had the accent border of
   a changed field, not the red one. Rebuild your CSS to get the fix.
+- A change in a native `<select multiple>` that kept its first selected option
+  did not count as a change: the field got no mark, and an editable table did
+  not save it.
 - `collectstatic` with `ManifestStaticFilesStorage` stopped on
   `formwork/formwork.css` with "The file 'icons/lucide/info.svg' could not be
   found" (#136). The `btn-icon` and `alert-icon` glyphs did not load when the

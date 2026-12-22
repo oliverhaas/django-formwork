@@ -4,19 +4,54 @@ from __future__ import annotations
 
 import json
 import re
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 from django import forms
 from django.forms.widgets import ChoiceWidget
 from django.utils.choices import flatten_choices
 
+from django_formwork.widgets._base import widget_of
+
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Generator, Iterator, Mapping
 
     from django.forms import Widget
     from django.utils.safestring import SafeString
 
 __all__ = ["FormworkBoundField"]
+
+
+@contextmanager
+def _offering_stored(widget: ChoiceWidget, labels: Mapping[str, Any]) -> Generator[None]:
+    """Let ``widget`` list each value in ``labels`` that it shows but has no option for, for one render.
+
+    The options change here alone: the field still rejects such a value, and the other rows do not list it.
+    """
+    own = widget.optgroups
+
+    def optgroups(name: str, value: list[str], attrs: dict[str, Any] | None = None) -> list[Any]:
+        groups = own(name, value, attrs)
+        offered = {str(option["value"]) for _group, options, _index in groups for option in options}
+        for item in value:
+            # Only a native select needs a blank option: without one it shows its first option for an empty value.
+            if item in offered or item not in labels or not (item or widget.input_type == "select"):
+                continue
+            index = len(groups)
+            option = widget.create_option(name, item, labels[item], selected=True, index=index, attrs=attrs)
+            groups.insert(index if item else 0, (None, [option], index))
+        return groups
+
+    # The options of a table column come from a <template> that all its rows share, so this row lists its own.
+    replaced = {"optgroups": optgroups, "options_template_id": ""}
+    before = {name: vars(widget)[name] for name in replaced if name in vars(widget)}
+    vars(widget).update(replaced)
+    try:
+        yield
+    finally:
+        for name in replaced:
+            del vars(widget)[name]
+        vars(widget).update(before)
 
 
 class FormworkBoundField(forms.BoundField):
@@ -100,6 +135,38 @@ class FormworkBoundField(forms.BoundField):
         ):
             return self.field.prepare_value(self.initial)
         return super().value()
+
+    def as_widget(
+        self,
+        widget: Widget | None = None,
+        attrs: dict[str, Any] | None = None,
+        only_initial: bool = False,  # noqa: FBT001, FBT002 (Django's signature)
+    ) -> SafeString:
+        """The widget. In a table cell with an error, a select or option list also offers what the row stores.
+
+        A table row posts only what the user changes. A select that lacks the stored value would show another one, or
+        none, and the next save would post that. With the option, the cell stays unchanged, and the error comes back,
+        until the user picks another value or clears it.
+        """
+        choices = widget_of(self.field, ChoiceWidget) if widget is None and self._shows_stored else None
+        if choices is None:
+            return super().as_widget(widget, attrs, only_initial)
+        form: Any = self.form
+        with _offering_stored(choices, form._stored_labels(self)):  # noqa: SLF001
+            return super().as_widget(widget, attrs, only_initial)
+
+    @property
+    def _shows_stored(self) -> bool:
+        """Whether an error is on a table cell that a post can leave out, so that it checks the stored value."""
+        form: Any = self.form
+        keepable = getattr(form, "_keepable_fields", None)
+        return (
+            form.is_bound
+            and bool(self.errors)
+            and keepable is not None
+            and self.name in keepable()
+            and not form._validate_dirty_only  # noqa: SLF001
+        )
 
     def as_control(self) -> SafeString:
         """The widget and its error tooltip, without the label, help text and fieldset of ``as_field_group()``."""

@@ -819,7 +819,7 @@ def test_a_list_save_without_the_permission_says_so_and_leaves_no_change_on_the_
     assert admin_page.errors == []
 
 
-def test_a_list_save_names_a_stored_relation_the_form_no_longer_offers_and_saves_another(
+def test_a_list_save_names_a_stored_relation_the_form_no_longer_offers_until_the_user_picks_another(
     admin_page, live_server, kitchen, monkeypatch
 ):
     class OpenItemForm(FormworkModelForm):
@@ -833,10 +833,15 @@ def test_a_list_save_names_a_stored_relation_the_form_no_longer_offers_and_saves
     admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
     save = admin_page.get_by_role("button", name="Save", exact=True)
     admin_page.locator("#changelist-table [name$=-quantity]").fill("4")
-    save.click()
     cell = admin_page.locator("#changelist-table td[data-field=category][data-invalid]")
-    cell.hover()
-    expect(cell.get_by_role("tooltip")).to_contain_text("The stored value “Attic” is no longer valid.")
+    for _save in range(2):
+        with admin_page.expect_response(lambda response: response.request.method == "POST"):
+            save.click()
+        cell.hover()
+        expect(cell.get_by_role("tooltip")).to_contain_text("The stored value “Attic” is no longer valid.")
+        expect(cell.locator("option:checked")).to_have_text("Attic")
+    item.refresh_from_db()
+    assert (item.category, item.quantity) == (attic, 3)
 
     cell.locator("select").select_option("Kitchen")
     save.click()

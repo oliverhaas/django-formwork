@@ -313,7 +313,7 @@ and an event adapt it to markup that is not a field group:
 |---|---|---|
 | `data-formwork-field` | any element around a control | Gets the mark, as a field group's `fieldset` does. A table cell with an input is the usual case |
 | `data-formwork-changed` | a `fieldset` or a `data-formwork-field` element | Keeps the mark from the server. Set it when a failed save renders a value the user changed, since that value is the page's value now |
-| `data-formwork-initial` | an element with `data-formwork-changed` | A JSON list of the option values a checkbox, radio or switch field had checked at first. The page then marks each changed option, and drops the mark when the user checks the first options again |
+| `data-formwork-initial` | an element with `data-formwork-changed` | A JSON list of the option values a checkbox, radio or switch field had checked at first. The page then marks each changed option, and drops the mark when the user checks the first options again. A field that no longer offers one of them stays marked |
 | `formwork:dirty` | dispatched on the form, bubbles | `event.detail.count` is the number of marked fields, sent after each change. A save bar can show it |
 
 A morph of the form, or of an element around it, makes the new values the ones

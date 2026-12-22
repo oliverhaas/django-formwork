@@ -20,7 +20,9 @@ from __future__ import annotations
 
 import copy
 import inspect
-from contextlib import contextmanager, nullcontext
+import json
+from collections.abc import Mapping
+from contextlib import contextmanager, nullcontext, suppress
 from functools import cached_property
 from itertools import chain
 from typing import TYPE_CHECKING, Any, Self, TypeVar
@@ -28,8 +30,10 @@ from typing import TYPE_CHECKING, Any, Self, TypeVar
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured, ObjectDoesNotExist, ValidationError
-from django.db.models import Model, UniqueConstraint
-from django.forms import ChoiceField, FileField, Form, ModelForm
+from django.core.files import File
+from django.db.models import JSONField, Model, QuerySet, UniqueConstraint
+from django.db.models import fields as model_fields
+from django.forms import FileField, Form, ModelForm, MultiValueField
 from django.forms.forms import DeclarativeFieldsMetaclass
 from django.forms.formsets import DELETION_FIELD_NAME
 from django.forms.models import (
@@ -52,9 +56,9 @@ from django_formwork.renderers import FormworkRenderer, formwork_renderer
 from django_formwork.search import register_form_searches
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
+    from collections.abc import Callable, Collection, Generator
 
-    from django.forms import BoundField
+    from django.forms import BoundField, Widget
     from django.utils.safestring import SafeString
 
 __all__ = [
@@ -91,6 +95,12 @@ def unchanged_cells_setting() -> str:
         msg = f"FORMWORK_UNCHANGED_CELLS must be one of {_UNCHANGED_CELLS_CHOICES}, got {value!r}"
         raise ImproperlyConfigured(msg)
     return value
+
+
+def _holds_password(widget: Widget) -> bool:
+    """Whether ``widget`` is a password input or wraps one."""
+    parts = [getattr(widget, "widget", None), *getattr(widget, "widgets", ())]
+    return getattr(widget, "input_type", None) == "password" or any(_holds_password(part) for part in parts if part)
 
 
 def _check_meta(cls: type) -> None:
@@ -468,7 +478,8 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
                 raise self._stored_error(bf, e.error_list) from None
             value = self._stored_value(bf)
         self._stored_values[bf.name] = self._comparable(bf.name, value)
-        return value
+        # A post gives a new object each time. A rule that changes this one in place must not change the instance's.
+        return value if isinstance(value, Model | QuerySet | File) else copy.deepcopy(value)
 
     @staticmethod
     def _clean_stored(bf: BoundField) -> Any:  # noqa: ANN401
@@ -477,11 +488,16 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
         if isinstance(field, FileField):
             # As a post without a new file. A disabled FileField would read the size of the stored file.
             return field.clean(None, bf.initial)
-        field.disabled = True
+        # A disabled MultiValueField disables its subfields too, in its constructor.
+        parts = [field, *field.fields] if isinstance(field, MultiValueField) else [field]
+        disabled = [part.disabled for part in parts]
+        for part in parts:
+            part.disabled = True
         try:
             return field._clean_bound_field(bf)  # noqa: SLF001
         finally:
-            field.disabled = False
+            for part, value in zip(parts, disabled, strict=True):
+                part.disabled = value
 
     def _stored_value(self, bf: BoundField) -> Any:  # noqa: ANN401
         """The stored value as ``cleaned_data`` holds it: the related rows for a relation, ``None`` for one gone."""
@@ -498,10 +514,15 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
             return None
 
     def _comparable(self, name: str, value: Any) -> Any:  # noqa: ANN401
-        """``value`` in a form that ``==`` compares and that a rule cannot change in place."""
-        if self.instance._meta.get_field(name).many_to_many:  # noqa: SLF001
+        """``value`` in a form that ``==`` compares."""
+        f = self.instance._meta.get_field(name)  # noqa: SLF001
+        if f.many_to_many:
             return {getattr(item, "pk", item) for item in value or ()}
-        return copy.deepcopy(value) if isinstance(value, dict | list | set) else value
+        if isinstance(f, JSONField):
+            # As in the form field's has_changed(): 1 equals True in Python, but not in JSON.
+            with suppress(TypeError, ValueError):
+                return json.dumps(value, sort_keys=True, cls=f.encoder)
+        return value
 
     def _kept_fields(self) -> set[str]:
         """The named cells whose values no rule changed: the instance keeps the stored ones."""
@@ -520,82 +541,126 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
                 continue  # _save_m2m() writes these.
             if name not in kept:
                 f.save_form_data(self.instance, value)
-            elif isinstance(value, Model) and not f.is_cached(self.instance):
+            elif f.is_relation and isinstance(value, Model) and not f.is_cached(self.instance):
                 # The model's clean() finds the related row without a query, as after a full post.
                 f.set_cached_value(self.instance, value)
 
-    def _check_stored(self, names: set[str]) -> None:
-        """Run the model fields' own checks on kept cells, whose errors name the stored value."""
+    @contextmanager
+    def _naming_stored(self, names: set[str]) -> Generator[None]:
+        """Let the model fields' own errors of the kept cells ``names`` name the stored value.
+
+        Those of the model's ``clean()`` are the project's own words, so only ``clean_fields()`` is watched.
+        """
+        if not names:
+            yield
+            return
+        instance = self.instance
+        clean_fields, replaced = instance.clean_fields, "clean_fields" in vars(instance)
+
+        def named(exclude: Collection[str] | None = None) -> None:
+            try:
+                clean_fields(exclude=exclude)
+            except ValidationError as e:
+                errors = e.update_error_dict({})
+                for name in names & errors.keys():
+                    messages = self.fields[name].error_messages
+                    own = errors.pop(name)
+                    for error in own:
+                        # As _update_errors() does: the form's text for a code replaces the model's.
+                        error.message = messages.get(error.code, error.message)
+                    self.add_error(name, self._stored_error(self[name], own))
+                if errors:
+                    raise ValidationError(errors) from None
+
+        instance.clean_fields = named
         try:
-            self.instance.clean_fields(exclude={f.name for f in self.instance._meta.fields} - names)  # noqa: SLF001
-        except ValidationError as e:
-            for name, errors in e.update_error_dict({}).items():
-                if name not in names:
-                    continue
-                messages = self.fields[name].error_messages
-                for error in errors:
-                    # As _update_errors() does: the form's text for a code replaces the model's.
-                    error.message = messages.get(error.code, error.message)
-                self.add_error(name, self._stored_error(self[name], errors))
+            yield
+        finally:
+            if replaced:
+                instance.clean_fields = clean_fields
+            else:
+                del instance.clean_fields
 
     def _stored_error(self, bf: BoundField, errors: list[ValidationError]) -> ValidationError:
         """``errors`` of a cell the user did not touch: the first one says that it is the stored value, and which."""
-        if isinstance(bf.field, ChoiceField):
-            # A select shows no value for a choice it lacks. The user has read which one it was, so the next save posts
-            # what the cell shows then, and an optional cell can be cleared.
-            self.changed_data.append(bf.name)
         error, *others = errors
-        params = dict(error.params or {})
-        quote = self._quote_stored(bf, params.get("value"))
-        if quote and error.code == "invalid_choice" and "value" in params:
-            # The user knows the label, not the key.
-            error.params = {**params, "value": quote}
         if bf.initial in bf.field.empty_values:
-            message = _("The stored value is empty. %(error)s")
-        elif quote:
+            message, quote = _("The stored value is empty. %(error)s"), ""
+        elif _holds_password(bf.field.widget):
+            # Not the text of the rule either, which can hold the value.
+            return ValidationError(_("The stored value is no longer valid."), code=error.code)
+        elif quote := self._quote_stored(bf, error):
             message = _("The stored value “%(stored)s” is no longer valid. %(error)s")
         else:
             message = _("The stored value is no longer valid. %(error)s")
+        params = dict(error.params) if isinstance(error.params, Mapping) else {}
+        if quote and error.code == "invalid_choice" and "value" in params:
+            # The user knows the label, not the key.
+            error.params = {**params, "value": quote}
         params |= {"stored": quote, "error": error.messages[0]}
         return ValidationError([ValidationError(message, code=error.code, params=params), *others])
 
-    def _quote_stored(self, bf: BoundField, failed: Any) -> str:  # noqa: ANN401
-        """The stored value as the user knows it, shortened; ``""`` for a password and for a checkbox.
+    def _stored_labels(self, bf: BoundField) -> dict[str, Any]:
+        """The label of each stored value, by the text that an option posts for it.
 
-        Of several related rows only the one with the key ``failed``, which the error is about.
+        Also of a related row that the field does not offer. The error on a stored value and the option that shows it
+        take the label from here and nowhere else.
         """
-        field, initial = bf.field, bf.initial
-        if getattr(field.widget, "input_type", None) == "password" or isinstance(initial, bool):
-            return ""
+        field: Any = bf.field
+        initial = bf.initial
+        if initial in field.empty_values:
+            return {"": model_fields.BLANK_CHOICE_LABEL}
         f = self.instance._meta.get_field(bf.name)  # noqa: SLF001
-        if f.is_relation:
-            stored = self._stored_value(bf)
-            rows = list(stored) if f.many_to_many else [stored]
-            rows = [row for row in rows if field.prepare_value(row) == failed] or rows
-            label = getattr(field, "label_from_instance", str)
-            text = ", ".join(str(initial if row is None else label(row)) for row in rows)
-        elif f.choices:
-            text = str(getattr(self.instance, f"get_{f.name}_display")())
-        else:
-            text = str(localize(field.prepare_value(initial)))
+        if not f.is_relation:
+            value = field.prepare_value(initial)
+            if isinstance(value, list | tuple | set):
+                return {str(item): item for item in value}
+            return {str(value): getattr(self.instance, f"get_{f.name}_display")() if f.choices else value}
+        labels: dict[str, Any] = {}
+        stored = self._stored_value(bf)
+        for row in stored if f.many_to_many else [stored]:
+            if row is None:
+                labels[str(initial)] = str(initial)
+                continue
+            try:
+                label = field.label_from_instance(row)
+            except AttributeError:
+                # A field without this method, or a label that reads an annotation of the field's queryset.
+                label = str(row)
+            labels[str(field.prepare_value(row))] = label
+        return labels
+
+    def _quote_stored(self, bf: BoundField, error: ValidationError) -> str:
+        """The stored value as the user knows it, shortened; ``""`` for a checkbox.
+
+        Of several values only the one that ``error`` is about.
+        """
+        if isinstance(bf.initial, bool):
+            return ""
+        labels = self._stored_labels(bf)
+        failed = str(error.params.get("value")) if isinstance(error.params, Mapping) else ""
+        text = ", ".join(str(localize(label)) for label in ([labels[failed]] if failed in labels else labels.values()))
         return Truncator(" ".join(text.split())).chars(_QUOTE_LENGTH)
 
+    def _kept_many_to_many(self) -> set[str]:
+        return self._kept_fields() & {f.name for f in self.instance._meta.many_to_many}  # noqa: SLF001
+
     @contextmanager
-    def _without_kept(self) -> Generator[None]:
-        """``cleaned_data`` without the kept cells, for saving the many-to-many values."""
-        cleaned_data, kept = self.cleaned_data, self._kept_fields()
-        self.cleaned_data = {name: value for name, value in cleaned_data.items() if name not in kept}
+    def _without(self, names: set[str]) -> Generator[None]:
+        """``cleaned_data`` without ``names``, which Django's ``_save_m2m()`` then does not write."""
+        cleaned_data = self.cleaned_data
+        self.cleaned_data = {name: value for name, value in cleaned_data.items() if name not in names}
         try:
             yield
         finally:
             self.cleaned_data = cleaned_data
 
     def _save_m2m(self) -> None:
-        with self._without_kept():
+        with self._without(self._kept_many_to_many()):
             super()._save_m2m()  # type: ignore[misc]
 
     async def _asave_m2m(self) -> None:
-        with self._without_kept():
+        with self._without(await sync_to_async(self._kept_many_to_many)()):
             await super()._asave_m2m()  # type: ignore[misc]
 
     def _clean_instance(self) -> None:
@@ -617,14 +682,14 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
         for name, field in self.fields.items():
             if isinstance(field, InlineForeignKeyField):
                 exclude.add(name)
+        if kept and self._trusts_stored:
+            exclude |= kept
 
         # A FormworkBaseModelFormSet looks up the foreign keys of all its forms at once.
         checks = getattr(self, "_foreign_key_checks", None)
         try:
-            with checks.serving(self.instance) if checks else nullcontext():
-                if kept and not self._trusts_stored:
-                    self._check_stored(kept - exclude)
-                self.instance.full_clean(exclude=exclude | kept, validate_unique=False, validate_constraints=False)
+            with checks.serving(self.instance) if checks else nullcontext(), self._naming_stored(kept - exclude):
+                self.instance.full_clean(exclude=exclude, validate_unique=False, validate_constraints=False)
         except ValidationError as e:
             self._update_errors(e)
 

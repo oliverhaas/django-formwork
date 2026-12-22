@@ -193,14 +193,18 @@ A cell that a changed row leaves out behaves like a disabled field in Django: it
 value goes through the field's validation and `clean_<field>()`, and `cleaned_data` holds
 what a full post of the row gives, such as the related object of a foreign key. When
 `clean_<field>()` or `clean()` changes the value, the save writes the new one. Otherwise
-the save does not touch the field.
+the save does not touch the field, also when the form field itself normalizes the value:
+for a stored `" Ada "`, `cleaned_data` holds `"Ada"` and the database keeps the spaces.
 
 A stored value can fail that validation, for example when the owner of a task has left
-the field's queryset since. The cell then shows an error, and the row saves once the user
-picks a valid value:
+the field's queryset since. The row does not save then, and the cell shows an error:
 
 > The stored value “Ada” is no longer valid. Select a valid choice. That choice is not one
 > of the available choices.
+
+A select or a list of checkboxes or radio buttons in that cell shows the stored value as
+an extra option, in this row only. The next save therefore neither clears nor replaces it.
+It gives the same error, until the user picks another value or clears an optional one.
 
 `Meta.unchanged_cells = "trust"` on the form accepts such a value and keeps it:
 

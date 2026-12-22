@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from admin_app.models import Category, Item, Tag
 from asgiref.sync import sync_to_async
 from django import forms
 from django.core.exceptions import ValidationError
@@ -334,7 +335,9 @@ class MovingRowForm(CityModelForm):
         return Region.objects.filter(name="South").first()
 
 
+# The async ORM commits its rows, which only a transactional test takes away again.
 @pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize(
     ("form_cls", "errors", "stored"),
     [
@@ -371,6 +374,29 @@ async def test_a_row_cleans_its_unchanged_cells_the_same_way_in_ais_valid(form_c
         await rows[1].asave()
     saved = await City.objects.select_related("region").aget(pk=city.pk)
     assert (saved.name, saved.region.name) == stored
+
+
+@pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
+async def test_asave_writes_an_unchanged_many_to_many_cell_that_the_view_replaced():
+    category = await Category.objects.acreate(name="Kitchen", slug="kitchen")
+    item = await Item.objects.acreate(name="Kettle", category=category)
+    eco = await Tag.objects.acreate(name="eco")
+    formset_cls = formwork_modelformset_factory(Item, fields=["name", "tags"], extra=0)
+    data = {
+        "form-TOTAL_FORMS": "1",
+        "form-INITIAL_FORMS": "1",
+        "form-0-id": item.pk,
+        "form-0-name": "Pot",
+        f"form-0-{UNCHANGED_INPUT_NAME}": "tags",
+    }
+    form = await sync_to_async(lambda: formset_cls(data, queryset=Item.objects.all()).forms[0])()
+
+    assert await form.ais_valid()
+    form.cleaned_data["tags"] = Tag.objects.filter(name="eco")
+    await form.asave()
+
+    assert [tag async for tag in item.tags.all()] == [eco]
 
 
 # ---------------------------------------------------------------------------

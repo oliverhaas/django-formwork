@@ -12,6 +12,7 @@ from bs4 import BeautifulSoup
 from django import forms
 from django.core.exceptions import ImproperlyConfigured
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.validators import MaxLengthValidator
 from django.db import connection, models, transaction
 from django.forms.models import model_to_dict, modelformset_factory
 from django.http import Http404
@@ -36,7 +37,17 @@ from django_formwork import (
 from django_formwork.checks import check_unchanged_cells
 from django_formwork.forms import PREFIX_INPUT_NAME, UNCHANGED_INPUT_NAME
 from django_formwork.renderers import engine
-from django_formwork.widgets import ChoiceLabel, ComboBox, ComboBoxMultiple, Select, SelectMultiple, TimePicker
+from django_formwork.search import SEARCH_PAGE_SIZE
+from django_formwork.widgets import (
+    CardRadioSelect,
+    CheckboxSelectMultiple,
+    ChoiceLabel,
+    ComboBox,
+    ComboBoxMultiple,
+    Select,
+    SelectMultiple,
+    TimePicker,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -1185,28 +1196,35 @@ def test_a_post_can_leave_out_only_the_model_fields_of_a_saved_row(stock, initia
     assert list(formset.errors[0]) == [omitted]
 
 
-def _edit(form, stored, changes, *, leave_out=True, **options):
-    """The bound formset of the post that a browser sends for the row ``stored`` after these changes.
+def _submit(page, changes, *, leave_out=True, cell_url=""):
+    """The bound formset of the post that a browser sends for the table of ``page`` after these changes.
 
-    Its page leaves out the unchanged cells and names them. Without ``leave_out`` it posts every cell.
+    It leaves out the unchanged cells and names them. Without ``leave_out`` it posts every cell.
     """
-    formset_class = formwork_modelformset_factory(type(stored), form=form, extra=0, **options)
-    page = formset_class(queryset=type(stored).objects.filter(pk=stored.pk))
-    soup = BeautifulSoup(f"{page.management_form}{page.as_rows()}", "html.parser")
+    soup = BeautifulSoup(f"{page.management_form}{page.as_rows(cell_url=cell_url)}", "html.parser")
     data = MultiValueDict()
     for cell in soup.select("input[name], textarea[name], option[selected]"):
-        if cell.get("type") not in ("checkbox", "file") or cell.has_attr("checked"):
+        if cell.get("type") not in ("checkbox", "radio", "file") or cell.has_attr("checked"):
             control = cell.find_parent("select") or cell
             data.appendlist(control["name"], cell.get("value", cell.get_text().removeprefix("\n")))
     for name, value in changes.items():
-        data.setlist(f"form-0-{name}", value if isinstance(value, list) else [value])
-    if leave_out:
-        marker = soup.select_one("[data-formwork-unchanged]")
-        named = [name for name in marker["data-formwork-unchanged"].split() if name not in changes]
+        data.setlist(name, value if isinstance(value, list) else [value])
+    for marker in soup.select("[data-formwork-unchanged]") if leave_out else ():
+        prefix = marker["name"].removesuffix(UNCHANGED_INPUT_NAME)
+        changed = {cell["data-field"] for cell in marker.find_parent("tbody").select("td[data-formwork-changed]")}
+        changed |= {name.removeprefix(prefix) for name in changes}
+        named = [name for name in marker["data-formwork-unchanged"].split() if name not in changed]
         for name in named:
-            data.pop(f"form-0-{name}", None)
+            data.pop(f"{prefix}{name}", None)
         data[marker["name"]] = " ".join(named)
-    return formset_class(data, queryset=type(stored).objects.filter(pk=stored.pk))
+    return type(page)(data, queryset=page.queryset.all())
+
+
+def _edit(form, stored, changes, *, leave_out=True):
+    """The bound formset of the post for a table with the row ``stored`` alone."""
+    formset_class = formwork_modelformset_factory(type(stored), form=form, extra=0)
+    page = formset_class(queryset=type(stored).objects.filter(pk=stored.pk))
+    return _submit(page, {f"form-0-{name}": value for name, value in changes.items()}, leave_out=leave_out)
 
 
 def _outcome(formset):
@@ -1287,6 +1305,40 @@ class ReasonedRowForm(LoanRowForm):
         return f"{self.cleaned_data['notes']} ({self.data[self.add_prefix('reason')]})"
 
 
+class MomentsInput(forms.MultiWidget):
+    def __init__(self, attrs=None):
+        super().__init__([forms.SplitDateTimeWidget()], attrs)
+
+    def decompress(self, value):
+        return [value]
+
+
+class MomentsField(forms.MultiValueField):
+    """A field of fields that have several inputs too."""
+
+    widget = MomentsInput
+
+    def __init__(self, **kwargs):
+        super().__init__([forms.SplitDateTimeField()], **kwargs)
+
+    def compress(self, data_list):
+        return data_list[0]
+
+
+class MomentsRowForm(LoanRowForm):
+    available_from = MomentsField()
+
+
+class LabelingMixin(forms.ModelForm):
+    def _save_m2m(self):
+        super()._save_m2m()
+        Item.objects.filter(pk=self.instance.pk).update(slug=self.cleaned_data["name"].lower())
+
+
+class LabelingRowForm(LoanRowForm, LabelingMixin):
+    pass
+
+
 class EagerRowForm(LoanRowForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -1322,6 +1374,8 @@ def loaned():
         NormalizingRowForm,
         RefusingRowForm,
         ReasonedRowForm,
+        MomentsRowForm,
+        LabelingRowForm,
         EagerRowForm,
     ],
 )
@@ -1361,6 +1415,87 @@ def test_a_row_reads_the_stored_file_of_an_unchanged_cell(form, attachment):
     assert partial["stored"]["attachment"].name == attachment
 
 
+def test_a_row_reads_the_related_row_of_an_unchanged_cell_whose_column_is_no_relation():
+    class LabelRowForm(FormworkModelForm):
+        label = forms.ModelChoiceField(Category.objects.all(), to_field_name="slug")
+
+        class Meta:
+            model = UniqueCode
+            fields = ["code", "label"]
+
+    kitchen = Category.objects.create(name="Kitchen", slug="kitchen")
+    stored = UniqueCode.objects.create(code="A", label="kitchen")
+
+    outcome = _outcome(_edit(LabelRowForm, stored, {"code": "B"}))
+
+    assert (outcome["errors"], outcome["cleaned"]["label"]) == ({}, kitchen)
+    assert (outcome["stored"]["code"], outcome["stored"]["label"]) == ("B", "kitchen")
+
+
+def test_a_row_keeps_the_errors_that_the_checks_of_the_model_fields_give_under_another_name(loaned, monkeypatch):
+    check = Item.clean_fields
+
+    def clean_fields(self, exclude=None):
+        check(self, exclude=exclude)
+        raise forms.ValidationError({"__all__": ["Ask the owner."], "status": ["An active item needs a price."]})
+
+    monkeypatch.setattr(Item, "clean_fields", clean_fields)
+
+    formset = _edit(LoanRowForm, loaned, {"price": "0"})
+
+    assert formset.errors == [
+        {
+            "__all__": ["Ask the owner."],
+            "status": ["The stored value “Active” is no longer valid. An active item needs a price."],
+        }
+    ]
+
+
+class SwitchRowForm(LoanRowForm):
+    """Changes the stored value in place."""
+
+    def clean_data(self):
+        self.cleaned_data["data"]["on"] = self.cleaned_data["data"]["on"] == 1
+        return self.cleaned_data["data"]
+
+
+def test_a_rule_can_change_the_json_of_an_unchanged_cell_from_1_to_true(loaned):
+    Item.objects.filter(pk=loaned.pk).update(data={"on": 1})
+    formset = _edit(SwitchRowForm, loaned, {"price": "5"})
+
+    assert formset.is_valid(), formset.errors
+    formset.save()
+
+    loaned.refresh_from_db()
+    assert loaned.data["on"] is True
+
+
+def test_a_rule_that_changes_a_value_in_place_leaves_the_stored_one_in_the_failed_row(loaned):
+    Item.objects.filter(pk=loaned.pk).update(data={"on": 1})
+    formset = _edit(SwitchRowForm, loaned, {"price": "none"})
+
+    assert list(formset.errors[0]) == ["price"]
+
+    cell = formset.forms[0]["data"]
+    assert cell.value() == '{"on": 1}'
+    assert cell.initial["on"] is not True
+
+
+def test_a_field_is_as_disabled_as_before_once_a_row_has_read_its_stored_value(loaned):
+    class ClosingRowForm(LoanRowForm):
+        available_from = forms.SplitDateTimeField()
+
+        def clean_price(self):
+            self.fields["available_from"].disabled = self.fields["available_from"].fields[1].disabled = True
+            return self.cleaned_data["price"]
+
+    formset = _edit(ClosingRowForm, loaned, {"price": "5"})
+
+    assert formset.is_valid(), formset.errors
+    field = formset.forms[0].fields["available_from"]
+    assert [part.disabled for part in (field, *field.fields)] == [True, False, True]
+
+
 def test_a_row_writes_only_the_cells_that_the_post_or_a_rule_changed(loaned):
     Item.objects.filter(pk=loaned.pk).update(name=" Kettle ")
     formset = _edit(LoanRowForm, loaned, {"price": "5"})
@@ -1397,7 +1532,8 @@ def test_only_the_rows_of_a_formwork_formset_render_and_read_the_names_of_unchan
 
 def _in_2026(value):
     if value.year > 2026:
-        raise forms.ValidationError("Too late.", code="late")
+        # Django takes the values of a message as a tuple too.
+        raise forms.ValidationError("Not after %s.", code="late", params=(2026,))
 
 
 def _short(value):
@@ -1419,8 +1555,29 @@ class OpenRowForm(FormworkModelForm):
         fields = ["price", "category", "tags", "status", "released", "notes"]
 
 
+class CountedCategoryField(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        return f"{obj.name} ({obj.item_count})"
+
+
+class CountingRowForm(OpenRowForm):
+    category = CountedCategoryField(
+        Category.objects.exclude(slug="garden").annotate(item_count=models.Count("items")), widget=Select()
+    )
+
+
 class SecretRowForm(OpenRowForm):
-    notes = forms.CharField(validators=[_short], widget=forms.PasswordInput)
+    notes = forms.CharField(validators=[MaxLengthValidator(60, "“%(value)s” is too long.")], widget=forms.PasswordInput)
+
+
+class RevealingInput(forms.TextInput):
+    """Stands for a widget that wraps another one, as formwork's own do, in ``widget``."""
+
+    widget = forms.PasswordInput()
+
+
+class RevealedRowForm(SecretRowForm):
+    notes = forms.CharField(validators=SecretRowForm.base_fields["notes"].validators, widget=RevealingInput)
 
 
 NO_CHOICE = "Select a valid choice. That choice is not one of the available choices."
@@ -1438,12 +1595,24 @@ NO_SUCH = "Select a valid choice. %s is not one of the available choices."
             "invalid_choice",
             f"“Archived” is no longer valid. {NO_SUCH % 'Archived'}",
         ),
-        (OpenRowForm, {"released": dt.date(2027, 3, 1)}, "late", "“March 1, 2027” is no longer valid. Too late."),
+        (CountingRowForm, {"category": "garden"}, "invalid_choice", f"“Garden” is no longer valid. {NO_CHOICE}"),
+        (OpenRowForm, {"released": dt.date(2027, 3, 1)}, "late", "“March 1, 2027” is no longer valid. Not after 2026."),
         (OpenRowForm, {"notes": "Steel " * 11}, "long", f"“{'Steel ' * 8}S…” is no longer valid. Too long."),
-        (SecretRowForm, {"notes": "Steel " * 11}, "long", "is no longer valid. Too long."),
+        (SecretRowForm, {"notes": "Steel " * 11}, "max_length", "is no longer valid."),
+        (RevealedRowForm, {"notes": "Steel " * 11}, "max_length", "is no longer valid."),
         (OpenRowForm, {"notes": ""}, "required", "is empty. This field is required."),
     ],
-    ids=["foreign-key", "many-to-many", "choice", "date", "long", "password", "empty"],
+    ids=[
+        "foreign-key",
+        "many-to-many",
+        "choice",
+        "label-with-annotation",
+        "date",
+        "long",
+        "password",
+        "wrapped-password",
+        "empty",
+    ],
 )
 def test_a_stored_value_that_is_no_longer_valid_blocks_the_row_and_is_named(loaned, form, stored, code, message):
     ((name, value),) = stored.items()
@@ -1476,29 +1645,96 @@ def test_the_checks_of_the_model_field_name_the_stored_value_too_and_the_rules_o
     assert by_rule.errors == [{"name": ["Name must differ from email."]}]
 
 
+def _open_categories(request):
+    return Category.objects.exclude(name="<b>Attic</b>")
+
+
+def _open_tags(request):
+    return Tag.objects.exclude(name="<b>Attic</b>")
+
+
 @pytest.mark.parametrize("cell_url", ["", "/cells/"])
-def test_a_rejected_stored_choice_can_be_replaced_from_the_error_state(loaned, cell_url):
-    archived = Category.objects.create(name="<b>Attic</b>", slug="garden-attic")
-    Item.objects.filter(pk=loaned.pk).update(category=archived)
+@pytest.mark.parametrize(
+    ("name", "widget"),
+    [
+        ("category", forms.Select()),
+        ("category", forms.RadioSelect()),
+        ("category", CardRadioSelect()),
+        ("category", Select()),
+        ("category", Select(search_queryset=_open_categories, search_fields=["name"], search_decorator=None)),
+        ("tags", forms.SelectMultiple()),
+        ("tags", CheckboxSelectMultiple()),
+        ("tags", SelectMultiple()),
+        ("tags", SelectMultiple(search_queryset=_open_tags, search_fields=["name"], search_decorator=None)),
+    ],
+    ids=["native", "radio", "card", "select", "search", "native-multiple", "checkbox", "multiple", "search-multiple"],
+)
+def test_a_rejected_stored_choice_stays_in_its_cell_until_the_user_changes_it(loaned, settings, name, widget, cell_url):
+    settings.ROOT_URLCONF = "e2e.urls"
+    model = Item._meta.get_field(name).related_model
+    # More than a page of options, so that the search leaves some out.
+    model.objects.bulk_create(
+        model(name=f"No. {number}", **({"slug": number} if name == "category" else {}))
+        for number in range(SEARCH_PAGE_SIZE)
+    )
+    attic = Category(name="<b>Attic</b>", slug="attic") if name == "category" else Tag(name="<b>Attic</b>")
+    attic.save()
+    other = Item.objects.create(name="Lamp", category=loaned.category)
+    if name == "category":
+        Item.objects.filter(pk=loaned.pk).update(category=attic)
+    else:
+        loaned.tags.add(attic)
+    field_class = forms.ModelMultipleChoiceField if name == "tags" else forms.ModelChoiceField
+    field = field_class(model.objects.exclude(pk=attic.pk), widget=widget, required=False)
+    meta = type("Meta", (), {"model": Item, "fields": ["price", name]})
+    form = type("OpenedRowForm", (FormworkModelForm,), {name: field, "Meta": meta})
+    page = formwork_modelformset_factory(Item, form=form, extra=0)(queryset=Item.objects.order_by("pk"))
+    key = f"form-0-{name}"
 
-    class ShopRowForm(StockRowForm):
-        category = forms.ModelChoiceField(Category.objects.exclude(slug="garden-attic"), widget=Select())
+    failed = _submit(page, {"form-0-price": "5", "form-1-price": "6"}, cell_url=cell_url)
+    again = _submit(failed, {}, cell_url=cell_url)
+    posted = _submit(failed, {}, cell_url=cell_url, leave_out=False)
+    soup = BeautifulSoup(failed.as_rows(cell_url=cell_url), "html.parser")
+    cell = soup.select_one(f"tbody td[data-field={name}]").extract()
 
-        class Meta(StockRowForm.Meta):
-            fields = ["price", "category"]
+    assert [list(errors) for errors in failed.errors] == [[name], []]
+    assert "The stored value “<b>Attic</b>” is no longer valid. Select a valid choice." in cell.get_text()
+    assert (again.data, again.errors) == (failed.data, failed.errors)
+    # The cell shows and lists the stored value. The form still rejects it when posted, and no other row offers it.
+    assert str(attic.pk) in posted.data.getlist(key)
+    options = cell.select("option, label, [role=option]")
+    assert "<b>Attic</b>" in [option.get("data-label", option.get_text(strip=True)) for option in options]
+    assert [list(errors) for errors in posted.errors] == [[name], []]
+    assert "Attic" not in soup.decode()
 
-    formset = _edit(ShopRowForm, loaned, {"price": "5"})
-    assert not formset.is_valid()
+    changed = _submit(failed, {key: [] if name == "tags" else str(other.category_id)}, cell_url=cell_url)
+    assert changed.is_valid(), changed.errors
+    changed.save()
+    loaned.refresh_from_db()
+    saved = list(loaned.tags.all()) if name == "tags" else loaned.category
+    assert (loaned.price, saved) == (5, [] if name == "tags" else other.category)
 
-    soup = BeautifulSoup(formset.as_rows(cell_url=cell_url), "html.parser")
-    cell = soup.select_one("tbody td[data-field=category]")
-    listbox = cell.select_one("[role=listbox]")
-    options = soup.find(id=listbox.get("data-options")) or listbox
 
-    assert f"The stored value “<b>Attic</b>” is no longer valid. {NO_CHOICE}" in cell.get_text()
-    assert [option["data-label"] for option in options.select("[role=option]")] == ["Garden", "Kitchen"]
-    # formwork-core.js posts a cell with this mark also when it shows what the page rendered.
-    assert cell.has_attr("data-formwork-changed")
+def test_a_select_without_a_blank_option_shows_that_the_stored_value_is_empty(loaned):
+    class StatusRowForm(FormworkModelForm):
+        status = forms.ChoiceField(choices=[("draft", "Draft"), ("active", "Active")])
+
+        class Meta:
+            model = Item
+            fields = ["price", "status"]
+
+    Item.objects.filter(pk=loaned.pk).update(status="")
+
+    failed = _edit(StatusRowForm, loaned, {"price": "5"})
+    options = BeautifulSoup(failed.as_rows(), "html.parser").select("option")
+
+    assert failed.errors == [{"status": ["The stored value is empty. This field is required."]}]
+    # The browser would show the first option, and the user could not pick it.
+    assert [(option["value"], option.has_attr("selected")) for option in options] == [
+        ("", True),
+        ("draft", False),
+        ("active", False),
+    ]
 
 
 def test_an_untouched_row_with_an_invalid_stored_value_does_not_block_the_table(loaned):

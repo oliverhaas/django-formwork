@@ -40,7 +40,7 @@ from e2e.models import (
     UniquePair,
 )
 
-from django_formwork.forms import FormworkModelForm
+from django_formwork.forms import UNCHANGED_INPUT_NAME, FormworkModelForm
 from django_formwork.formsets import (
     FormworkBaseModelFormSet,
     formwork_inlineformset_factory,
@@ -817,6 +817,78 @@ def test_relation_values_clean_as_in_stock(form, model_limit, monkeypatch):
     assert stock.is_valid() == ours.is_valid()
     assert _errors_repr(stock) == _errors_repr(ours)
     assert [f.cleaned_data.get("region") for f in stock] == [f.cleaned_data.get("region") for f in ours]
+
+
+class Place(models.Model):
+    name = models.CharField(max_length=50)
+
+    class Meta:
+        app_label = "e2e"
+
+    def __str__(self):
+        return self.name
+
+
+class Harbor(Place):
+    class Meta:
+        app_label = "e2e"
+
+    def __str__(self):
+        return f"Harbor {self.name}"
+
+
+class Lighthouse(models.Model):
+    place = models.OneToOneField(Place, models.CASCADE, primary_key=True)
+
+    class Meta:
+        app_label = "e2e"
+
+    def __str__(self):
+        return f"Lighthouse {self.place_id}"
+
+
+class Boat(models.Model):
+    name = models.CharField(max_length=50)
+    harbor = models.ForeignKey(Harbor, models.CASCADE)
+    lighthouse = models.ForeignKey(Lighthouse, models.CASCADE)
+
+    class Meta:
+        app_label = "e2e"
+
+    def __str__(self):
+        return self.name
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("left_out", [False, True])
+def test_a_related_row_is_found_by_a_key_that_is_a_relation_itself(left_out):
+    """The key of an inherited model is the link to its parent."""
+    tables = [Place, Harbor, Lighthouse, Boat]
+    with connection.schema_editor() as editor:
+        for model in tables:
+            editor.create_model(model)
+    try:
+        harbor = Harbor.objects.create(name="Kiel")
+        lighthouse = Lighthouse.objects.create(place=Place.objects.create(name="Westerhever"))
+        relations = {"harbor": str(harbor.pk), "lighthouse": str(lighthouse.pk)}
+        cells = {UNCHANGED_INPUT_NAME: " ".join(relations)} if left_out else relations
+        formset_class = formwork_modelformset_factory(Boat, fields=["name", *relations], extra=0)
+        counts = []
+        for _ in range(2):
+            boat = Boat.objects.create(name="Ida", harbor=harbor, lighthouse=lighthouse)
+            rows = [{"id": str(pk), "name": "Uwe", **cells} for pk in range(1, boat.pk + 1)]
+            formset = formset_class(_data(rows, initial=len(rows)))
+            with CaptureQueriesContext(connection) as captured:
+                assert formset.is_valid(), formset.errors
+            counts.append(len(captured))
+            found = [(form.cleaned_data["harbor"], form.cleaned_data["lighthouse"]) for form in formset]
+            assert found == [(harbor, lighthouse)] * len(rows)
+
+        assert counts[0] == counts[1]
+    finally:
+        with connection.schema_editor() as editor:
+            for model in reversed(tables):
+                editor.delete_model(model)
 
 
 def test_each_form_gets_its_own_instance_of_a_posted_row():

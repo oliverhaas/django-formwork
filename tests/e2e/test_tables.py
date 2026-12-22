@@ -5,10 +5,10 @@ import datetime as dt
 import pytest
 from admin_app.models import Category, Item, Tag
 from django import forms
-from django.forms import ModelChoiceField
 from django.utils.datastructures import MultiValueDict
 from django.utils.html import format_html
 from django.views import View
+from e2e.models import DirtyTrackedData, Region
 from playwright.sync_api import expect
 
 from django_formwork import (
@@ -21,7 +21,15 @@ from django_formwork import (
     formwork_modelformset_factory,
 )
 from django_formwork.forms import UNCHANGED_INPUT_NAME
-from django_formwork.widgets import ChoiceLabel, ComboBox, ComboBoxMultiple, DatePicker, Select, SelectMultiple
+from django_formwork.widgets import (
+    CheckboxSelectMultiple,
+    ChoiceLabel,
+    ComboBox,
+    ComboBoxMultiple,
+    DatePicker,
+    Select,
+    SelectMultiple,
+)
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -302,7 +310,7 @@ def test_a_table_posts_only_its_changed_rows_and_cells_and_keeps_what_changed_si
 
 
 class OpenRowForm(RowForm):
-    category = ModelChoiceField(Category.objects.exclude(slug="garden"), widget=Select())
+    category = forms.ModelChoiceField(Category.objects.exclude(slug="garden"), widget=Select())
 
 
 OpenRowFormSet = formwork_modelformset_factory(Item, form=OpenRowForm, extra=0)
@@ -314,19 +322,29 @@ class OpenRowCell(FormworkCellMixin):
 
 
 @pytest.mark.parametrize("cell_view", [None, OpenRowCell])
-def test_a_stored_choice_that_the_form_no_longer_offers_shows_its_error_and_takes_another(rows_page, items, cell_view):
+def test_a_stored_choice_that_the_form_no_longer_offers_shows_its_error_until_the_user_picks_another(
+    rows_page, items, cell_view
+):
     Item.objects.filter(name="Lamp").update(category=Category.objects.get(slug="garden"))
     page = rows_page.page
     rows_page.open(lambda: OpenRowFormSet(queryset=Item.objects.order_by("pk")), cell_view, form=True)
     notes = _row(rows_page, "Lamp").locator("td[data-field=notes] input[type=text]")
     notes.press_sequentially("Brass")
     notes.press("Enter")
-    failed = OpenRowFormSet(_posted(rows_page), queryset=Item.objects.order_by("pk"))
-    assert not failed.is_valid()
+    data = _posted(rows_page)
+    error = (
+        "The stored value “Garden” is no longer valid. "
+        "Select a valid choice. That choice is not one of the available choices."
+    )
+    for _save in range(2):
+        failed = OpenRowFormSet(data, queryset=Item.objects.order_by("pk"))
+        assert failed.errors == [{}, {"category": [error]}, {}]
+        rows_page.open(lambda: failed, cell_view, form=True)  # noqa: B023 (called before the next turn)
+        assert _posted(rows_page) == data
 
-    rows_page.open(lambda: failed, cell_view, form=True)
     cell = _row(rows_page, "Lamp").locator("td[data-field=category]")
     toggle = cell.locator("summary")
+    expect(toggle).to_have_text("Garden", use_inner_text=True)
     chips = _row(rows_page, "Lamp").locator("td[data-field=notes] .formwork-chips")
     border = "el => getComputedStyle(el).borderTopColor"
     assert toggle.evaluate(border) != chips.evaluate(border)
@@ -340,6 +358,97 @@ def test_a_stored_choice_that_the_form_no_longer_offers_shows_its_error_and_take
     fixed.save()
     lamp = Item.objects.get(name="Lamp")
     assert (lamp.category.slug, lamp.notes) == ("kitchen", "Lamp, Kettle, Brass")
+    assert rows_page.errors == []
+
+
+@pytest.mark.parametrize("widget", [forms.SelectMultiple, CheckboxSelectMultiple, SelectMultiple])
+def test_a_multiple_choice_keeps_the_stored_values_that_the_user_leaves_in_it_and_drops_the_others(
+    rows_page, items, widget
+):
+    class OpenTagsForm(FormworkModelForm):
+        tags = forms.ModelMultipleChoiceField(Tag.objects.exclude(name__in=["new", "sale"]), widget=widget())
+
+        class Meta:
+            model = Item
+            fields = ["quantity", "tags"]
+
+    toaster = Item.objects.get(name="Toaster")
+    formset_class = formwork_modelformset_factory(Item, form=OpenTagsForm, extra=0)
+    saved = Item.objects.filter(pk=toaster.pk)
+    rows_page.open(lambda: formset_class(queryset=saved), form=True)
+    page = rows_page.page
+    page.locator("[name$=-quantity]").fill("7")
+    tags = page.locator("td[data-field=tags]")
+
+    def save_with_error():
+        data = _posted(rows_page)
+        failed = formset_class(data, queryset=saved)
+        assert list(failed.errors[0]) == ["tags"]
+        rows_page.open(lambda: failed, form=True)
+        assert _posted(rows_page) == data
+
+    def drop(name):
+        if widget is forms.SelectMultiple:
+            tags.locator("option", has_text=name).evaluate(
+                "o => { o.selected = false; o.closest('select').dispatchEvent(new Event('change', {bubbles: true})) }"
+            )
+        elif widget is CheckboxSelectMultiple:
+            tags.locator("label", has_text=name).locator("input").uncheck()
+        else:
+            tags.locator("summary").click()
+            tags.get_by_role("option", name=name).click()
+
+    save_with_error()
+    drop("new")
+    save_with_error()
+    drop("sale")
+    fixed = formset_class(_posted(rows_page), queryset=saved)
+
+    assert fixed.is_valid(), fixed.errors
+    fixed.save()
+    toaster.refresh_from_db()
+    assert (toaster.quantity, [tag.name for tag in toaster.tags.order_by("name")]) == (7, ["eco", "used"])
+    assert rows_page.errors == []
+
+
+@pytest.mark.parametrize("widget", [forms.Select, forms.RadioSelect])
+def test_a_stored_choice_that_the_user_cleared_stays_cleared_when_another_cell_fails(rows_page, widget):
+    class OpenRegionForm(FormworkModelForm):
+        region = forms.ModelChoiceField(
+            Region.objects.exclude(name="North"), required=False, blank=True, widget=widget()
+        )
+
+        class Meta:
+            model = DirtyTrackedData
+            fields = ["name", "email", "region"]
+
+    formset_class = formwork_modelformset_factory(DirtyTrackedData, form=OpenRegionForm, extra=0)
+    north = Region.objects.create(name="North")
+    stored = DirtyTrackedData.objects.create(name="Ada", email="ada@example.com", region=north)
+    page = rows_page.page
+    rows_page.open(lambda: formset_class(queryset=DirtyTrackedData.objects.all()), form=True)
+    page.locator("[name$=-name]").fill("Bob")
+    data = _posted(rows_page)
+
+    for error in ("region", "email"):
+        failed = formset_class(data, queryset=DirtyTrackedData.objects.all())
+        assert list(failed.errors[0]) == [error]
+        rows_page.open(lambda: failed, form=True)  # noqa: B023 (called before the next turn)
+        if error == "region":
+            region = page.locator("td[data-field=region]")
+            if widget is forms.Select:
+                region.locator("select").select_option("")
+            else:
+                region.locator("input[value='']").check()
+            page.locator("[name$=-email]").fill("bob")
+            data = _posted(rows_page)
+    page.locator("[name$=-email]").fill("bob@example.com")
+    fixed = formset_class(_posted(rows_page), queryset=DirtyTrackedData.objects.all())
+
+    assert fixed.is_valid(), fixed.errors
+    fixed.save()
+    stored.refresh_from_db()
+    assert (stored.name, stored.email, stored.region) == ("Bob", "bob@example.com", None)
     assert rows_page.errors == []
 
 

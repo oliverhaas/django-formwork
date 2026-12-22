@@ -79,8 +79,16 @@ const getInitialOptions = (field) => {
   }
 };
 
+// Whether the user can check a field's first options again: the form may no longer offer one of them.
+const offersInitial = (field) => {
+  const values = new Set([...field.querySelectorAll("input")].map((el) => el.value));
+  return getInitialOptions(field)?.every((value) => !value || values.has(value)) ?? false;
+};
+
 const getFieldValue = (el) => {
   if (el.type === "checkbox" || el.type === "radio") return el.checked ? el.value : "";
+  // The value of a multiple select is its first selected option alone.
+  if (el.type === "select-multiple") return [...el.selectedOptions].map((option) => option.value).join(",");
   return el.value;
 };
 
@@ -162,7 +170,7 @@ const initDirtyTracking = (form) => {
   // A field with several inputs (a date range) is dirty while any of them
   // differs, whichever one the event came from.
   const dirty = (field) => {
-    if (field.hasAttribute("data-formwork-changed") && !("formworkInitial" in field.dataset)) return true;
+    if (field.hasAttribute("data-formwork-changed") && !offersInitial(field)) return true;
     const selectMultiple = field.querySelector("details.formwork-select-multiple");
     if (selectMultiple) return getSelectMultipleValue(selectMultiple) !== (baseline.get(selectMultiple) ?? "");
     const controls = [...field.querySelectorAll("input[name], select[name], textarea[name]")];

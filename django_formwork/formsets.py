@@ -675,7 +675,8 @@ class _PostedChoices:
                     values.add(value)
         if not values:
             return {}
-        return {str(getattr(row, self.key)): row for row in self.queryset.filter(**{f"{self.key}__in": values})}
+        # The attname: a key that is itself a relation, such as the parent link of an inherited model, reads as a row.
+        return {str(getattr(row, key.attname)): row for row in self.queryset.filter(**{f"{self.key}__in": values})}
 
     def to_python(self, field: ModelChoiceField, value: Any) -> Any:  # noqa: ANN401
         """Django's ``to_python``, which finds a value among ``rows`` instead of its own query.
@@ -688,7 +689,7 @@ class _PostedChoices:
             if (row := self.rows.get(text)) is not None:
                 # Each form gets an instance of its own, as from its own query.
                 return copy.copy(row)
-            # Text is left to Django's own query, as the database may compare it by a collation.
+            # Text is left to Django's own query, as the database can compare it by a collation.
             if isinstance(value, int | UUID) and text in self.looked_up:
                 raise ValidationError(
                     field.error_messages["invalid_choice"], code="invalid_choice", params={"value": value}
@@ -827,8 +828,8 @@ class _LoadedAtOnceMixin:
         ):
             kwargs.setdefault("empty_permitted", True)
         form = super()._construct_form(i, **kwargs)  # type: ignore[misc]
-        # Exempts the form from FORMWORK_FORCE_ASYNC, as a formset validates and saves synchronously, and lets a
-        # saved row render and read the marker of its unchanged cells.
+        # Exempts the form from FORMWORK_FORCE_ASYNC, as a formset validates and saves synchronously.
+        # Also lets a saved row render and read the marker of its unchanged cells.
         form._formwork_in_formset = True  # noqa: SLF001
         # A form whose __init__() reads changed_data has these without the marker.
         for name in ("changed_data", "_unchanged_fields"):
