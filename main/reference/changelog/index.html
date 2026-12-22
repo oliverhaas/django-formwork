@@ -1807,6 +1807,24 @@
   site, such as django-allauth: <code>LookupError: No installed app with label
   'admin'</code>. The project now starts, and such an app gets no admin pages, as
   Django's own apps get none (#142).</li>
+<li>In an admin list with <code>list_editable</code>, a user could change a row for which
+  <code>has_change_permission(request, obj)</code> is <code>False</code>: the row had fields, and a
+  save stored them. Such a row now shows its values as text, and a save skips
+  it, saves the other rows and warns how many it did not save. The same warning
+  shows when the user lost the change permission for the model while the list
+  was open; the save dropped the edits without a message.</li>
+<li>A save of an admin list with <code>list_editable</code> created a second record when the
+  row had left the admin's <code>get_queryset()</code> while the list was open, for example
+  because someone else archived it, or failed with a server error when the model
+  has other required fields. A forged post could also add records without the
+  add permission. A save now skips a row that is no longer in the list, saves
+  the others and warns how many it did not save. A post that adds rows gets a
+  400.</li>
+<li>After a failed save of an admin list, "Please correct the error below." stayed
+  above the rows when the next save worked. It now goes with that save.</li>
+<li>A read-only row of an admin list, such as a row in the related-object dialog,
+  had fields when the admin's <code>get_changelist_formset()</code> set <code>fields</code>. It shows
+  its values as text and no longer uses the project's form or formset.</li>
 </ul>
 <h2 id="020-2026-12-15">0.2.0 (2026-12-15)<a class="headerlink" href="#020-2026-12-15" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
