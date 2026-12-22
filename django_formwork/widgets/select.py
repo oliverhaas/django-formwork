@@ -565,7 +565,8 @@ class SearchableSelectMixin(_FormworkTemplatesMixin, _SelectBase):
         self, name: str, attrs: dict[str, Any] | None = None, renderer: BaseRenderer | None = None
     ) -> SafeString:
         """The option rows with nothing chosen, which the selects of a table column copy when they open."""
-        widget = self.get_context(name, None, attrs)["widget"]
+        # Hidden inputs post what a row picks. A name here would post it for the row that rendered this list as well.
+        widget = {**self.get_context(name, None, attrs)["widget"], "option_name": ""}
         context = {"widget": widget, "options": widget["options"], "truncated": False, "more_url": None}
         return self._render(self.option_list_template_name, context, renderer)
 

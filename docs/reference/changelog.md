@@ -32,6 +32,10 @@
 - A user model's `password` in `list_display`, and the old value in the preview of
   an import that changes it, showed the whole hash. Both now show the masked
   summary that Django's admin shows.
+- In an editable table, an option picked in a `SelectMultiple` also went to the
+  first row when all rows of the column share their options: the first row could
+  save the picks of the other rows, and its own picks twice. Each row now posts
+  its own picks, once.
 - `collectstatic` with `ManifestStaticFilesStorage` stopped on
   `formwork/formwork.css` with "The file 'icons/lucide/info.svg' could not be
   found" (#136). The `btn-icon` and `alert-icon` glyphs did not load when the

@@ -4,6 +4,7 @@ import datetime as dt
 
 import pytest
 from admin_app.models import Category, Item, Tag
+from django import forms
 from django.utils.datastructures import MultiValueDict
 from django.utils.html import format_html
 from django.views import View
@@ -247,6 +248,31 @@ def _posted(rows_page):
     ):
         data.appendlist(name, value)
     return data
+
+
+def test_each_row_posts_its_own_picks_from_the_options_that_the_rows_share(rows_page, items):
+    class SizesForm(FormworkModelForm):
+        data = forms.MultipleChoiceField(choices=[("s", "Small"), ("m", "Medium")], widget=SelectMultiple())
+
+        class Meta:
+            model = Item
+            fields = ["data"]
+
+    formset_class = formwork_modelformset_factory(Item, form=SizesForm, extra=0)
+    queryset = Item.objects.exclude(name="Toaster").order_by("pk")
+    queryset.update(data=[])
+    rows_page.open(lambda: formset_class(queryset=queryset), form=True)
+    cells = rows_page.page.locator("td[data-field=data]")
+    for cell, size in zip(cells.all(), ["Small", "Medium"], strict=True):
+        cell.locator("summary").click()
+        cell.get_by_role("option", name=size).click()
+        cell.locator("summary").click()
+
+    saved = formset_class(_posted(rows_page), queryset=queryset)
+    assert saved.is_valid(), saved.errors
+    saved.save()
+    assert list(queryset.values_list("data", flat=True)) == [["s"], ["m"]]
+    assert rows_page.errors == []
 
 
 def test_a_table_posts_only_its_changed_rows_and_cells_and_keeps_what_changed_since_the_page_loaded(rows_page, items):
