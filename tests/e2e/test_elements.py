@@ -1,5 +1,7 @@
 """E2e tests for standalone HTML elements auto-styled by formwork.css."""
 
+import pytest
+
 
 class TestStandaloneElements:
     """Verify that raw HTML inputs get DaisyUI styling from formwork.css."""
@@ -110,3 +112,44 @@ def test_a_daisyui_tab_or_button_made_from_an_input_keeps_its_own_look(elements_
     assert padding("input.tab:checked") == padding("input.tab:not(:checked)")
     assert width("input.btn[aria-label=Two]") == width("button.btn >> text=Two")
     assert width("input.btn[aria-label=Bold]") == width("button.btn >> text=Bold")
+
+
+_LONG_LABEL = "Garden furniture and outdoor lighting (closed)"
+_DAISYUI_ARROW_PADDING = 28
+
+
+@pytest.mark.parametrize(("direction", "fade"), [("ltr", "to right"), ("rtl", "to left")])
+def test_a_long_label_of_a_native_select_fades_out_before_the_arrow(elements_page, direction, fade):
+    select = elements_page.locator("select:not(.select-soft)").first
+    select.evaluate(
+        """(el, [direction, label]) => {
+            document.documentElement.dir = direction;
+            el.style.width = "160px";
+            el.replaceChildren(new Option("A"), new Option(label));
+        }""",
+        [direction, _LONG_LABEL],
+    )
+
+    def arrow():
+        box = select.bounding_box()
+        x = box["x"] + box["width"] - _DAISYUI_ARROW_PADDING if direction == "ltr" else box["x"] + 1
+        return elements_page.screenshot(
+            clip={"x": x, "y": box["y"], "width": _DAISYUI_ARROW_PADDING - 1, "height": box["height"]}
+        )
+
+    short = arrow()
+    select.evaluate("el => { el.selectedIndex = 1 }")
+    assert arrow() == short
+    assert fade in select.evaluate("el => getComputedStyle(el, '::after').maskImage")
+
+
+def test_the_options_of_a_native_multiple_select_are_a_list(elements_page):
+    select = elements_page.locator("select:not(.select-soft)").first
+    tops = select.evaluate(
+        """el => {
+            el.multiple = true;
+            return [...el.options].map((option) => option.getBoundingClientRect().top);
+        }"""
+    )
+    assert len(tops) == 4
+    assert tops == sorted(set(tops))

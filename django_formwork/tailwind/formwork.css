@@ -1420,6 +1420,37 @@ select {
     @apply select w-full focus-primary;
 }
 
+/* Chrome puts a native select's label in a box of its own that page CSS cannot
+   reach, so DaisyUI's ellipsis does not apply and a long label ran under the
+   arrow. The label ends where the arrow's padding starts, and its last letters
+   fade into the field's color. A select in Firefox has no ::after and shortens
+   the label itself. */
+select:not([multiple], [size]) {
+    overflow: clip;
+    overflow-clip-margin: content-box;
+}
+
+select:not([multiple], [size])::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 1.75rem; /* DaisyUI's padding around the arrow */
+    width: 1.25rem;
+    height: 1lh;
+    margin-block: auto;
+    background-color: inherit;
+    mask-image: linear-gradient(to right, #0000, #000);
+}
+
+select:not([multiple], [size]):dir(rtl)::after {
+    mask-image: linear-gradient(to left, #0000, #000);
+}
+
+/* DaisyUI's inline-flex would put the options of a list side by side in Chrome. */
+select:is([multiple], [size]) {
+    display: inline-block;
+}
+
 /* SelectMultiple / Select summary triggers: DaisyUI .select
    applied via @apply to avoid @layer utilities conflict. */
 details.formwork-select > summary,
@@ -2268,10 +2299,9 @@ input.combobox-input[aria-invalid="true"] {
         max-width: 100%;
     }
 
-    /* Native selects size to their widest option (uncappable from CSS), so
-       they get a fixed floor, not a measured one. That width does not
-       depend on the picked option, so a table column keeps its width when
-       the value changes. */
+    /* A native select has no hidden copy of its labels to measure, so it
+       gets a fixed floor. Firefox sizes it to its widest option, Chrome to
+       the picked one. */
     select {
         min-width: min(100%, var(--formwork-autowidth-min, 6rem));
     }

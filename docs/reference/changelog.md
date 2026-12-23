@@ -64,6 +64,9 @@
 - A read-only row of an admin list, such as a row in the related-object dialog,
   had fields when the admin's `get_changelist_formset()` set `fields`. It shows
   its values as text and no longer uses the project's form or formset.
+- In Chrome, a label longer than its native `<select>` ran under the arrow. It
+  now fades out before the arrow. The options of a `<select multiple>`, which
+  Chrome showed side by side on top of each other, are a list again.
 
 ## 0.2.0 (2026-12-15)
 
