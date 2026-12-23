@@ -1803,6 +1803,8 @@ class ModelAdmin(BaseModelAdmin):
             else:
                 formset = FormSet(queryset=cast("models.QuerySet[Any]", cl.page.object_list))
             self._drop_unsavable_rows(request, formset)
+            if saving:
+                cl.keep_rows([form.instance.pk for form in formset.forms])
             share_choices(formset, share=self.share_choices)
             if self.list_editable_stubs:
                 stub_formset(formset, self._cell_url, share=self.share_choices)

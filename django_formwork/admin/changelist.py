@@ -545,6 +545,19 @@ class ChangeList:
     def result_list(self) -> list[models.Model]:
         return self.prepare(list(self.page.object_list))
 
+    def keep_rows(self, pks: list[Any]) -> None:
+        """Put the rows of ``pks`` on this page, each at its place in the order.
+
+        A failed save keeps an edited row this way when someone else changed it in the meantime, so that it no
+        longer matches the filters or is on another page. The list would drop the edit with the row."""
+        shown = {obj.pk for obj in self.result_list}
+        if shown.issuperset(pks):
+            return
+        queryset = self.model_admin.get_changelist_queryset(
+            self.request, self.root_queryset.filter(pk__in=shown.union(pks))
+        )
+        self.result_list = self.prepare(list(queryset.order_by(*self.ordering)))
+
     def prepare(self, rows: list[models.Model]) -> list[models.Model]:
         """``rows`` with the values of the list's display annotations, after the admin's ``prepare_rows``."""
         annotate_rows(rows, display_annotations(self.list_display, self.model_admin))

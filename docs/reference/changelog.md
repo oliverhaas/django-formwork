@@ -61,6 +61,10 @@
   400.
 - After a failed save of an admin list, "Please correct the error below." stayed
   above the rows when the next save worked. It now goes with that save.
+- A failed save of an admin list lost a valid edit without a message when its
+  row no longer matched the filters or had moved to another page, for example
+  because someone else had changed it. The row now stays in the list with the
+  edit until the save works.
 - A read-only row of an admin list, such as a row in the related-object dialog,
   had fields when the admin's `get_changelist_formset()` set `fields`. It shows
   its values as text and no longer uses the project's form or formset.

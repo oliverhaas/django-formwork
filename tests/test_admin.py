@@ -1960,6 +1960,31 @@ def test_list_editable_saves_a_row_that_left_the_filter_and_not_one_that_left_th
     assert dict(Item.objects.values_list("name", "quantity")) == {"Alpha kettle": 0, "Beta lamp": 51}
 
 
+def test_list_editable_failed_save_keeps_the_edit_of_a_row_that_left_the_filter(admin_client, catalog):
+    gamma = Item.objects.create(name="Gamma mug", category=catalog.office)
+    Item.objects.filter(pk=catalog.beta.pk).update(status=Item.Status.ACTIVE)
+
+    response = save_list(admin_client, (catalog.beta, 51), (gamma, -1), query="?status=draft&o=1")
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    rows = soup.select("#changelist-table tr[data-pk]")
+    assert [(row["data-pk"], row.select_one("input[name$=-quantity]")["value"]) for row in rows] == [
+        (str(catalog.beta.pk), "51"),
+        (str(gamma.pk), "-1"),
+    ]
+
+
+def test_list_editable_failed_save_keeps_the_edits_when_no_row_matches_the_filter(admin_client, catalog):
+    Item.objects.update(status=Item.Status.ACTIVE)
+
+    response = save_list(admin_client, (catalog.beta, 51), (catalog.alpha, -1), query="?status=draft")
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    values = [field["value"] for field in soup.select("#changelist-table input[name$=-quantity]")]
+    assert sorted(values) == ["-1", "51"]
+    assert soup.select_one("[data-save]")
+
+
 def test_list_editable_post_cannot_add_a_row(staff_client, catalog, monkeypatch):
     monkeypatch.setattr(site.get_model_admin(Category), "list_display", ["slug", "name"])
     monkeypatch.setattr(site.get_model_admin(Category), "list_editable", ["name"])
