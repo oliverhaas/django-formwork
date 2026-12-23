@@ -178,6 +178,11 @@ tr:not(:hover, :focus-within) > :is([data-editable], [data-tabular] tbody:not([d
   & input::-webkit-calendar-picker-indicator {
     opacity: 0;
   }
+
+  /* Without its arrow, a native select's label may use the arrow's room. */
+  & select {
+    overflow-clip-margin: padding-box;
+  }
 }
 
 /* A header with its help tip open lies over the pinned columns and the column toggle, which

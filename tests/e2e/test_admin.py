@@ -16,6 +16,7 @@ from django.utils.html import format_html
 from PIL import Image
 from playwright.sync_api import expect
 
+from django_formwork import FormworkModelForm
 from django_formwork.admin import VERTICAL, ActionLocation, TabularInline, action, site, slot
 from django_formwork.search import SEARCH_PAGE_SIZE
 
@@ -930,6 +931,35 @@ def test_a_pointer_resting_on_a_select_stub_loads_the_closed_select(admin_page, 
     expect(status_cell.locator("[x-data=formworkSelect]")).to_be_attached()
     expect(status_cell.get_by_role("option", name="Active")).to_be_hidden()
     assert admin_page.errors == []
+
+
+class _NativeCategoryForm(FormworkModelForm):
+    category = forms.ModelChoiceField(Category.objects.all())
+
+
+def test_a_native_select_at_rest_shows_its_label_where_the_arrow_was(admin_page, live_server, kitchen, monkeypatch):
+    model_admin = site.get_model_admin(Item)
+    monkeypatch.setattr(model_admin, "form", _NativeCategoryForm)
+    monkeypatch.setattr(model_admin, "list_editable", ["category"])
+    Item.objects.create(name="Kettle", category=kitchen)
+    admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
+    select = admin_page.locator("#changelist-table select[name$=-category]")
+    select.evaluate(
+        """el => {
+            el.style.width = "160px";
+            el.replaceChildren(new Option("A"), new Option("Garden furniture and outdoor lighting (closed)"));
+        }"""
+    )
+
+    def arrow():
+        box = select.bounding_box()
+        return admin_page.screenshot(
+            clip={"x": box["x"] + box["width"] - 28, "y": box["y"], "width": 27, "height": box["height"]}
+        )
+
+    short = arrow()
+    select.evaluate("el => { el.selectedIndex = 1 }")
+    assert arrow() != short
 
 
 def test_a_long_option_in_a_list_cell_wraps_inside_its_list(admin_page, live_server, kitchen, monkeypatch):
