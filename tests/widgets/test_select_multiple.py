@@ -315,13 +315,13 @@ def test_select_multiple_renders_widget_class_on_details():
 
 @pytest.mark.unit
 def test_select_multiple_renders_summary_trigger():
-    """Rendered HTML has a <summary> element with 'text-left' class."""
+    """Rendered HTML has a <summary> element with 'text-start' class."""
     widget = SelectMultiple(choices=[("a", "A"), ("b", "B")])
     soup = render_widget(widget, name="test")
     summary = soup.find("summary")
     assert summary is not None
     # DaisyUI .select is applied via CSS @apply, not directly in HTML
-    assert "text-left" in summary.get("class", [])
+    assert "text-start" in summary.get("class", [])
 
 
 @pytest.mark.unit

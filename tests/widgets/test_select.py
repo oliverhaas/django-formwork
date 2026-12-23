@@ -232,12 +232,12 @@ def test_select_class_on_wrapper():
 
 @pytest.mark.unit
 def test_select_renders_summary_trigger():
-    """The trigger is a <summary> with text-left class (DaisyUI .select via @apply)."""
+    """The trigger is a <summary> with text-start class (DaisyUI .select via @apply)."""
     widget = Select(choices=[("a", "Alpha")])
     soup = render_widget(widget, name="test")
     summary = soup.find("summary")
     assert summary is not None
-    assert "text-left" in summary.get("class", [])
+    assert "text-start" in summary.get("class", [])
 
 
 @pytest.mark.unit

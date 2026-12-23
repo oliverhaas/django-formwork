@@ -67,6 +67,9 @@
 - In Chrome, a label longer than its native `<select>` ran under the arrow. It
   now fades out before the arrow. The options of a `<select multiple>`, which
   Chrome showed side by side on top of each other, are a list again.
+- In a right-to-left page, the label of a `Select` or `SelectMultiple` stood at
+  the left, next to the arrow. It now starts at the right, as in every other
+  field.
 
 ## 0.2.0 (2026-12-15)
 

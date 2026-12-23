@@ -102,7 +102,7 @@
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {% for status, label, icon_name, color in tiles %}
       {% set count = result.counts[status] %}
-      <button type="button" class="card cursor-pointer card-border border-base-300 bg-base-100 px-4 py-3 text-left shadow-sm inset-shadow-2xs inset-shadow-white/[calc(var(--depth)*5%)] transition-colors hover:border-base-content/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50 disabled:hover:border-base-300"
+      <button type="button" class="card cursor-pointer card-border border-base-300 bg-base-100 px-4 py-3 text-start shadow-sm inset-shadow-2xs inset-shadow-white/[calc(var(--depth)*5%)] transition-colors hover:border-base-content/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50 disabled:hover:border-base-300"
               :class="show === '{{ status }}' && 'border-primary! ring ring-primary'"
               aria-pressed="false" :aria-pressed="(show === '{{ status }}').toString()"
               @click="show = show === '{{ status }}' ? '' : '{{ status }}'"{% if not count %} disabled{% endif %}>

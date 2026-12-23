@@ -1455,7 +1455,7 @@ select:is([multiple], [size]) {
    applied via @apply to avoid @layer utilities conflict. */
 details.formwork-select > summary,
 details.formwork-select-multiple > summary {
-    @apply select w-full text-left focus-primary;
+    @apply select w-full text-start focus-primary;
     list-style: none;
     cursor: pointer;
 }
