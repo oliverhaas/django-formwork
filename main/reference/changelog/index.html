@@ -1776,6 +1776,22 @@
   build stops with a file it cannot find. The static path of your built CSS
   stays the same.</li>
 <li><code>{% formwork_css %}</code> is removed. Link the CSS that your Tailwind step builds.</li>
+<li>A changed row of an editable table, of the admin's list or of a tabular
+  inline now validates the cells that the user did not change, too. A stored
+  value that no longer passes the field's own checks, such as a foreign key
+  whose object left the queryset, blocks the row, and the cell names the value:
+  "The stored value “Ada” is no longer valid. Select a valid choice. ..." A
+  select shows that value as an extra option of the row until the user picks
+  another one or clears it. Set <code>Meta.unchanged_cells = "trust"</code> on the form, or
+  the new setting <code>FORMWORK_UNCHANGED_CELLS = "trust"</code> for the project, to keep
+  such values.
+  A custom form field in such a row must accept the stored Python value in
+  <code>clean()</code>, as Django asks of a disabled field. See
+  <a href="../formsets/#unchanged-cells">Unchanged cells</a>.</li>
+<li>Only the rows of a formwork formset read which cells a post names as
+  unchanged. A view that saves rows of <code>as_rows()</code> through a form of its own or
+  through Django's formset blanks the cells the page left out. Bind the formwork
+  formset, or render the rows with a <code>save_url</code>.</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
@@ -1801,6 +1817,26 @@
   first row when all rows of the column share their options: the first row could
   save the picks of the other rows, and its own picks twice. Each row now posts
   its own picks, once.</li>
+<li>An edit in one cell of an editable table or of the admin's list skipped the
+  form's rules for the other cells. A <code>clean_end()</code> that rejects an end before
+  the start let the row through when only the start changed, an end that
+  <code>clean()</code> derives from the start kept its old value, and
+  <code>cleaned_data["owner"]</code> was a key instead of the object, so a rule that reads
+  <code>owner.active</code> ended in a 500. The other cells now go through the same rules
+  as posted ones, and a value that <code>clean_&lt;field&gt;()</code> or <code>clean()</code> changes in
+  <code>cleaned_data</code> is saved. A cell that they do not change still keeps the value
+  stored when the form saves, also where the form field itself would strip or
+  reformat it.</li>
+<li>A <code>FormworkModelForm</code> outside a table accepted <code>_formwork_unchanged</code> in its
+  post, so a user could keep a field's stored value although the form's
+  <code>clean()</code> resets it. Such a form now ignores the name.</li>
+<li>A changed <code>Select</code> or <code>SelectMultiple</code> with an error had the accent border of
+  a changed field, not the red one. Rebuild your CSS to get the fix.</li>
+<li>A change in a native <code>&lt;select multiple&gt;</code> that kept its first selected option
+  did not count as a change: the field got no mark, and an editable table did
+  not save it.</li>
+<li>In a formwork formset, a model whose <code>clean()</code> copies the object and calls
+  <code>full_clean()</code> on the copy got the check of the original object.</li>
 <li><code>collectstatic</code> with <code>ManifestStaticFilesStorage</code> stopped on
   <code>formwork/formwork.css</code> with "The file 'icons/lucide/info.svg' could not be
   found" (#136). The <code>btn-icon</code> and <code>alert-icon</code> glyphs did not load when the

@@ -2360,6 +2360,13 @@ is no longer in the admin's <code>get_queryset()</code>, such as a record that s
 The other rows still save, and a warning says how many did not. The first kind then shows
 its stored values as text, and the second goes from the list. A save never adds a record: a
 post with new rows gets a 400, as in Django's admin.</p>
+<p>Save also validates the other cells of a changed row. A cell whose stored value is no
+longer valid, such as a relation to an archived row, shows that value with an error that
+names it, and the row does not save until the user picks another value or clears an
+optional one. To keep such values, set <code>unchanged_cells = "trust"</code> on the <code>Meta</code> of the
+<code>form</code> of the <code>ModelAdmin</code> or of a tabular inline, or <code>FORMWORK_UNCHANGED_CELLS = "trust"</code>
+in the settings for the whole project
+(see <a href="../formsets/#unchanged-cells">Unchanged cells</a>).</p>
 <p>While cells have unsaved changes:</p>
 <ul>
 <li>the actions wait, and their buttons are disabled until the changes are saved.</li>

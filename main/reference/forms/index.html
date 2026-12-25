@@ -703,6 +703,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#unchanged_cells" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        unchanged_cells
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#changed-field-highlight" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1123,6 +1134,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#unchanged_cells" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        unchanged_cells
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#changed-field-highlight" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1304,9 +1326,9 @@ search exists in every worker before the first request. A single
 <code>ImproperlyConfigured</code> for a widget without <code>search_decorator</code>: pass an auth
 decorator such as <code>login_required</code>, or <code>None</code> for a public endpoint. A bad <code>Meta</code>
 option fails the same way, when Python creates the class: an <code>error_display</code> or
-<code>help_display</code> other than <code>"auto"</code>, <code>"inline"</code> or <code>"tooltip"</code>, a <code>mandatory</code> that is a string or
-names a field the form lacks, and <code>validate_dirty_only</code> on a model without
-<code>get_dirty_fields()</code>. See
+<code>help_display</code> other than <code>"auto"</code>, <code>"inline"</code> or <code>"tooltip"</code>, an <code>unchanged_cells</code> other than
+<code>"validate"</code> or <code>"trust"</code>, a <code>mandatory</code> that is a string or names a field the form
+lacks, and <code>validate_dirty_only</code> on a model without <code>get_dirty_fields()</code>. See
 <a href="../views/#server-side-search">Views</a> for the endpoint and the
 <a href="../../getting-started/quickstart/#server-side-search">quickstart</a> for a worked
 example.</p>
@@ -1476,6 +1498,18 @@ model-level exclusions apply only to existing instances. On create, the
 where it covers the field-level skips.</p>
 <p>The <a href="../../cookbook/#step-6-skip-validation-for-unchanged-fields">cookbook</a>
 walks through a legacy-data example.</p>
+<h2 id="unchanged_cells">unchanged_cells<a class="headerlink" href="#unchanged_cells" title="Permanent link">&para;</a></h2>
+<p><code>Meta.unchanged_cells</code> is for the form of an <a href="../formsets/#editable-tables">editable table</a>,
+where a changed row posts only its changed cells. It decides what happens to a stored
+value that the user did not change and that no longer passes the field's own validation:</p>
+<ul>
+<li><code>"validate"</code>, the default, shows an error on the cell.</li>
+<li><code>"trust"</code> keeps the value.</li>
+</ul>
+<p>The setting <code>FORMWORK_UNCHANGED_CELLS</code> changes the default. Both values run
+<code>clean_&lt;field&gt;()</code>, <code>clean()</code> and the uniqueness and constraint checks for the unchanged
+cells, which <code>validate_dirty_only</code> skips. With <code>validate_dirty_only</code> on, <code>unchanged_cells</code>
+has no effect. See <a href="../formsets/#unchanged-cells">Unchanged cells</a>.</p>
 <h2 id="changed-field-highlight">Changed-field highlight<a class="headerlink" href="#changed-field-highlight" title="Permanent link">&para;</a></h2>
 <p><code>data-formwork-dirty</code> on a <code>&lt;form&gt;</code> marks each field whose value differs from
 the value the page loaded with. The field's border and focus ring take the
@@ -1513,7 +1547,7 @@ and an event adapt it to markup that is not a field group:</p>
 <tr>
 <td><code>data-formwork-initial</code></td>
 <td>an element with <code>data-formwork-changed</code></td>
-<td>A JSON list of the option values a checkbox, radio or switch field had checked at first. The page then marks each changed option, and drops the mark when the user checks the first options again</td>
+<td>A JSON list of the option values a checkbox, radio or switch field had checked at first. The page then marks each changed option, and drops the mark when the user checks the first options again. A field that no longer offers one of them stays marked</td>
 </tr>
 <tr>
 <td><code>formwork:dirty</code></td>
