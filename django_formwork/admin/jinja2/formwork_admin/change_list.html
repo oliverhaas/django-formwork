@@ -71,6 +71,8 @@
   </div>
 </div>
 
+{#- A failed save keeps the page scrolled, so its messages go into the toolbar of the table, which stays in view. #}
+{% if request.method != "POST" or not (cl.result_list and (actions or formset is not none)) %}{{ m.message_list(messages) }}{% endif %}
 {% block slot_top %}
 {% if "top" in slots %}{{ m.slot("top", slots["top"], class="mb-6") }}{% endif %}
 {% endblock %}

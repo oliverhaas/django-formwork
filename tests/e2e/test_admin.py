@@ -779,10 +779,10 @@ def test_an_edit_of_a_row_that_got_locked_or_left_the_list_does_not_stay_on_the_
 
     row[mug].locator("[data-editable] input").press("Enter")
 
-    toasts = admin_page.locator("#formwork-admin-toasts")
-    expect(toasts).to_contain_text("1 item was not saved: you may not change it.")
-    expect(toasts).to_contain_text("1 item was not saved: it is no longer in this list.")
-    expect(toasts).to_contain_text("1 item was changed successfully.")
+    messages = admin_page.locator("#changelist-messages")
+    expect(messages).to_contain_text("1 item was not saved: you may not change it.")
+    expect(messages).to_contain_text("1 item was not saved: it is no longer in this list.")
+    expect(messages).to_contain_text("1 item was changed successfully.")
     expect(row[mug]).to_have_count(0)
     expect(row[toaster].locator("td[data-field=quantity]")).to_have_text("3")
     expect(row[toaster].locator("td[data-field=quantity] input")).to_have_count(0)
@@ -794,6 +794,39 @@ def test_an_edit_of_a_row_that_got_locked_or_left_the_list_does_not_stay_on_the_
     admin_page.locator("#changelist-table thead input[type=checkbox]").check()
     expect(selected).to_have_text("2")
     assert dict(Item.objects.values_list("name", "quantity")) == {"Kettle": 4, "Toaster": 3}
+    assert admin_page.errors == []
+
+
+def test_the_messages_of_a_list_save_show_in_the_stuck_toolbar_until_the_next_save(admin_page, live_server, kitchen):
+    Item.objects.bulk_create(Item(name=f"Kettle {n:02}", category=kitchen, quantity=3) for n in range(40))
+    admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
+    toolbar = admin_page.locator("#changelist-toolbar")
+    message = toolbar.locator("#changelist-messages .alert")
+    cells = admin_page.locator("#changelist-table td[data-field=quantity] input")
+    height = toolbar.bounding_box()["height"]
+    cells.nth(30).scroll_into_view_if_needed()
+    place = cells.nth(30).bounding_box()["y"]
+
+    cells.nth(30).fill("4")
+    admin_page.locator("[data-save]").click()
+    expect(message).to_have_text("1 item was changed successfully.")
+    expect(message).to_be_in_viewport(ratio=1)
+    head = admin_page.locator("#changelist-table thead th").first
+    bar = toolbar.bounding_box()
+    assert head.bounding_box()["y"] == pytest.approx(bar["y"] + bar["height"], abs=1)
+    assert bar["height"] > height
+    assert cells.nth(30).bounding_box()["y"] == pytest.approx(place, abs=1)
+
+    cells.nth(30).fill("5")
+    cells.nth(31).fill("5")
+    cells.nth(31).press("Enter")
+    expect(message).to_have_text("2 items were changed successfully.")
+
+    message.get_by_role("button", name="Dismiss").click()
+    expect(message).to_have_count(0)
+    expect(admin_page.locator("#content")).to_be_focused()
+    assert toolbar.bounding_box()["height"] == height
+    assert cells.nth(30).bounding_box()["y"] == pytest.approx(place, abs=1)
     assert admin_page.errors == []
 
 
@@ -809,8 +842,8 @@ def test_a_list_save_without_the_permission_says_so_and_leaves_no_change_on_the_
 
     quantity.locator("input").press("Enter")
 
-    toasts = admin_page.locator("#formwork-admin-toasts")
-    expect(toasts).to_contain_text("1 item was not saved: you may not change it.")
+    messages = admin_page.locator("#changelist-messages")
+    expect(messages).to_contain_text("1 item was not saved: you may not change it.")
     expect(quantity).to_have_text("3")
     admin_page.locator("#changelist-table input[data-index]").check()
     expect(admin_page.get_by_role("button", name="Delete", exact=True)).to_be_enabled()
@@ -2103,7 +2136,7 @@ def test_inline_rows_stay_contiguous_after_a_removal(admin_page, live_server, ki
     group.locator(f"[name=parts-{initial}-name]").fill("Handle")
     admin_page.get_by_role("button", name="Save", exact=True).click()
 
-    expect(admin_page.locator(".toast .alert").first).to_be_visible()
+    expect(admin_page.locator("#formwork-admin-messages .alert").first).to_be_visible()
     assert sorted(item.parts.values_list("name", flat=True)) == ["Handle", "Lid"]
     assert admin_page.errors == []
 
@@ -2121,7 +2154,7 @@ def test_an_import_checks_the_file_then_saves_it(admin_page, live_server, kitche
     admin_page.get_by_role("button", name="Import 2 rows").click()
 
     expect(admin_page).to_have_url(f"{live_server.url}/admin/admin_app/item/")
-    expect(admin_page.locator(".toast")).to_contain_text("Imported 2 items: 1 added, 1 changed.")
+    expect(admin_page.locator("#formwork-admin-messages")).to_contain_text("Imported 2 items: 1 added, 1 changed.")
     kettle.refresh_from_db()
     assert kettle.quantity == 5
     assert Item.objects.get(name="Toaster").category == kitchen

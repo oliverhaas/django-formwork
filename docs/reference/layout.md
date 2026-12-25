@@ -5,7 +5,7 @@ has:
 
 - a top bar with the site's name, its links, a theme menu and the user's menu;
 - the breadcrumbs, the page's title and its buttons;
-- Django's messages as toasts.
+- Django's messages, above the page's title.
 
 Page shells for a list, a form, a detail page and a dashboard extend it.
 
@@ -205,14 +205,28 @@ fragment, imports them:
 | Macro | Shows |
 |---|---|
 | `stat(label, value, icon="", note="", href="")` | A figure on a dashboard. |
+| `message_list(messages, id="formwork-messages", class="mb-6")` | Django's messages, see [Messages](#messages). |
 | `empty_state(title, text="", icon="inbox", action_url="", action_label="", action_icon="plus")` | What is missing and the next step. |
 | `skeleton()` | A stand-in for a section that loads after the page, such as one with `hx-trigger="load"`. |
 
 ## Messages
 
-The layout shows Django's messages as toasts at the top right. A success or an
-info message goes after six seconds, but stays while the pointer or the focus
-is on it. An error or a warning stays until the user closes it.
+The layout shows Django's messages above the page's title. A message stays until
+the user closes it or opens another page.
+
+To show them somewhere else, empty the `messages` block and call the macro in
+the place you want:
+
+```jinja
+{% block messages %}{% endblock %}
+
+{% block content %}
+{{ message_list(get_messages(request)) }}
+{% endblock %}
+```
+
+A page that replaces the `page` block and doesn't show the messages gets them
+above its content.
 
 ## Theme and user menus
 

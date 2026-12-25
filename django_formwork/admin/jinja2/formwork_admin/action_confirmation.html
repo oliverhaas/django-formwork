@@ -21,6 +21,7 @@
   <input type="hidden" name="{{ action_field }}" value="{{ action.name }}">
   <input type="hidden" name="select_across" value="{{ "1" if select_across else "0" }}">
   <input type="hidden" name="post" value="yes">
+  {{ m.message_list(messages) }}
   {% call m.confirm_card(action.question or action.label, action.help_text, action.icon or "circle-check", "error" if action.danger else "primary", back_url, action.label, action.icon) %}
   {{ m.selected_objects(caption, objects, more, model_admin.get_icon()) }}
   {% if form is not none %}

@@ -621,7 +621,8 @@ without a change is not validated (see
 each takes its place in the list, so the other rows of the page don't load. A saved row
 that no longer matches the filters or the sort stays in its place until the list loads
 again. Discard loads the saved values again. Neither loads the page again: the list keeps
-its scroll position. Both stay disabled while no cell has a change. After a failed save,
+its scroll position. The toolbar shows the messages of a save until the next one.
+Both buttons stay disabled while no cell has a change. After a failed save,
 the list loads with the errors, and every changed cell stays marked and counted, so Save
 stays enabled.
 
@@ -1237,6 +1238,7 @@ class AuthorAdmin(admin.ModelAdmin):
 
 {% block content %}
 {{ m.page_header(title, icon_name=model_admin.get_icon()) }}
+{{ m.message_list(messages) }}
 <div class="card card-border border-base-300 bg-base-100 p-6">{{ count }} authors</div>
 {% endblock %}
 ```
@@ -1246,6 +1248,9 @@ class AuthorAdmin(admin.ModelAdmin):
 the admin's Jinja2 engine. The URL reverses under the site's name, for example
 `reverse("admin:myapp_author_stats")`. A page that belongs to no model goes in
 `AdminSite.get_urls()`, rendered with `site.render()` and `site.each_context(request)`.
+
+`m.message_list(messages)` shows Django's messages. A page that leaves it out gets them
+above its content.
 
 Put the page's markup in the `content` block. The links of the sidebar, the breadcrumbs,
 the list rows and the Add buttons replace that block and update the rest in place. To link

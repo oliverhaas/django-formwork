@@ -11,6 +11,7 @@
 {% block content %}
 {% set head_bg = "bg-[color-mix(in_srgb,var(--color-base-200)_50%,var(--color-base-100))]" %}
 {{ m.page_header(title, _("Check a file to see what it adds and changes. Nothing is saved until you import it."), "upload") }}
+{{ m.message_list(messages) }}
 
 {#- "Check file" morphs the page over htmx and keeps the picked file; "Import" posts the same file again and goes to the list. #}
 <form id="import-form" method="post" action="{{ request.get_full_path() }}" enctype="multipart/form-data" novalidate

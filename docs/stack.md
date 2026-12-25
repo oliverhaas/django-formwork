@@ -36,7 +36,7 @@ The [cookbook](cookbook.md) builds such a form step by step, and [Server-side se
 
 Some rules follow from this split:
 
-- Morph a large part of the page, such as the whole form or the page content, not single fields. One action often changes several places, and one morph keeps them all in step without extra templates. Use an out-of-band swap only for something outside that part, such as a toast.
+- Morph a large part of the page, such as the whole form or the page content, not single fields. One action often changes several places, and one morph keeps them all in step without extra templates. Use an out-of-band swap only for something outside that part, such as a count in the top bar.
 - Put no `<script>` in a template or an htmx fragment. A fragment comes back with each swap, and its script with it. Register an Alpine component in a static module, and load the module before `{% formwork_head %}` so that its `alpine:init` listener exists when Alpine starts.
 - A morph leaves the `open` state of a `<details>` or a `<dialog>` as it is, because formwork adds `open` to `htmx.config.morphIgnore`. Open and close them in the browser.
 - A script that calls into a widget that starts on first use sends it `formwork:start` first. See [Widgets](reference/widgets.md#requirements).

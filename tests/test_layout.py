@@ -11,6 +11,7 @@ from django import forms
 from django.contrib.auth.models import User
 from django.contrib.messages import constants
 from django.contrib.messages.storage.base import Message
+from django.contrib.messages.storage.session import SessionStorage
 from django.core.paginator import Paginator
 from django.http import HttpResponse
 from django.template import engines
@@ -41,7 +42,7 @@ class ProjectFilter(FormworkForm):
 
 
 def _render(source, context, request=None):
-    imports = '{% from "formwork/components.html" import nav_link, pagination, toasts, user_menu with context %}'
+    imports = '{% from "formwork/components.html" import message_list, nav_link, pagination, user_menu with context %}'
     html = engines["jinja2"].from_string(imports + source).render(context, request)
     return BeautifulSoup(html, "html.parser")
 
@@ -88,18 +89,47 @@ def test_pagination_shows_nothing_for_a_list_that_fits_one_page(rf):
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
-    ("level", "role", "sticky"),
+    ("level", "role", "color"),
     [
-        (constants.ERROR, "alert", True),
-        (constants.WARNING, "alert", True),
-        (constants.SUCCESS, "status", False),
-        (constants.INFO, "status", False),
+        (constants.ERROR, "alert", "alert-error"),
+        (constants.WARNING, "alert", "alert-warning"),
+        (constants.SUCCESS, "status", "alert-success"),
+        (constants.INFO, "status", "alert-info"),
+        (constants.DEBUG, "status", "alert-info"),
     ],
 )
-def test_toast_of_an_error_or_a_warning_stays_until_dismissed(level, role, sticky):
-    soup = _render("{{ toasts(messages) }}", {"messages": [Message(level, "Saved")]})
-    toast = soup.select_one("[x-data=formworkToast]")
-    assert (toast["role"], toast.has_attr("data-sticky")) == (role, sticky)
+def test_the_level_of_a_message_decides_its_look_whatever_its_tag(settings, level, role, color):
+    settings.MESSAGE_TAGS = {constants.ERROR: "danger"}
+    soup = _render("{{ message_list(messages) }}", {"messages": [Message(level, "Saved")]})
+    message = soup.select_one(".alert")
+    assert (message["role"], color in message["class"]) == (role, True)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("block", "place"),
+    [
+        ("{% block content %}<p>Hi</p>{% endblock %}", "main > #formwork-messages:has(.alert) + div h1"),
+        (
+            '{% block page %}<main id="content"><p>Hi</p></main>{% endblock %}',
+            "div:has(+ main) > #formwork-messages .alert",
+        ),
+        (
+            "{% block messages %}{% endblock %}{% block content %}{{ message_list(get_messages(request)) }}{% endblock %}",
+            "main > div:has(h1) + #formwork-messages .alert",
+        ),
+    ],
+    ids=["above the heading", "above a page of its own", "where the page puts them"],
+)
+def test_the_layout_shows_each_message_once(rf, block, place):
+    request = rf.get("/")
+    request.session = {}
+    request._messages = SessionStorage(request)
+    request._messages.add(constants.SUCCESS, "Saved.")
+    html = engines["jinja2"].from_string('{% extends "formwork/base.html" %}' + block).render({"title": "Hi"}, request)
+    soup = BeautifulSoup(html, "html.parser")
+    assert soup.select_one(place) is not None
+    assert len(soup.select(".alert")) == 1
 
 
 @pytest.mark.unit

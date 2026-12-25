@@ -11,6 +11,7 @@
 {% block content %}
 <div class="mx-auto max-w-3xl">
   {{ m.page_header(_("Exports"), _("Lists you exported, newest first. Large ones run in the background."), "download") }}
+  {{ m.message_list(messages) }}
   {% include "formwork_admin/export_list.html" %}
 </div>
 {% endblock %}

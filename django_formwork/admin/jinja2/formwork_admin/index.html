@@ -5,6 +5,7 @@
 
 {% block content %}
 {{ m.page_header(title, site_header) }}
+{{ m.message_list(messages) }}
 <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
   {#- Two columns only where each card fits an app name, and only for two apps or more. #}
   <div class="@container min-w-0">

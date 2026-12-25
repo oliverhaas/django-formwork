@@ -30,6 +30,7 @@
   <input type="hidden" name="select_across" value="{{ "1" if select_across else "0" }}">
   <input type="hidden" name="post" value="yes">
   {% endif %}
+  {{ m.message_list(messages) }}
   {% call m.confirm_card(title, lead, "lock" if blocked else "trash", "warning" if blocked else "error", back_url, none if blocked else _("Delete %(count)s %(name)s", count=number(count), name=objects_name), "trash") %}
   {% include "formwork_admin/delete_summary.html" %}
   {% endcall %}

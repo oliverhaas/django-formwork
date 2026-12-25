@@ -25,6 +25,7 @@
   {{ m.popup_inputs(is_popup, to_field) }}
   <input type="hidden" name="post" value="yes">
   {% endif %}
+  {{ m.message_list(messages) }}
   {% call m.confirm_card(title, lead, "lock" if blocked else "trash", "warning" if blocked else "error", change_url, none if blocked else _("Delete %(name)s", name=object_name), "trash") %}
   {% include "formwork_admin/delete_summary.html" %}
   {% endcall %}

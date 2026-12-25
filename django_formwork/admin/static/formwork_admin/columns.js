@@ -247,8 +247,26 @@
     }
   };
   window.addEventListener("resize", stick, { passive: true });
-  // The toolbar wraps on a narrow page, and its texts change with the selection.
-  const bars = new ResizeObserver(stick);
+  // The toolbar wraps on a narrow page, its texts change with the selection, and a save adds its messages.
+  // While it sticks, the page scrolls by the height it gains or loses, so the rows stay where they are.
+  // Nothing scrolls if the browser's scroll anchoring has held the rows already.
+  const place = { height: 0, top: 0 };
+  const keep = () => {
+    place.height = document.getElementById("changelist-toolbar")?.offsetHeight ?? 0;
+    place.top = document.querySelector(TABLE)?.getBoundingClientRect().top ?? 0;
+  };
+  const bars = new ResizeObserver(() => {
+    const { height, top } = place;
+    stick();
+    keep();
+    const grown = place.height - height;
+    const held = Math.abs(place.top - top - grown) > 1;
+    const stuck = document.getElementById("changelist-toolbar")?.hasAttribute("data-stuck");
+    if (!height || !grown || held || !stuck) return;
+    window.scrollBy({ top: grown, behavior: "instant" });
+    stick();
+    keep();
+  });
 
   // A new list whose top is scrolled out of view starts at its top, under the top bar, so a page
   // link under the rows shows the next page's first rows. A morph of the same list keeps its place.
@@ -371,8 +389,10 @@
   document.addEventListener(
     "scroll",
     (event) => {
-      if (event.target === document) stick();
-      else if (event.target === state.scroller) edges();
+      if (event.target === document) {
+        stick();
+        keep();
+      } else if (event.target === state.scroller) edges();
     },
     { capture: true, passive: true },
   );

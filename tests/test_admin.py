@@ -23,6 +23,8 @@ from django.contrib.admin import EmptyFieldListFilter, RelatedOnlyFieldListFilte
 from django.contrib.admin import widgets as django_widgets
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.admin import GenericTabularInline as DjangoGenericTabularInline
+from django.contrib.messages import constants
+from django.contrib.messages.storage.session import SessionStorage
 from django.core import checks
 from django.core.paginator import Paginator
 from django.db import connection, models
@@ -43,6 +45,7 @@ from django_formwork.admin.checks import check_model_admin
 from django_formwork.admin.contenttypes import GenericStackedInline
 from django_formwork.admin.helpers import FIRST_OBJECTS
 from django_formwork.admin.info import describe_fields, describe_search, describe_table
+from django_formwork.admin.jinja import engine
 from django_formwork.admin.models import HistoryEntry
 from django_formwork.admin.widgets import RELATION_SEARCH_KEY, AdminDateWidget
 from django_formwork.forms import UNCHANGED_INPUT_NAME, FormworkModelForm
@@ -1554,11 +1557,12 @@ def test_list_editable_save_through_htmx_answers_with_the_saved_rows_alone(admin
     response = admin_client.post(url(Item, "changelist"), data, headers={"HX-Request": "true"})
 
     soup = BeautifulSoup(response.content, "html.parser")
-    (row,) = soup.find_all("hx-partial")
+    row, messages = soup.find_all("hx-partial")
     assert row["hx-target"] == "#changelist-row-1"
     assert row.find("input", attrs={"name": "form-1-quantity"})["value"] == "77"
     assert prepared == [catalog.alpha]
-    assert "changed successfully" in soup.select_one("#formwork-admin-toasts").get_text()
+    assert messages["hx-target"] == "#changelist-messages"
+    assert "changed successfully" in messages.get_text()
     assert response["HX-Reswap"] == "none"
 
 
@@ -1728,7 +1732,7 @@ def test_list_editable_failed_save_counts_the_errors_above_the_list(admin_client
 
     soup = BeautifulSoup(admin_client.post(url(Item, "changelist"), data).content, "html.parser")
 
-    assert "2 errors" in soup.select_one("#changelist [role=alert]").get_text()
+    assert "2 errors" in soup.select_one("#changelist .alert-error").get_text()
 
 
 def test_list_editable_row_error_shows_above_its_row(admin_client, catalog, monkeypatch):
@@ -1894,7 +1898,10 @@ def test_list_editable_save_through_htmx_puts_the_stored_values_back_in_a_locked
     assert beta.select_one("td[data-field=quantity]").get_text(strip=True) == "50"
     assert beta.select("[name^=form-]") == []
     assert alpha.select_one("[name='form-1-quantity']")["value"] == "77"
-    assert "1 item was not saved: you may not change it." in soup.select_one("#formwork-admin-toasts").get_text()
+    assert (
+        "1 item was not saved: you may not change it."
+        in soup.select_one("[hx-target='#changelist-messages']").get_text()
+    )
     assert Item.objects.get(pk=catalog.beta.pk).quantity == 50
 
 
@@ -1904,9 +1911,10 @@ def test_list_editable_save_with_locked_rows_alone_reports_no_success(admin_clie
 
     response = save_list(admin_client, (catalog.alpha, 7), (catalog.beta, 50), htmx=True)
 
-    toasts = BeautifulSoup(response.content, "html.parser").select_one("#formwork-admin-toasts").get_text()
-    assert "1 item was not saved: you may not change it." in toasts
-    assert "successfully" not in toasts
+    soup = BeautifulSoup(response.content, "html.parser")
+    messages = soup.select_one("[hx-target='#changelist-messages']").get_text()
+    assert "1 item was not saved: you may not change it." in messages
+    assert "successfully" not in messages
     assert response["HX-Trigger"] == "formwork-admin:saved"
     assert set(Item.objects.values_list("quantity", flat=True)) == {0, 50}
 
@@ -1942,10 +1950,10 @@ def test_list_editable_failed_save_shows_a_locked_row_as_text_and_leaves_out_a_v
     assert beta.select_one("td[data-field=quantity]").get_text(strip=True) == "50"
     assert beta.select("[name^=form-], [data-formwork-stub], [data-invalid]") == []
     assert [cell.find("input")["name"] for cell in soup.select("td[data-invalid]")] == ["form-1-quantity"]
-    assert "Please correct the error below." in soup.select_one("#changelist [role=alert]").get_text()
-    toasts = soup.select_one("#formwork-admin-toasts").get_text()
-    assert "1 item was not saved: you may not change it." in toasts
-    assert "1 item was not saved: it is no longer in this list." in toasts
+    assert "Please correct the error below." in soup.select_one("#changelist .alert-error").get_text()
+    messages = soup.select_one("#changelist-toolbar #changelist-messages").get_text()
+    assert "1 item was not saved: you may not change it." in messages
+    assert "1 item was not saved: it is no longer in this list." in messages
 
 
 def test_list_editable_rows_carry_the_numbers_of_their_forms_after_a_row_vanished(admin_client, catalog, monkeypatch):
@@ -1987,9 +1995,9 @@ def test_list_editable_save_never_inserts_a_row_that_left_the_list(admin_client,
     message = "1 category was not saved: it is no longer in this list."
     if htmx:
         soup = BeautifulSoup(response.content, "html.parser")
-        (row,) = soup.find_all("hx-partial")
+        row, messages = soup.find_all("hx-partial")
         assert (row["hx-target"], row["hx-swap"]) == ("#changelist-row-0", "delete")
-        assert message in soup.select_one("#formwork-admin-toasts").get_text()
+        assert message in messages.get_text()
         assert "successfully" not in response.content.decode()
     else:
         assert response.status_code == 302
@@ -2021,6 +2029,7 @@ def test_list_editable_saves_a_row_that_left_the_filter_and_not_one_that_left_th
     assert {part["hx-target"]: part["hx-swap"] for part in soup.find_all("hx-partial")} == {
         "#changelist-row-0": "outerMorph",
         "#changelist-row-1": "delete",
+        "#changelist-messages": "innerHTML",
     }
     assert dict(Item.objects.values_list("name", "quantity")) == {"Alpha kettle": 0, "Beta lamp": 51}
 
@@ -2110,20 +2119,46 @@ def test_add_redirects_per_submit_button(admin_client, catalog, button, target):
 def test_saved_message_links_to_the_object(admin_client, catalog):
     response = admin_client.post(url(Item, "add"), {**item_data(catalog.office), "_continue": "1"}, follow=True)
 
-    toast = BeautifulSoup(response.content, "html.parser").select_one("#formwork-admin-toasts [role=status]")
+    message = BeautifulSoup(response.content, "html.parser").select_one("#formwork-admin-messages [role=status]")
     item = Item.objects.get(name="Gamma desk")
-    assert toast.select_one("a")["href"] == url(Item, "change", item.pk)
-    assert "<a" not in toast.get_text()
+    assert message.select_one("a")["href"] == url(Item, "change", item.pk)
+    assert "<a" not in message.get_text()
 
 
-def test_content_morph_brings_pending_messages_out_of_band(admin_client, catalog):
+@pytest.mark.parametrize("htmx", [False, True])
+@pytest.mark.parametrize(
+    ("view", "place"),
+    [
+        (lambda item: url(Item, "changelist"), "div:has(h1) + #formwork-admin-messages"),
+        (lambda item: url(Item, "changelist") + "?q=nothing", "div:has(h1) + #formwork-admin-messages"),
+        (lambda item: url(Item, "change", item.pk), "form > div:has(h1) + #formwork-admin-messages"),
+        (lambda item: url(Item, "delete", item.pk), "form > #formwork-admin-messages"),
+        (lambda item: reverse("admin:index"), "div:has(h1) + #formwork-admin-messages"),
+    ],
+    ids=["list", "empty list", "change form", "delete page", "index"],
+)
+def test_a_page_shows_pending_messages_once_in_its_own_place(admin_client, catalog, view, place, htmx):
     admin_client.post(url(Item, "changelist"), {"action": "mark_active"})
+    headers = {"HX-Request": "true", "HX-Target": "main#content"} if htmx else None
 
-    response = admin_client.get(url(Item, "changelist"), headers={"HX-Request": "true", "HX-Target": "main#content"})
+    response = admin_client.get(view(catalog.alpha), headers=headers)
 
-    toasts = BeautifulSoup(response.content, "html.parser").select_one("#formwork-admin-toasts")
-    assert toasts["hx-swap-oob"] == "beforeend"
-    assert toasts.select_one("[role=alert]") is not None
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert soup.select_one(f"{place} [role=alert]") is not None
+    assert len(soup.select("[x-data=formworkMessage]")) == 1
+
+
+def test_a_page_that_leaves_the_messages_out_gets_them_above_its_content(rf, admin_user):
+    request = rf.get("/")
+    request.user, request.session = admin_user, {}
+    request._messages = SessionStorage(request)
+    request._messages.add(constants.SUCCESS, "Saved.")
+    source = '{% extends "formwork_admin/base.html" %}{% block content %}<p id="own">Own page</p>{% endblock %}'
+
+    html = engine().from_string(source).render(site.each_context(request), request)
+
+    soup = BeautifulSoup(html, "html.parser")
+    assert soup.select_one("#content > #formwork-admin-messages + #own") is not None
 
 
 def test_add_saves_inline_rows(admin_client, catalog):

@@ -920,19 +920,16 @@ document.addEventListener("htmx:error", (event) => {
 });
 
 // A morph keeps the Alpine state of each element it matches. The sidebar and the top bar morph;
-// the next page's content and messages replace the old ones, as a page load would.
+// the next page's content replaces the old one, as a page load would.
 document.addEventListener("htmx:before:swap", (event) => {
   const { ctx, tasks } = event.detail;
   const main = ctx.formworkLink && tasks.find((task) => task.type === "main");
-  if (!main) return;
-  for (const id of ["content", "formwork-admin-toasts"]) {
-    const incoming = main.fragment.querySelector(`#${id}`);
-    const current = document.getElementById(id);
-    if (!incoming || !current) continue;
-    const fragment = document.createDocumentFragment();
-    fragment.append(...incoming.childNodes);
-    tasks.push({ type: "partial", fragment, target: current, swapSpec: "innerHTML", sourceElement: ctx.sourceElement });
-  }
+  const incoming = main?.fragment.querySelector("#content");
+  const current = document.getElementById("content");
+  if (!incoming || !current) return;
+  const fragment = document.createDocumentFragment();
+  fragment.append(...incoming.childNodes);
+  tasks.push({ type: "partial", fragment, target: current, swapSpec: "innerHTML", sourceElement: ctx.sourceElement });
 });
 
 // Another page of an inline's rows (macros.html inline_pager) morphs the group's content. The

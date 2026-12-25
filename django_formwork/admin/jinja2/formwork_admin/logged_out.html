@@ -12,6 +12,7 @@
     <p class="mt-1 text-sm text-base-content/60">{{ _("You have been logged out.") }}</p>
   </div>
 </div>
+{{ m.message_list(messages, "") }}
 <a href="{{ url(site.name ~ ":index") }}" class="btn btn-primary w-full">{{ _("Log in again") }}</a>
 {% endcall %}
 {% endblock %}

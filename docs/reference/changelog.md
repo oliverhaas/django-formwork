@@ -11,6 +11,15 @@
   build stops with a file it cannot find. The static path of your built CSS
   stays the same.
 - `{% formwork_css %}` is removed. Link the CSS that your Tailwind step builds.
+- Django's messages show inside the page instead of as toasts, which covered
+  buttons such as the admin list's Save. The admin shows them under the page's
+  heading, and those of a save in the list in the toolbar above the table. The
+  page layout shows them above the title. Every message now stays until the
+  user closes it, saves again or opens another page. The macro
+  `toasts(messages)` of `formwork/components.html` is now
+  `message_list(messages)`, and the Alpine component `formworkToast` is
+  removed. A page of your own needs no change: messages that it doesn't show go
+  above its content. Rebuild your CSS. See [Messages](layout.md#messages).
 - A changed row of an editable table, of the admin's list or of a tabular
   inline now validates the cells that the user did not change, too. A stored
   value that no longer passes the field's own checks, such as a foreign key

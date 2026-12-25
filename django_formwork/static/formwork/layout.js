@@ -1,9 +1,8 @@
 /**
- * layout.js: the Alpine components of formwork/base.html, the theme menu and the toasts.
+ * layout.js: the Alpine components of formwork/base.html, the theme menu and the messages.
  */
 
 const THEME_KEY = "formwork-theme";
-const TOAST_DELAY = 6000;
 const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
 
 function storedTheme() {
@@ -56,25 +55,14 @@ document.addEventListener("alpine:init", () => {
     },
   }));
 
-  // A message that goes after a few seconds, unless it is sticky or the pointer or the focus is on it.
-  Alpine.data("formworkToast", () => ({
-    open: true,
-    timer: null,
-
-    init() {
-      this.resume();
-    },
-
-    pause() {
-      clearTimeout(this.timer);
-    },
-
-    resume() {
-      if (!this.$root.dataset.sticky) this.timer = setTimeout(() => this.close(), TOAST_DELAY);
-    },
-
+  // A closed message leaves the page, so a morph can't match a new one to it. The focus goes to
+  // the next message, or to the page's content.
+  Alpine.data("formworkMessage", () => ({
     close() {
-      this.open = false;
+      const message = this.$root;
+      const next = message.nextElementSibling ?? message.previousElementSibling;
+      message.remove();
+      (next?.querySelector("button") ?? document.getElementById("content"))?.focus({ preventScroll: true });
     },
   }));
 });

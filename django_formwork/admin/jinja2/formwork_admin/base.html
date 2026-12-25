@@ -1,8 +1,7 @@
 {% import "formwork_admin/macros.html" as m %}
 {% if content_only %}
-{#- An htmx morph of the page content: the content block, and the messages as toasts. #}
-{{ self.content() }}
-{{ m.toasts(messages, oob=True) }}
+{#- An htmx morph of the page content. #}
+{{ self.page() }}
 {% else %}
 <!DOCTYPE html>
 {#- The root color fills the scrollbar gutter, so it takes the page color. The theme menu's Light and Dark show the
@@ -55,7 +54,7 @@
       @keydown.window="shortcut($event)">
 {% block shell %}
 {% if popup %}
-<main id="content" class="px-4 pt-5 pb-4 sm:px-6">{{ self.content() }}</main>
+<main id="content" class="px-4 pt-5 pb-4 sm:px-6">{{ self.page() }}</main>
 {% else %}
 {% set sidebar = has_permission and is_nav_sidebar_enabled %}
 <a href="#content" class="btn btn-primary btn-sm fixed start-3 top-3 z-50 -translate-y-16 focus:translate-y-0">{{ _("Skip to main content") }}</a>
@@ -102,7 +101,12 @@
       </div>
     </header>
     <main id="content" tabindex="-1" class="mx-auto w-full max-w-[100rem] flex-1 px-4 pt-6 pb-6 outline-none lg:px-8">
-      {% block content %}{% endblock %}
+      {#- A page shows Django's messages where they fit best. The ones it left out go above its content. #}
+      {% block page %}
+      {% set body %}{% block content %}{% endblock %}{% endset %}
+      {% if not messages.used %}{{ m.message_list(messages) }}{% endif %}
+      {{ body }}
+      {% endblock %}
     </main>
   </div>
 </div>
@@ -112,7 +116,6 @@
 {% endif %}
 {% endblock %}
 {{ m.related_dialog() }}
-{{ m.toasts(messages) }}
 {% block footer %}{% endblock %}
 </body>
 </html>

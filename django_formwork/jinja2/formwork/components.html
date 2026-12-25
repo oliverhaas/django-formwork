@@ -78,21 +78,22 @@
 </div>
 {%- endmacro %}
 
-{#- Django's messages. Errors and warnings stay until the user dismisses them; the others go after a few seconds. -#}
-{% macro toasts(messages) -%}
-<div id="formwork-toasts" class="toast toast-end toast-top top-20 z-50 max-w-[calc(100vw-2rem)] sm:max-w-md" aria-live="polite">
-  {% for message in messages %}
-  {% set sticky = message.level_tag in ("error", "warning") %}
-  <div role="{{ 'alert' if sticky else 'status' }}"
-       class="alert {% if message.level_tag == 'error' %}alert-error{% elif message.level_tag == 'warning' %}alert-warning{% elif message.level_tag == 'success' %}alert-success{% else %}alert-info{% endif %} alert-soft border border-current/15 shadow-lg"
-       x-data="formworkToast"{% if sticky %} data-sticky="1"{% endif %}
-       @mouseenter="pause()" @mouseleave="resume()" @focusin="pause()" @focusout="resume()" x-show="open" x-transition.opacity.duration.200ms>
-    <i class="icon icon-{% if message.level_tag == 'error' %}circle-x{% elif message.level_tag == 'warning' %}triangle-exclamation-point{% elif message.level_tag == 'success' %}circle-check{% else %}info{% endif %} size-5" aria-hidden="true"></i>
-    <span class="text-sm [&_a]:link">{{ message.message }}</span>
-    <button type="button" class="btn btn-ghost btn-xs btn-square" @click="close()" aria-label="{{ _('Dismiss') }}" title="{{ _('Dismiss') }}"><i class="icon icon-x size-4" aria-hidden="true"></i></button>
-  </div>
-  {% endfor %}
+{#- Django's messages, each with its whole text. One stays until the user closes it or the page's content changes.
+    The level decides the color, so a project's MESSAGE_TAGS don't matter here. -#}
+{% macro message_list(messages, id="formwork-messages", class="mb-6") -%}
+{% if messages %}<div id="{{ id }}" class="flex flex-col gap-1.5 not-has-[.alert]:hidden {{ class }}">{{ message_items(messages) }}</div>{% endif %}
+{%- endmacro %}
+
+{#- The messages alone, for a list that is on the page already. -#}
+{% macro message_items(messages) -%}
+{% for message in messages %}
+{% set level = "error" if message.level >= 40 else "warning" if message.level >= 30 else "success" if message.level >= 25 else "info" %}
+<div role="{{ 'alert' if level in ('error', 'warning') else 'status' }}" class="alert {{ {'error': 'alert-error', 'warning': 'alert-warning', 'success': 'alert-success', 'info': 'alert-info'}[level] }} alert-soft flex items-start gap-2.5 rounded-field border border-current/15 px-3 py-2 text-sm" x-data="formworkMessage">
+  <i class="icon {{ {'error': 'icon-circle-x', 'warning': 'icon-triangle-exclamation-point', 'success': 'icon-circle-check', 'info': 'icon-info'}[level] }} mt-0.5 size-4 shrink-0" aria-hidden="true"></i>
+  <span class="min-w-0 flex-1 wrap-break-word [&_a]:link">{{ message.message }}</span>
+  <button type="button" class="btn btn-ghost btn-xs btn-square -my-0.5" @click="close()" aria-label="{{ _('Dismiss') }}" title="{{ _('Dismiss') }}"><i class="icon icon-x size-4" aria-hidden="true"></i></button>
 </div>
+{% endfor %}
 {%- endmacro %}
 
 {#- What is missing, a hint, and the next step. -#}
