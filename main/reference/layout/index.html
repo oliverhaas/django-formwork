@@ -1127,7 +1127,7 @@ has:</p>
 <ul>
 <li>a top bar with the site's name, its links, a theme menu and the user's menu;</li>
 <li>the breadcrumbs, the page's title and its buttons;</li>
-<li>Django's messages as toasts.</li>
+<li>Django's messages, above the page's title.</li>
 </ul>
 <p>Page shells for a list, a form, a detail page and a dashboard extend it.</p>
 <p><img alt="A list of projects in the layout, with a filter above the table" src="../../img/layout/list.webp" /></p>
@@ -1362,6 +1362,10 @@ fragment, imports them:
 <td>A figure on a dashboard.</td>
 </tr>
 <tr>
+<td><code>message_list(messages, id="formwork-messages", class="mb-6")</code></td>
+<td>Django's messages, see <a href="#messages">Messages</a>.</td>
+</tr>
+<tr>
 <td><code>empty_state(title, text="", icon="inbox", action_url="", action_label="", action_icon="plus")</code></td>
 <td>What is missing and the next step.</td>
 </tr>
@@ -1372,16 +1376,25 @@ fragment, imports them:
 </tbody>
 </table>
 <h2 id="messages">Messages<a class="headerlink" href="#messages" title="Permanent link">&para;</a></h2>
-<p>The layout shows Django's messages as toasts at the top right. A success or an
-info message goes after six seconds, but stays while the pointer or the focus
-is on it. An error or a warning stays until the user closes it.</p>
+<p>The layout shows Django's messages above the page's title. A message stays until
+the user closes it or opens another page.</p>
+<p>To show them somewhere else, empty the <code>messages</code> block and call the macro in
+the place you want:</p>
+<div class="language-jinja highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="cp">{%</span> <span class="k">block</span> <span class="nv">messages</span> <span class="cp">%}{%</span> <span class="k">endblock</span> <span class="cp">%}</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="cp">{%</span> <span class="k">block</span> <span class="nv">content</span> <span class="cp">%}</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="cp">{{</span> <span class="nv">message_list</span><span class="o">(</span><span class="nv">get_messages</span><span class="o">(</span><span class="nv">request</span><span class="o">))</span> <span class="cp">}}</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="cp">{%</span> <span class="k">endblock</span> <span class="cp">%}</span>
+</span></code></pre></div>
+<p>A page that replaces the <code>page</code> block and doesn't show the messages gets them
+above its content.</p>
 <h2 id="theme-and-user-menus">Theme and user menus<a class="headerlink" href="#theme-and-user-menus" title="Permanent link">&para;</a></h2>
 <p>The theme menu offers System, Light and Dark. The browser keeps the choice and
 applies it before the page shows, so the page does not flash in the other
 theme. System follows the browser's color scheme.</p>
 <p>Light and Dark show DaisyUI's <code>light</code> and <code>dark</code> themes. To show a pair of your
 own, name it in the settings:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">FORMWORK_THEMES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"caramellatte"</span><span class="p">,</span> <span class="s2">"coffee"</span><span class="p">)</span>  <span class="c1"># the light theme, then the dark one</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">FORMWORK_THEMES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"caramellatte"</span><span class="p">,</span> <span class="s2">"coffee"</span><span class="p">)</span>  <span class="c1"># the light theme, then the dark one</span>
 </span></code></pre></div>
 <p>System then picks between the two, also before the page shows and when the
 browser's color scheme changes. A project that serves several sites with
@@ -1394,12 +1407,12 @@ does, or <code>logout</code>, as <code>django.contrib.auth.urls</code> does. To 
 fill the <code>topbar</code> block with <code>{{ theme_menu() }}{{ user_menu(request.user, logout_url="/bye/") }}</code>.</p>
 <p><code>user_menu</code> takes a few more arguments, and with <code>{% call %}</code> it lists your
 links above Log out:</p>
-<div class="language-jinja highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="cp">{%</span> <span class="k">block</span> <span class="nv">topbar</span> <span class="cp">%}</span>
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="cp">{{</span> <span class="nv">theme_menu</span><span class="o">()</span> <span class="cp">}}</span>
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="cp">{%</span> <span class="k">call</span> <span class="nv">user_menu</span><span class="o">(</span><span class="nv">request.user</span><span class="o">,</span> <span class="nv">name</span><span class="o">=</span><span class="nv">profile.name</span><span class="o">,</span> <span class="nv">avatar_url</span><span class="o">=</span><span class="nv">profile.avatar.url</span><span class="o">,</span> <span class="nv">compact</span><span class="o">=</span><span class="kp">true</span><span class="o">)</span> <span class="cp">%}</span>
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="x">&lt;li&gt;&lt;a href="</span><span class="cp">{{</span> <span class="nv">url</span><span class="o">(</span><span class="s1">'settings'</span><span class="o">)</span> <span class="cp">}}</span><span class="x">"&gt;&lt;i class="icon icon-settings size-4" aria-hidden="true"&gt;&lt;/i&gt; Settings&lt;/a&gt;&lt;/li&gt;</span>
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="cp">{%</span> <span class="k">endcall</span> <span class="cp">%}</span>
-</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="cp">{%</span> <span class="k">endblock</span> <span class="cp">%}</span>
+<div class="language-jinja highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="cp">{%</span> <span class="k">block</span> <span class="nv">topbar</span> <span class="cp">%}</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="cp">{{</span> <span class="nv">theme_menu</span><span class="o">()</span> <span class="cp">}}</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="cp">{%</span> <span class="k">call</span> <span class="nv">user_menu</span><span class="o">(</span><span class="nv">request.user</span><span class="o">,</span> <span class="nv">name</span><span class="o">=</span><span class="nv">profile.name</span><span class="o">,</span> <span class="nv">avatar_url</span><span class="o">=</span><span class="nv">profile.avatar.url</span><span class="o">,</span> <span class="nv">compact</span><span class="o">=</span><span class="kp">true</span><span class="o">)</span> <span class="cp">%}</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="x">&lt;li&gt;&lt;a href="</span><span class="cp">{{</span> <span class="nv">url</span><span class="o">(</span><span class="s1">'settings'</span><span class="o">)</span> <span class="cp">}}</span><span class="x">"&gt;&lt;i class="icon icon-settings size-4" aria-hidden="true"&gt;&lt;/i&gt; Settings&lt;/a&gt;&lt;/li&gt;</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="cp">{%</span> <span class="k">endcall</span> <span class="cp">%}</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="cp">{%</span> <span class="k">endblock</span> <span class="cp">%}</span>
 </span></code></pre></div>
 <table>
 <thead>

@@ -1001,7 +1001,7 @@
 </table>
 <p>Some rules follow from this split:</p>
 <ul>
-<li>Morph a large part of the page, such as the whole form or the page content, not single fields. One action often changes several places, and one morph keeps them all in step without extra templates. Use an out-of-band swap only for something outside that part, such as a toast.</li>
+<li>Morph a large part of the page, such as the whole form or the page content, not single fields. One action often changes several places, and one morph keeps them all in step without extra templates. Use an out-of-band swap only for something outside that part, such as a count in the top bar.</li>
 <li>Put no <code>&lt;script&gt;</code> in a template or an htmx fragment. A fragment comes back with each swap, and its script with it. Register an Alpine component in a static module, and load the module before <code>{% formwork_head %}</code> so that its <code>alpine:init</code> listener exists when Alpine starts.</li>
 <li>A morph leaves the <code>open</code> state of a <code>&lt;details&gt;</code> or a <code>&lt;dialog&gt;</code> as it is, because formwork adds <code>open</code> to <code>htmx.config.morphIgnore</code>. Open and close them in the browser.</li>
 <li>A script that calls into a widget that starts on first use sends it <code>formwork:start</code> first. See <a href="../reference/widgets/#requirements">Widgets</a>.</li>
