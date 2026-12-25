@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 from admin_app.models import Category, Item, Tag
-from asgiref.sync import sync_to_async
+from asgiref.sync import async_to_sync
 from django import forms
 from django.core.exceptions import ValidationError
 from django.test import override_settings
@@ -335,9 +335,7 @@ class MovingRowForm(CityModelForm):
         return Region.objects.filter(name="South").first()
 
 
-# The async ORM commits its rows, which only a transactional test takes away again.
-@pytest.mark.asyncio
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 @pytest.mark.parametrize(
     ("form_cls", "errors", "stored"),
     [
@@ -347,10 +345,10 @@ class MovingRowForm(CityModelForm):
         (MovingRowForm, [], ("Leeds", "South")),
     ],
 )
-async def test_a_row_cleans_its_unchanged_cells_the_same_way_in_ais_valid(form_cls, errors, stored):
-    north = await Region.objects.acreate(name="North")
-    await Region.objects.acreate(name="South")
-    city = await City.objects.acreate(name="York", region=north)
+def test_a_row_cleans_its_unchanged_cells_the_same_way_in_ais_valid(form_cls, errors, stored):
+    north = Region.objects.create(name="North")
+    Region.objects.create(name="South")
+    city = City.objects.create(name="York", region=north)
     formset_cls = formwork_modelformset_factory(City, form=form_cls, extra=0)
     data = {
         "form-TOTAL_FORMS": "1",
@@ -359,29 +357,25 @@ async def test_a_row_cleans_its_unchanged_cells_the_same_way_in_ais_valid(form_c
         "form-0-name": "Leeds",
         f"form-0-{UNCHANGED_INPUT_NAME}": "region",
     }
-    rows = [
-        await sync_to_async(lambda: formset_cls(data, queryset=City.objects.filter(pk=city.pk)).forms[0])()
-        for _ in range(2)
-    ]
+    rows = [formset_cls(data, queryset=City.objects.filter(pk=city.pk)).forms[0] for _ in range(2)]
 
-    assert await sync_to_async(rows[0].is_valid)() is await rows[1].ais_valid()
+    assert rows[0].is_valid() is async_to_sync(rows[1].ais_valid)()
 
     assert list(rows[1].errors) == errors
     assert rows[0].errors.get_json_data() == rows[1].errors.get_json_data()
     assert rows[0].cleaned_data == rows[1].cleaned_data
     if not errors:
         assert rows[1].cleaned_data["region"].name == stored[1]
-        await rows[1].asave()
-    saved = await City.objects.select_related("region").aget(pk=city.pk)
+        async_to_sync(rows[1].asave)()
+    saved = City.objects.select_related("region").get(pk=city.pk)
     assert (saved.name, saved.region.name) == stored
 
 
-@pytest.mark.asyncio
-@pytest.mark.django_db(transaction=True)
-async def test_asave_writes_an_unchanged_many_to_many_cell_that_the_view_replaced():
-    category = await Category.objects.acreate(name="Kitchen", slug="kitchen")
-    item = await Item.objects.acreate(name="Kettle", category=category)
-    eco = await Tag.objects.acreate(name="eco")
+@pytest.mark.django_db
+def test_asave_writes_an_unchanged_many_to_many_cell_that_the_view_replaced():
+    category = Category.objects.create(name="Kitchen", slug="kitchen")
+    item = Item.objects.create(name="Kettle", category=category)
+    eco = Tag.objects.create(name="eco")
     formset_cls = formwork_modelformset_factory(Item, fields=["name", "tags"], extra=0)
     data = {
         "form-TOTAL_FORMS": "1",
@@ -390,13 +384,13 @@ async def test_asave_writes_an_unchanged_many_to_many_cell_that_the_view_replace
         "form-0-name": "Pot",
         f"form-0-{UNCHANGED_INPUT_NAME}": "tags",
     }
-    form = await sync_to_async(lambda: formset_cls(data, queryset=Item.objects.all()).forms[0])()
+    form = formset_cls(data, queryset=Item.objects.all()).forms[0]
 
-    assert await form.ais_valid()
+    assert async_to_sync(form.ais_valid)()
     form.cleaned_data["tags"] = Tag.objects.filter(name="eco")
-    await form.asave()
+    async_to_sync(form.asave)()
 
-    assert [tag async for tag in item.tags.all()] == [eco]
+    assert list(item.tags.all()) == [eco]
 
 
 # ---------------------------------------------------------------------------
