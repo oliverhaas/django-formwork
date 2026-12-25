@@ -329,6 +329,8 @@ def test_a_stored_choice_that_the_form_no_longer_offers_shows_its_error_until_th
     page = rows_page.page
     rows_page.open(lambda: OpenRowFormSet(queryset=Item.objects.order_by("pk")), cell_view, form=True)
     notes = _row(rows_page, "Lamp").locator("td[data-field=notes] input[type=text]")
+    notes.focus()
+    expect(_row(rows_page, "Lamp").locator("td[data-field=notes] [data-formwork-stub]")).to_have_count(0)
     notes.press_sequentially("Brass")
     notes.press("Enter")
     data = _posted(rows_page)
