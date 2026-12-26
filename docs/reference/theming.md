@@ -159,3 +159,25 @@ a label wraps. `mb-1` on the button matches the padding below a field group:
 
 For a table of fields, see `as_table()` and `as_control()` under
 [Layouts](forms.md#layouts).
+
+## Icons on buttons and alerts
+
+formwork's CSS has a few classes of its own for DaisyUI's `btn` and `alert`:
+
+| Class | Effect |
+|---|---|
+| `btn-icon`, `btn-icon-end` | An icon before or after the button's label, in the button's size |
+| `alert-icon` | An icon at the start of an alert, Lucide's info unless you name another |
+| `alert-col` | Icon, text and buttons of an alert below each other, with a large icon |
+| `btn-loading-dots`, `-ring`, `-ball`, `-bars`, `-infinity` | Another of DaisyUI's loading animations while the button's request runs |
+| `btn-loading-none` | No animation, for a button whose request leaves the page as it is, such as a download |
+
+```html
+<button class="btn btn-primary btn-icon icon-upload">Upload</button>
+<div class="alert alert-warning alert-icon icon-triangle-exclamation-point">Your trial ends tomorrow.</div>
+```
+
+These classes work with `icon-upload`, `icon-pencil`, `icon-chevron-right`, `icon-search`, `icon-info`,
+`icon-circle-exclamation-point`, `icon-circle-check`, `icon-circle-x` and
+`icon-triangle-exclamation-point`. For any other icon, put `<i class="icon icon-plus"></i>` in the
+button.

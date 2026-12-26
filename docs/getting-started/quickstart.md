@@ -54,6 +54,8 @@ class ProfileForm(FormworkModelForm):
         fields = ["name", "bio", "avatar"]
 ```
 
+A form with a file field, like `avatar` here, needs `enctype="multipart/form-data"` on its `<form>`, and the view passes `request.FILES` as the second argument. An `ImageField` also needs Pillow (`pip install Pillow`).
+
 ## Formwork widgets
 
 The widget names follow Django's and shadow `django.forms` on purpose, so import the module and write `widgets.Select`:

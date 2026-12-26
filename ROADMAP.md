@@ -1,21 +1,15 @@
 # django-formwork: Road to 1.0
 
-The backlog of changes, fixes and improvements for 1.0. A multi-dimension audit produced
-it on 2026-07-05. The 2026-07-12 cleanup removed the completed items, and the 2026-07-18
-pass checked the rest against the source. Git history and the changelog record what
-landed. The file:line references point at the evidence.
+The backlog of changes, fixes and improvements for 1.0, last brought up to date on
+2026-12-26. Git history and the changelog record what landed.
 
 ## Where it stands
 
-The three original release blockers (security and correctness, CSS and icon
-distribution, API naming) are resolved. Every widget template binds a shipped
-`Alpine.data` module and passes its configuration through autoescaped `data-*`
-attributes, so no template value reaches a JavaScript expression. Editable tables
-(`as_row`/`as_rows`/`FormworkRowSaveMixin`), the `error_display` Meta option and the
-top-level import surface landed after the 2026-07-12 cleanup. The `Unreleased`
-changelog is large enough for an `a3` or beta release. The open items are the
-server-side upload enforcement decision, the remaining async save-path tests,
-screenshot coverage, dropdown a11y, a settings page, and the config surface.
+0.2.0 is on PyPI, with editable tables and an admin of its own. Every widget template binds a
+shipped `Alpine.data` module and passes its configuration through autoescaped `data-*`
+attributes, so no template value reaches a JavaScript expression. The open items are the
+server-side upload enforcement decision, screenshot coverage, a settings page and the
+config surface.
 
 ---
 
@@ -28,30 +22,21 @@ screenshot coverage, dropdown a11y, a settings page, and the config surface.
   semantics, but the API *implies* enforcement. The widget docs say that `accept` and
   `max_size` only guide the browser; nothing mentions the file count. Ship a validator
   auto-attached from the widget config (or `FormworkFileField`/`ImageField`), or extend
-  the docs warning to the count. (`django_formwork/widgets/file_dropzone.py:21`, medium)
-- [ ] **Finish covering the async ModelForm save path.** `avalidate_constraints` now has
-  tests (constraint violation surfaces as a form error), but the two branches the audit
-  named are still unexercised: `avalidate_unique`'s ValidationError branch has no async
-  duplicate-unique test, and `_asave_m2m`'s loop body never runs because the only model
-  form touching the hook (`BasicModelForm`) has no M2M fields, so the test only asserts the
-  hook is bound. Add a unique-collision async test and an `asave()` test on a form with a
-  real `ManyToManyField`. (`django_formwork/async_forms.py:125`, medium)
+  the docs warning to the count. (`django_formwork/widgets/file_dropzone.py`, medium)
+- [ ] **Finish covering the async ModelForm save path.** The ValidationError branch of
+  `avalidate_unique` has no test with a duplicate value. (`django_formwork/async_forms.py`, small)
 - [ ] **Add screenshot coverage and deeper e2e for** `date_picker`, `input_mask`,
   `stepper_number`, `otp_input`. Each has a browser smoke test since the 2026-07-12
   extraction. They lack screenshot baselines (none exist for these four) and the
   interaction cases the test files list as planned (keyboard navigation, morph
   preservation). (`tests/widgets/`, medium)
-- [ ] **Fix custom-dropdown accessibility.** Arrow-key navigation only adds a
-  `highlighted` CSS class and scrolls the option into view; it never sets
-  `aria-activedescendant`, so keyboard users get no announced highlight.
-  (`static/formwork/widgets/_helpers.js:292`, medium)
 - [ ] **Add a consolidated settings page.** Formsets and editable tables have their
-  reference page now. No single page lists `FORM_RENDERER` and `FORMWORK_FORCE_ASYNC`.
+  reference page now. No single page lists `FORM_RENDERER` and the `FORMWORK_*` settings.
   (`mkdocs.yml`, small)
 - [ ] **Settle the config surface.** `search_threshold` is class-only, the search page
-  size (`SEARCH_PAGE_SIZE`) isn't settable at all, and `FORMWORK_FORCE_ASYNC` is a lone
-  setting read with a bare `getattr`. Introduce one documented `FORMWORK` settings dict +
-  constructor kwargs. (`widgets/select.py:105`, medium)
+  size (`SEARCH_PAGE_SIZE`) isn't settable at all, and each `FORMWORK_*` setting is read
+  with a bare `getattr` where it is needed. Introduce one documented `FORMWORK` settings dict +
+  constructor kwargs. (`widgets/select.py`, medium)
 - [ ] **Scope the global htmx morph config to formwork subtrees.** `formwork-core.js`
   pushes `'open'` into `htmx.config.morphIgnore` and appends x-for/x-if selectors to
   `morphSkipChildren` *globally*, which changes the morph of every non-formwork
@@ -62,16 +47,16 @@ screenshot coverage, dropdown a11y, a settings page, and the config surface.
   disabling checking on the entire async validation/ORM path. Give the cooperative mixins
   a TYPE_CHECKING protocol base, drop `self: Any`, and either flip
   `respect-type-ignore-comments=true` or drop one checker for a single source of truth.
-  (`django_formwork/async_forms.py:47`, medium)
+  (`django_formwork/async_forms.py`, medium)
 - [ ] **Conditional (show/hide) fields driven by other field values.** A near-universal
   real-form need with zero support today (users must abandon `{{ form }}`). Per VISION:
   easy to build fragile, so only with a design that holds up; needs a server-side guard
   so hidden fields skip validation.
-  (`templates/formwork/forms/field.html:1`, medium)
-- [ ] **Reduce e2e flakiness.** 194 `wait_for_timeout` sleeps (recounted 2026-11-01)
+  (`templates/formwork/forms/field.html`, medium)
+- [ ] **Reduce e2e flakiness.** 173 `wait_for_timeout` sleeps (recounted 2026-12-26)
   violate the project's own Playwright guidance and will intermittently fail as the
   suite grows. Convert to `expect()` state-based waits.
-  (`tests/widgets/test_select.py:1`, medium)
+  (`tests/widgets/test_select.py`, medium)
 
 ---
 
@@ -84,8 +69,7 @@ screenshot coverage, dropdown a11y, a settings page, and the config surface.
   `{{ form }}` can only produce one-column stacks; every non-trivial CRUD screen loses to
   crispy/manual templates. Design the API deliberately rather than rushing into the
   freeze. (large)
-- [ ] **Tags/token input, plus color, slug, and JSON widgets.** The most frequently
-  hand-rolled widgets in Django projects. (medium)
+- [ ] **Slug and JSON widgets.** Projects often build these by hand. (small)
 - [ ] **`FormworkWizardView` + an htmx form-submit mixin/helper.** The docs advertise a
   wizard that only exists hand-coded in `examples/full`; every view repeats the same
   `HX-Request` partial-vs-page + `HX-Redirect` branching, exactly the boilerplate the
@@ -111,16 +95,3 @@ screenshot coverage, dropdown a11y, a settings page, and the config surface.
 3. **Should `max_size`/`accept` be enforced server-side** (auto-attach validators,
    changing behavior) or remain presentational-only with loud docs? An API-semantics call
    that freezes user expectations at 1.0.
-
----
-
-<details>
-<summary>Audit provenance</summary>
-
-66 findings across 11 dimensions; every bug/security/critical claim adversarially
-re-verified against source (11 verified, 1 refuted: a claimed `SearchSelect` load-once
-error-handling bug that turned out to be already handled in the `hx-on::` template
-attributes). File:line references throughout point at the evidence. Severities reflect
-post-verification adjustments (e.g. file-upload validation downgraded high to medium as
-it matches standard Django widget semantics; the misleading API is the real issue).
-</details>

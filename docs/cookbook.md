@@ -296,7 +296,8 @@ def cookbook_step6(request):
     if request.method == "POST":
         form = TicketEditForm(request.POST, instance=ticket)
         if form.is_valid():
-            form.save()
+            # A new form from the saved ticket shows the stored values and no longer counts them as changes.
+            form = TicketEditForm(instance=form.save())
         if request.headers.get("HX-Request") == "true":
             return render(request, "cookbook/_ticket_form.html", {"form": form})
         return render(request, "cookbook/step6.html", {"form": form})

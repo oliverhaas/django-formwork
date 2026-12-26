@@ -31,7 +31,7 @@ best of both MPA and SPA. Built 100% on htmx 4, DaisyUI 5, and Tailwind 4.
    - **Never override Django's built-in widget templates.** Widget rendering resolves
      through the project's `FORM_RENDERER`, so shadowing `django/forms/widgets/*.html`
      leaks into Django admin and every third-party app, swapping markup out from under
-     the JS those widgets rely on (see "the admin stays untouched" below). Built-in
+     the JS those widgets rely on. Built-in
      widgets are improved with global CSS only. Widget templates are exclusively for
      formwork's own widgets, which a developer opts into by setting the widget (point 4).
      Never an automatic swap of a built-in.
@@ -81,7 +81,8 @@ best of both MPA and SPA. Built 100% on htmx 4, DaisyUI 5, and Tailwind 4.
 
 ## Non-goals
 
-The admin stays untouched. No auth, no JSON API or React/Vue story, no websockets in
+`django.contrib.admin` stays untouched: `django_formwork.admin` is an admin of its own that
+runs next to it or replaces it. No auth, no JSON API or React/Vue story, no websockets in
 core, no no-JS fallbacks, no other CSS frameworks, no CRUD resource layer, no magic.
 
 ## The sweet spot
