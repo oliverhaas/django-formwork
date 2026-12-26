@@ -291,3 +291,11 @@ def test_image_dropzone_screenshot_default(uploads_page, assert_screenshot):
 def test_image_dropzone_screenshot_restricted(uploads_page, assert_screenshot):
     """Visual snapshot: ImageDropzoneInput with a PNG/JPEG restriction."""
     assert_screenshot(uploads_page.locator("#id_avatar_restricted_field"), "image-drop-zone-restricted.png")
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(("form_class", "offered"), [(ImageDropzoneForm, False), (OptionalImageForm, True)])
+def test_image_dropzone_offers_to_remove_a_stored_image_of_an_optional_field_only(form_class, offered):
+    soup = render_form(form_class(initial={"avatar": STORED}))
+    assert soup.select_one("img.dropzone-image")["src"] == STORED.url
+    assert (soup.select_one("#id_avatar_clear") is not None) is offered

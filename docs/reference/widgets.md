@@ -918,7 +918,8 @@ options, pass `widget=widgets.FileDropzoneInput(attrs={"multiple": True, ...})`.
 
 **Parent class:** `forms.FileInput`
 
-Drop area that previews the stored image, with a button that clears it.
+Drop area that previews the stored image, with a button that clears it on an
+optional field.
 `accept` defaults to `image/*`.
 
 | Parameter | Type | Default | Description |
