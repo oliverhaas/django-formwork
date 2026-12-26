@@ -130,12 +130,12 @@ def test_range_renders_with_value():
 
 @pytest.mark.integration
 def test_range_renders_via_form(renderer):
-    """Field renders as a range input named after the form field."""
+    """Field renders as a range input next to the hidden input that posts it."""
     form = RangeForm()
     soup = render_form(form, renderer=renderer)
-    inp = soup.find("input", attrs={"name": "level"})
-    assert inp is not None
+    inp = soup.find("input", id="id_level")
     assert inp["type"] == "range"
+    assert soup.find("input", attrs={"name": "level"})["type"] == "hidden"
 
 
 @pytest.mark.integration
@@ -152,7 +152,7 @@ def test_range_form_attrs_propagate(renderer):
     """min/max/step attrs on the widget appear in the rendered form output."""
     form = RangeForm()
     soup = render_form(form, renderer=renderer)
-    inp = soup.find("input", attrs={"name": "level"})
+    inp = soup.find("input", id="id_level")
     assert inp["min"] == "0"
     assert inp["max"] == "10"
     assert inp["step"] == "1"
@@ -164,7 +164,7 @@ def test_range_error_state_aria_invalid(renderer):
     form = RangeForm(data={})
     form.is_valid()
     soup = render_form(form, renderer=renderer)
-    inp = soup.find("input", attrs={"name": "level"})
+    inp = soup.find("input", id="id_level")
     assert inp.get("aria-invalid") == "true"
 
 
@@ -184,9 +184,8 @@ def test_range_form_prefix_handling(renderer):
     """Form prefix propagates to widget name and id."""
     form = RangeForm(prefix="cfg")
     soup = render_form(form, renderer=renderer)
-    inp = soup.find("input", attrs={"name": "cfg-level"})
-    assert inp is not None
-    assert inp["id"] == "id_cfg-level"
+    assert soup.find("input", id="id_cfg-level")["type"] == "range"
+    assert soup.find("input", attrs={"name": "cfg-level"})["type"] == "hidden"
 
 
 # ─── Level 5: E2e basic interaction ──────────────────────────────────────
@@ -197,14 +196,14 @@ def test_range_renders_on_page(simple_page):
     """Range input is visible on the /simple/ page."""
     from playwright.sync_api import expect
 
-    rng = simple_page.locator('input[name="volume"]')
+    rng = simple_page.locator("#id_volume")
     expect(rng).to_be_visible()
 
 
 @pytest.mark.e2e
 def test_range_has_correct_attrs(simple_page):
     """The volume range on /simple/ carries min=0, max=100, step=10."""
-    rng = simple_page.locator('input[name="volume"]')
+    rng = simple_page.locator("#id_volume")
     assert rng.get_attribute("type") == "range"
     assert rng.get_attribute("min") == "0"
     assert rng.get_attribute("max") == "100"
@@ -215,17 +214,58 @@ def test_range_has_correct_attrs(simple_page):
 def test_range_set_value_via_js_dispatch(simple_page):
     """Setting the range value via JS dispatch updates the input value."""
     simple_page.evaluate("""
-        const r = document.querySelector('input[name="volume"]');
+        const r = document.querySelector("#id_volume");
         r.value = '70';
         r.dispatchEvent(new Event('input', {bubbles: true}));
     """)
-    assert simple_page.locator('input[name="volume"]').input_value() == "70"
+    assert simple_page.locator("#id_volume").input_value() == "70"
 
 
-# ─── Level 6: E2e error flow ─────────────────────────────────────────────
-#
-# Needs a page with a Range that can fail validation; volume on /simple/
-# accepts any integer.
+class StoredForm(FormworkForm):
+    """Values that a slider cannot show, next to one that it can."""
+
+    empty = forms.IntegerField(widget=Range(attrs={"min": 0, "max": 100}), required=False)
+    off_step = forms.IntegerField(widget=Range(attrs={"min": 0, "max": 100, "step": 10}), initial=42)
+    outside = forms.IntegerField(widget=Range(attrs={"min": 0, "max": 100}), initial=250)
+    shown = forms.IntegerField(widget=Range(attrs={"min": 0, "max": 100}), initial=30)
+
+
+def _posted(page):
+    return page.evaluate(
+        "() => ['empty', 'off_step', 'outside', 'shown'].map((name) => new FormData(document.forms[0]).get(name))"
+    )
+
+
+@pytest.mark.e2e
+def test_range_posts_the_stored_value_until_the_slider_moves(morph_page):
+    morph_page.open(StoredForm)
+    page = morph_page.page
+    assert _posted(page) == ["", "42", "250", "30"]
+    page.locator("#id_empty").focus()
+    page.locator("#id_off_step").focus()
+    morph_page.morph()
+    assert _posted(page) == ["", "42", "250", "30"]
+
+    page.evaluate("""() => {
+        window.changes = [];
+        document.forms[0].addEventListener("change", (e) => window.changes.push([e.target.name, e.target.value]));
+    }""")
+    page.locator("#id_off_step").press("ArrowRight")
+    assert page.evaluate("window.changes") == [["off_step", "50"]]
+    assert _posted(page) == ["", "50", "250", "30"]
+
+
+@pytest.mark.e2e
+def test_range_shows_what_the_server_answers_while_it_holds_the_focus(morph_page):
+    from playwright.sync_api import expect
+
+    morph_page.open(StoredForm)
+    slider = morph_page.page.locator("#id_shown")
+    slider.press("ArrowRight")
+    morph_page.morph({"shown": "80"})
+    expect(slider).to_be_focused()
+    expect(slider).to_have_value("80")
+    assert _posted(morph_page.page)[3] == "80"
 
 
 # ─── Level 7: E2e morph resilience ───────────────────────────────────────
@@ -235,20 +275,20 @@ def test_range_set_value_via_js_dispatch(simple_page):
 def test_range_morph_preserves_value(simple_page):
     """Set range value survives an htmx form morph."""
     simple_page.evaluate("""
-        const r = document.querySelector('input[name="volume"]');
+        const r = document.querySelector("#id_volume");
         r.value = '70';
         r.dispatchEvent(new Event('input', {bubbles: true}));
     """)
     submit(simple_page)
-    assert simple_page.locator('input[name="volume"]').input_value() == "70"
+    assert simple_page.locator("#id_volume").input_value() == "70"
 
 
 @pytest.mark.e2e
 def test_range_morph_preserves_default_value(simple_page):
     """Default range value survives an htmx form morph without any change."""
-    initial = simple_page.locator('input[name="volume"]').input_value()
+    initial = simple_page.locator("#id_volume").input_value()
     submit(simple_page)
-    assert simple_page.locator('input[name="volume"]').input_value() == initial
+    assert simple_page.locator("#id_volume").input_value() == initial
 
 
 # ─── Level 8: Screenshot (visual regression) ─────────────────────────────
@@ -265,7 +305,7 @@ def test_range_screenshot_default(simple_page, assert_screenshot):
 def test_range_screenshot_set_value(simple_page, assert_screenshot):
     """Visual snapshot: Range with value set to 70."""
     simple_page.evaluate("""
-        const r = document.querySelector('input[name="volume"]');
+        const r = document.querySelector("#id_volume");
         r.value = '70';
         r.dispatchEvent(new Event('input', {bubbles: true}));
     """)

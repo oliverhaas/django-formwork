@@ -501,6 +501,12 @@ price = forms.DecimalField(widget=widgets.SuffixNumberInput(prefix="€"))
 volume = forms.IntegerField(widget=widgets.Range(attrs={"min": 0, "max": 100, "step": 5}))
 ```
 
+A slider always stands on a number, also for an empty field or a value outside
+its bounds. The slider therefore has no name: a hidden input next to it posts
+the stored value until the user moves the slider, so an optional field stays
+empty. `data-*` and `hx-*` attrs go on the hidden input, which fires `input` and
+`change`. The other attrs go on the slider.
+
 ---
 
 ## Dates and times

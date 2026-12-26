@@ -1,0 +1,1 @@
+<input type="range"{% if widget.value is not none %} value="{{ widget.value }}"{% endif %}{% include "django/forms/widgets/attrs.html" %} x-data="formworkRange"><input type="hidden" name="{{ widget.name }}" value="{% if widget.value is not none %}{{ widget.value }}{% endif %}"{% with widget = widget.hidden %}{% include "django/forms/widgets/attrs.html" %}{% endwith %}>

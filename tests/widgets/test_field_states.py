@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import datetime as dt
+
 import pytest
+from admin_app.models import Category, Item
 from django import forms
 
-from django_formwork.forms import FormworkForm
+from django_formwork.fields import DateRange, DateRangeField
+from django_formwork.forms import FormworkForm, FormworkModelForm
+from django_formwork.formsets import formwork_modelformset_factory
+from django_formwork.widgets import DateRangePicker, DateTimePicker, InputMask, Range, TimePicker
 
 from .conftest import render_form, render_widget, submit
 
@@ -238,3 +244,73 @@ def test_readonly_field_screenshot(builtin_page, assert_screenshot):
     """Visual snapshot: readonly text input."""
     wrapper = builtin_page.locator("#id_readonly_text_field")
     assert_screenshot(wrapper, "readonly-field.png")
+
+
+# ─── Widgets whose text does not spell their value ──────────────────────
+
+
+class LossyRowForm(FormworkModelForm):
+    phone = forms.CharField(widget=InputMask(mask="(###) ###-####"), initial="+49 30 1234567")
+    level = forms.IntegerField(widget=Range(attrs={"min": 0, "max": 100}), required=False)
+    starts = forms.DateTimeField(widget=DateTimePicker(format="d.m.Y"), initial="2026-11-28T14:30")
+    opens = forms.TimeField(widget=TimePicker(format="H:i"), initial=dt.time(14, 30, 45))
+    period = DateRangeField(
+        widget=DateRangePicker(format="d.m.y"),
+        initial=DateRange(dt.date(1961, 6, 1), dt.date(1961, 7, 1)),
+    )
+
+    class Meta:
+        model = Item
+        fields = ["name"]
+
+
+def _lossy_rows():
+    formset = formwork_modelformset_factory(Item, form=LossyRowForm, extra=0)
+    return formset(queryset=Item.objects.order_by("pk"))
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("field", "keys", "posted"),
+    [
+        ("phone", ["Control+a", "Backspace", *"5551234567"], {"phone": "(555) 123-4567"}),
+        ("level", ["ArrowRight"], {"level": "51"}),
+        ("starts", ["Control+a", *"01.12.2026"], {"starts": "2026-12-01T14:30"}),
+        ("opens", ["Control+a", *"15:00"], {"opens": "15:00"}),
+        ("period", ["Control+a", *"01.06.26"], {"period_0": "2026-06-01", "period_1": "1961-07-01"}),
+    ],
+)
+def test_only_a_changed_widget_counts_as_changed_in_a_row(rows_page, settings, field, keys, posted):
+    """Focus alone changes nothing, and a change to one cell leaves the values of the others."""
+    from playwright.sync_api import expect
+
+    settings.TIME_ZONE = "UTC"
+    category = Category.objects.create(name="Kitchen", slug="kitchen")
+    Item.objects.create(name="Kettle", category=category)
+    rows_page.open(_lossy_rows, form=True)
+    page = rows_page.page
+    names = ["phone", "level", "starts", "opens", "period"]
+    changed = page.locator(".formwork-dirty")
+
+    def row_data():
+        return page.evaluate(
+            """(names) => Object.fromEntries([...new FormData(document.querySelector("form[data-formwork-dirty]"))]
+                .map(([name, value]) => [name.replace("form-0-", ""), value])
+                .filter(([name]) => names.some((field) => name.startsWith(field))))""",
+            names,
+        )
+
+    for name in names:
+        page.locator(f"#id_form-0-{name}").focus()
+    page.locator("#id_form-0-name").focus()
+    expect(changed).to_have_count(0)
+    assert row_data() == {}
+
+    page.locator(f"#id_form-0-{field}").focus()
+    for key in keys:
+        page.keyboard.press(key)
+    page.locator("#id_form-0-name").focus()
+    expect(changed).to_have_count(1)
+    stored = {"phone": "+49 30 1234567", "level": "", "starts": "2026-11-28T14:30", "opens": "14:30:45"}
+    assert row_data() == stored | {"period_0": "1961-06-01", "period_1": "1961-07-01"} | posted

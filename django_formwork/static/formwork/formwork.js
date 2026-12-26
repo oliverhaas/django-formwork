@@ -50,6 +50,7 @@ import "./widgets/file_dropzone.js";
 import "./widgets/image_dropzone.js";
 import "./widgets/input_mask.js";
 import "./widgets/password_input.js";
+import "./widgets/range.js";
 import "./widgets/search_input.js";
 import "./widgets/stepper_number.js";
 import "./widgets/time_picker.js";
