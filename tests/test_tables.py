@@ -21,7 +21,7 @@ from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.utils.datastructures import MultiValueDict
 from django.utils.html import format_html
-from e2e.models import BasicFormData, City, DirtyTrackedData, DirtyUniquePair, Region, UniqueCode
+from e2e.models import BasicFormData, City, DatedCode, DirtyTrackedData, DirtyUniquePair, Region, UniqueCode
 
 from django_formwork import (
     ColorField,
@@ -1388,6 +1388,80 @@ def test_a_row_gives_the_same_result_with_its_unchanged_cells_left_out_as_with_a
     partial = _outcome(_edit(form, loaned, changes))
 
     assert partial == full
+
+
+def _cleaned(formset):
+    """The ``cleaned_data`` of each form, with lists for querysets."""
+    return [
+        {name: list(value) if isinstance(value, models.QuerySet) else value for name, value in cleaned_data.items()}
+        for cleaned_data in (form.cleaned_data for form in formset.forms)
+    ]
+
+
+class PlainLoanRowForm(forms.ModelForm):
+    class Meta:
+        model = Item
+        fields = ["price", "name", "category", "tags", "released", "data"]
+
+
+class CappedFormSet(FormworkBaseModelFormSet):
+    def clean(self):
+        super().clean()
+        if sum(form.cleaned_data["price"] for form in self.forms if not form.cleaned_data["DELETE"]) > 20:
+            raise forms.ValidationError("Too expensive.")
+
+
+@pytest.mark.parametrize(
+    ("form", "leaves_out"), [(LoanRowForm, "the cells"), (LoanRowForm, "the row"), (PlainLoanRowForm, "the row")]
+)
+def test_the_clean_of_a_formset_reads_the_stored_values_of_the_rows_the_post_leaves_alone(loaned, form, leaves_out):
+    lamp = Item.objects.create(name="Lamp", category=loaned.category, price=12)
+    lamp.tags.set(loaned.tags.all())
+    formset_class = formwork_modelformset_factory(Item, form=form, formset=CappedFormSet, extra=0, can_delete=True)
+    page = formset_class(queryset=Item.objects.order_by("pk"))
+
+    def posted(price):
+        whole = _submit(page, {"form-0-price": price}, leave_out=False).data
+        data = {name: whole.getlist(name) for name in whole if not name.startswith("form-1-")}
+        if leaves_out == "the cells":
+            data |= {"form-1-id": [lamp.pk], f"form-1-{UNCHANGED_INPUT_NAME}": [" ".join(form.base_fields)]}
+        queryset = page.queryset.all()
+        return formset_class(whole, queryset=queryset), formset_class(MultiValueDict(data), queryset=queryset)
+
+    whole, part = posted("9")
+    assert whole.non_form_errors() == part.non_form_errors() == ["Too expensive."]
+    assert _cleaned(whole) == _cleaned(part)
+    assert posted("8")[1].is_valid()
+
+
+def test_the_stored_values_of_the_rows_left_alone_load_with_the_same_queries_for_more_rows(loaned):
+    formset_class = formwork_modelformset_factory(Item, form=LoanRowForm, extra=0)
+
+    def queries():
+        rows = Item.objects.count()
+        data = {"form-TOTAL_FORMS": rows, "form-INITIAL_FORMS": rows}
+        with CaptureQueriesContext(connection) as captured:
+            formset = formset_class(data, queryset=Item.objects.order_by("pk"))
+            assert formset.is_valid()
+            assert {row["category"].slug for row in formset.cleaned_data} == {"kitchen", "garden"}
+        return len(captured)
+
+    garden = Category.objects.get(slug="garden")
+    Item.objects.create(name="Rake", category=garden)
+    few = queries()
+    Item.objects.bulk_create(Item(name=f"Hoe {number}", category=garden) for number in range(5))
+
+    assert queries() == few
+
+
+def test_two_stored_rows_that_collide_do_not_block_a_change_to_another_row():
+    day = dt.date(2026, 5, 4)
+    DatedCode.objects.bulk_create(DatedCode(slug=slug, published=day) for slug in ("open", "open", "shut"))
+    formset_class = formwork_modelformset_factory(DatedCode, fields=["slug", "published"], extra=0)
+    page = formset_class(queryset=DatedCode.objects.order_by("pk"))
+
+    assert _submit(page, {"form-2-slug": "ajar"}).is_valid()
+    assert not _submit(page, {"form-2-slug": "open"}).is_valid()
 
 
 class CandidateRowForm(FormworkModelForm):

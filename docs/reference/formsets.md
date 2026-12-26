@@ -187,6 +187,14 @@ and its first and last columns take the card's padding.
 The rows need `tables.js`. `{% formwork_js %}` loads it, and so does
 `{{ formset.media }}` after `{% formwork_core_js %}`.
 
+### Unchanged rows
+
+A saved row without a change is not validated: its `clean_<field>()` and `clean()` do not
+run, and a stored value that is no longer valid does not block the other rows. Its
+`cleaned_data` holds the stored values, so a `clean()` of the formset can go over all
+rows, as in the example at the top of this page. It loads the related objects of all
+these rows with one query per foreign key, the first time that something reads it.
+
 ### Unchanged cells
 
 A cell that a changed row leaves out behaves like a disabled field in Django: its stored

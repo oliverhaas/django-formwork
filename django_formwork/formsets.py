@@ -78,7 +78,7 @@ from django.forms.models import (
 )
 from django.utils.translation import gettext as _
 
-from django_formwork.forms import UNCHANGED_INPUT_NAME, FormworkModelForm, RowRenderMixin
+from django_formwork.forms import UNCHANGED_INPUT_NAME, FormworkModelForm, RowRenderMixin, StoredRowMixin
 from django_formwork.renderers import FormworkRenderer, formwork_renderer
 from django_formwork.widgets._stub import stub_formset, with_query
 from django_formwork.widgets.select import cache_cells, column_options, rows_share_choices, share_choices
@@ -800,6 +800,7 @@ class _LoadedAtOnceMixin:
         form: type[Any]
         model: Any
         can_order: bool
+        forms: list[Any]
         get_queryset: Callable[[], Any]
         initial_form_count: Callable[[], int]
         total_form_count: Callable[[], int]
@@ -858,9 +859,38 @@ class _LoadedAtOnceMixin:
             if name in getattr(form, "_unchanged_fields", ()) and form.has_changed()
         ]
 
-    def _load_related(self, name: str) -> None:
-        """Load the rows that the unchanged cells of a foreign key name, also those its field does not offer."""
-        prefetch_related_objects([form.instance for form in self._forms_that_keep(name)], name)
+    def _load_related(self, name: str, *, changed: bool) -> None:
+        """Load the rows that a foreign key names, also those its field does not offer.
+
+        ``changed`` picks the forms: the changed ones whose post names the cell as unchanged, or the rows left alone.
+        """
+        forms = (
+            self._forms_that_keep(name)
+            if changed
+            else [form for form in self.__dict__.get("forms", ()) if getattr(form, "_is_left_alone", False)]
+        )
+        prefetch_related_objects([form.instance for form in forms], name)
+
+    def _should_delete_form(self, form: Any) -> bool:  # noqa: ANN401
+        # Django asks every form. Reading the stored values of a row left alone would load its relations.
+        return not getattr(form, "_is_left_alone", False) and super()._should_delete_form(form)  # type: ignore[misc]
+
+    def validate_unique(self) -> None:
+        """Django's comparison of the forms with each other, without the rows left alone.
+
+        The query of each unique check finds those, and two stored rows that collide must not block other changes.
+        """
+        left_alone = [form for form in self.forms if getattr(form, "_is_left_alone", False)]
+        stored = [form.__dict__.get("cleaned_data") for form in left_alone]
+        for form in left_alone:
+            form.cleaned_data = {}
+        try:
+            super().validate_unique()  # type: ignore[misc]
+        finally:
+            for form, data in zip(left_alone, stored, strict=True):
+                del form.cleaned_data
+                if data is not None:
+                    form.cleaned_data = data
 
     @cached_property
     def _untouched_rows(self) -> dict[int, Model | None]:
@@ -967,8 +997,8 @@ class TableRenderMixin:
         """Give the form of a formset class the row methods when it has none, as a plain ``ModelForm``."""
         super().__init_subclass__(**kwargs)
         form = cls.__dict__.get("form")
-        if form is not None and not issubclass(form, RowRenderMixin):
-            cls.form = type(form.__name__, (RowRenderMixin, form), {})
+        if form is not None and (mixins := [m for m in (RowRenderMixin, StoredRowMixin) if not issubclass(form, m)]):
+            cls.form = type(form.__name__, (*mixins, form), {})
 
     def as_rows(self, save_url: str = "", *, flush: bool = False, cell_url: str = "") -> SafeString:
         return self.render_table(self.get_table_context(save_url=save_url, flush=flush, cell_url=cell_url))

@@ -340,7 +340,95 @@ class _DirtyOnlyFormMixin:
                 self.add_error(name, e)
 
 
-class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
+class StoredRowMixin:
+    """The stored values of a saved formset row that the post leaves alone."""
+
+    #: Set by a formwork formset, whose rows alone render and read ``UNCHANGED_INPUT_NAME``.
+    _formwork_in_formset = False
+    #: Set by a formwork formset: loads the related rows of a foreign key for all its forms.
+    _load_related: Callable[..., None] | None = None
+
+    if TYPE_CHECKING:
+        instance: Any
+        fields: Any
+        is_bound: bool
+        empty_permitted: bool
+        has_changed: Callable[[], bool]
+        _bound_items: Any
+        _errors: Any
+        _meta: Any
+
+    def full_clean(self) -> None:
+        super().full_clean()  # type: ignore[misc]
+        if self._is_left_alone:
+            # Django gives a form without a change no data. The property below reads the stored row instead.
+            self.__dict__.pop("cleaned_data", None)
+
+    @property
+    def _is_left_alone(self) -> bool:
+        """Whether this is a saved row whose post changes nothing: it is neither validated nor saved."""
+        return (
+            self._formwork_in_formset
+            and self.is_bound
+            and self.empty_permitted
+            and not self.instance._state.adding  # noqa: SLF001
+            and not self.has_changed()
+        )
+
+    def _read_stored(self) -> dict[str, Any]:
+        """The stored values of a row left alone, so that a formset's ``clean()`` can go over all rows.
+
+        Built on first use, as it can load related rows. Any other form gets the attribute that Django sets.
+        """
+        if self._errors is None or not self._is_left_alone:
+            msg = f"{type(self).__name__!r} object has no attribute 'cleaned_data'"
+            raise AttributeError(msg)
+        assigned = self._assigned_fields()
+        stored: dict[str, Any] = {}
+        for name, bf in self._bound_items():
+            field = bf.field
+            if isinstance(field, DisplayField):
+                continue
+            if isinstance(field, InlineForeignKeyField):
+                stored[name] = field.parent_instance
+            elif name in assigned:
+                stored[name] = self._stored_value(bf)
+            elif name == self.instance._meta.pk.name and isinstance(field, ModelChoiceField):  # noqa: SLF001
+                stored[name] = self.instance
+            else:
+                stored[name] = bf.initial
+                # A field of the form alone, such as Delete.
+                with suppress(ValidationError):
+                    stored[name] = field.to_python(bf.initial)
+        return stored
+
+    if not TYPE_CHECKING:  # Django's stubs declare a plain attribute.
+        cleaned_data = cached_property(_read_stored)
+
+    def _assigned_fields(self) -> set[str]:
+        """The model fields that the form reads from its instance and writes to it."""
+        opts = self.instance._meta  # noqa: SLF001
+        assigned = {f.name for f in chain(opts.concrete_fields, opts.many_to_many) if f.editable and not f.primary_key}
+        if self._meta.fields is not None:
+            assigned.intersection_update(self._meta.fields)
+        return assigned.difference(self._meta.exclude or ())
+
+    def _stored_value(self, bf: BoundField) -> Any:  # noqa: ANN401
+        """The stored value as ``cleaned_data`` holds it: the related rows for a relation, ``None`` for one gone."""
+        f = self.instance._meta.get_field(bf.name)  # noqa: SLF001
+        if f.many_to_many:
+            return getattr(self.instance, f.name).all()
+        if not f.is_relation:
+            return bf.initial
+        if self._load_related is not None and not f.is_cached(self.instance):
+            self._load_related(f.name, changed=self.has_changed())
+        try:
+            return getattr(self.instance, f.name)
+        except ObjectDoesNotExist:
+            return None
+
+
+class _DirtyOnlyModelFormMixin(StoredRowMixin, _DirtyOnlyFormMixin):
     """Extend dirty-only to ``_post_clean`` / ``_apost_clean``.
 
     Requires the bound instance to provide ``get_dirty_fields()`` when
@@ -351,11 +439,6 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
     stored values pass the same rules as posted ones, and only a value that
     ``clean_<name>()`` or ``clean()`` changes is assigned to the instance.
     """
-
-    #: Set by a formwork formset, whose rows alone render and read ``UNCHANGED_INPUT_NAME``.
-    _formwork_in_formset = False
-    #: Set by a formwork formset: loads the related rows of a foreign key for all its forms.
-    _load_related: Callable[[str], None] | None = None
 
     if TYPE_CHECKING:
         errors: Any
@@ -411,11 +494,7 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
         """
         if not self._formwork_in_formset or self.instance._state.adding:  # noqa: SLF001
             return frozenset()
-        opts = self.instance._meta  # noqa: SLF001
-        assigned = {f.name for f in chain(opts.concrete_fields, opts.many_to_many) if f.editable and not f.primary_key}
-        if self._meta.fields is not None:
-            assigned.intersection_update(self._meta.fields)
-        assigned.difference_update(self._meta.exclude or ())
+        assigned = self._assigned_fields()
         return frozenset(
             name
             for name, field in self.fields.items()
@@ -507,20 +586,6 @@ class _DirtyOnlyModelFormMixin(_DirtyOnlyFormMixin):
         finally:
             for part, value in zip(parts, disabled, strict=True):
                 part.disabled = value
-
-    def _stored_value(self, bf: BoundField) -> Any:  # noqa: ANN401
-        """The stored value as ``cleaned_data`` holds it: the related rows for a relation, ``None`` for one gone."""
-        f = self.instance._meta.get_field(bf.name)  # noqa: SLF001
-        if f.many_to_many:
-            return getattr(self.instance, f.name).all()
-        if not f.is_relation:
-            return bf.initial
-        if self._load_related is not None:
-            self._load_related(f.name)
-        try:
-            return getattr(self.instance, f.name)
-        except ObjectDoesNotExist:
-            return None
 
     def _comparable(self, name: str, value: Any) -> Any:  # noqa: ANN401
         """``value`` in a form that ``==`` compares."""
