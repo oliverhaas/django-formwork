@@ -234,8 +234,8 @@ queryset and validators. `clean_<field>()`, `clean()`, uniqueness and constraint
 still reject the row, as the change in another cell can break them.
 
 `FORMWORK_UNCHANGED_CELLS = "trust"` in the settings changes the default for every form
-whose `Meta` does not set the option. Only a formwork formset reads which cells a row
-leaves out, so the option has no effect on a form outside one.
+whose `Meta` does not set the option. Only a formwork formset and `FormworkRowSaveMixin`
+read which cells a row leaves out, so the option has no effect on any other form.
 
 ### Saving row by row
 
@@ -247,6 +247,11 @@ Add another, Remove or Delete.
 `form.as_row(save_url)` renders one `FormworkForm` or `FormworkModelForm` the same
 way, as one `<tbody>`. [Saving a row](#saving-a-row) describes the view behind
 `save_url`.
+
+Such a row names its [unchanged cells](#unchanged-rows) too, and the save keeps their
+stored values: an edit that someone else saved in another cell meanwhile stays. The view
+must read those names, so use `FormworkRowSaveMixin`. A view that binds the form itself
+would see empty cells.
 
 ### Widgets that load on use
 
@@ -385,9 +390,9 @@ view as you protect any other.
 | `get_save_url(request)`    | `request.path`                           |
 | `render_row(request, form)`| `form.as_row(self.get_save_url(request))`|
 
-The form validates every field of `form_class` against the post: a required field
-the row does not post fails, and an optional one can be saved empty. Give the row
-form only the columns the table shows.
+The form validates every field of `form_class`. A field that the row neither posts nor
+names as unchanged counts as empty: a required one fails, and an optional one can be
+saved empty. Give the row form only the columns the table shows.
 
 A row posts from outside a form, so it sends no `csrfmiddlewaretoken`. A page that
 extends `formwork/base.html` sends the CSRF token in a header with each htmx request,

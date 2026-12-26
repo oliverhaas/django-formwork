@@ -295,6 +295,50 @@ def test_row_save_without_a_queryset_is_rejected():
         SaveView().post(request)
 
 
+class CodeLabelSave(FormworkRowSaveMixin):
+    form_class = type(
+        "CodeLabelForm",
+        (FormworkModelForm,),
+        {"Meta": type("Meta", (), {"model": UniqueCode, "fields": ["code", "label"]})},
+    )
+    queryset = UniqueCode.objects.all()
+
+
+@pytest.mark.parametrize("code", ["Z", ""])
+def test_a_self_saving_row_keeps_what_someone_else_saved_in_an_unchanged_cell(code):
+    obj = UniqueCode.objects.create(code="A", label="alpha")
+    marker = BeautifulSoup(CodeLabelSave.form_class(instance=obj).as_row("/save/"), "html.parser").find(
+        attrs={"data-formwork-unchanged": True}
+    )
+    UniqueCode.objects.update(label="from someone else")
+
+    response = CodeLabelSave().post(
+        RequestFactory().post(
+            "/save/", {"code": code, marker["name"]: "label", "id": str(obj.pk), PREFIX_INPUT_NAME: ""}
+        )
+    )
+
+    obj.refresh_from_db()
+    assert marker["data-formwork-unchanged"] == "code label"
+    assert (obj.code, obj.label) == (code or "A", "from someone else")
+    row = BeautifulSoup(response.content, "html.parser")
+    assert row.find("input", attrs={"name": "label"})["value"] == "from someone else"
+    assert row.find("input", attrs={"name": marker["name"]})["data-formwork-unchanged"] == "code label"
+
+
+def test_a_self_saving_row_that_names_no_cell_posts_in_full():
+    obj = UniqueCode.objects.create(code="A", label="alpha")
+
+    CodeLabelSave().post(
+        RequestFactory().post(
+            "/save/", {"code": "Z", "label": "", UNCHANGED_INPUT_NAME: "", "id": str(obj.pk), PREFIX_INPUT_NAME: ""}
+        )
+    )
+
+    obj.refresh_from_db()
+    assert (obj.code, obj.label) == ("Z", "")
+
+
 class AttachmentRowForm(CodeRowForm):
     attachment = forms.FileField()
 

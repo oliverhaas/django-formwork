@@ -398,8 +398,7 @@ template that reads `form.errors`. The sync call then raises `RuntimeError`.
 
 Formwork's model formsets validate their forms through the sync path, so their
 forms are exempt from the setting; see [Formsets](formsets.md#formwork_force_async).
-`FormworkRowSaveMixin` calls the sync `is_valid()`, so a row save fails while the
-setting is on.
+So is the form of `FormworkRowSaveMixin`, whose view is sync.
 
 ## Several forms on one page
 

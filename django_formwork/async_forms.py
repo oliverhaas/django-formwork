@@ -31,8 +31,8 @@ def _force_async_enabled() -> bool:
 
 
 def _check_force_async(form: object, sync_name: str, async_name: str) -> None:
-    # Formsets have no async API, so their forms keep the sync one (see django_formwork.formsets).
-    if _force_async_enabled() and not getattr(form, "_formwork_in_formset", False):
+    # Formsets and FormworkRowSaveMixin have no async API, so their forms keep the sync one.
+    if _force_async_enabled() and not getattr(form, "_formwork_in_table", False):
         msg = f"FORMWORK_FORCE_ASYNC is enabled. Use {async_name}() instead of {sync_name}()."
         raise RuntimeError(msg)
 

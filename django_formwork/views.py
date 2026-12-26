@@ -19,7 +19,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 
-from django_formwork.forms import PREFIX_INPUT_NAME
+from django_formwork.forms import PREFIX_INPUT_NAME, read_unchanged_cells
 from django_formwork.renderers import FormworkRenderer
 from django_formwork.search import SEARCH_PAGE_SIZE, declared_params, get_field, ranked_search
 from django_formwork.widgets import ComboBox, Select, SelectMultiple
@@ -361,6 +361,7 @@ class FormworkRowSaveMixin(_RowsViewMixin):
         prefix = self.get_prefix(request)
         instance = self.get_object(request, prefix)
         form = self.get_form(request, instance, prefix)
+        read_unchanged_cells(form)
         if form.is_valid():
             form.save()
             # The saved row starts over from what it saved, without the marks of changed fields.

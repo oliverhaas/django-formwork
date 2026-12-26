@@ -104,6 +104,14 @@ def _holds_password(widget: Widget) -> bool:
     return getattr(widget, "input_type", None) == "password" or any(_holds_password(part) for part in parts if part)
 
 
+def read_unchanged_cells(form: Any) -> None:  # noqa: ANN401
+    """Let ``form`` read the marker of its unchanged cells: a formwork table rendered its row."""
+    form._formwork_in_table = True  # noqa: SLF001
+    # A form whose __init__() reads changed_data has these without the marker.
+    for name in ("changed_data", "_unchanged_fields"):
+        form.__dict__.pop(name, None)
+
+
 def _constraint_fields(model: Any, constraint: Any) -> set[str]:  # noqa: ANN401
     """The names of the model fields that ``constraint`` reads."""
     expressions = [
@@ -264,9 +272,13 @@ class _DirtyOnlyFormMixin:
         """Whether ``validate_dirty_only`` applies to this form."""
         return self._validate_dirty_only
 
-    def _keepable_fields(self) -> frozenset[str]:
-        """The fields a post can name as unchanged and leave out. A plain form has no stored values to keep."""
+    def _stored_cells(self) -> frozenset[str]:
+        """The fields a table row can name as unchanged and leave out. A plain form has no stored values to keep."""
         return frozenset()
+
+    def _keepable_fields(self) -> frozenset[str]:
+        """``_stored_cells()`` for the row of a formwork table. Any other form ignores the marker."""
+        return self._stored_cells() if getattr(self, "_formwork_in_table", False) else frozenset()
 
     @cached_property
     def _unchanged_fields(self) -> frozenset[str]:
@@ -352,8 +364,9 @@ class _DirtyOnlyFormMixin:
 class StoredRowMixin:
     """The stored values of a saved formset row that the post leaves alone."""
 
-    #: Set by a formwork formset, whose rows alone render and read ``UNCHANGED_INPUT_NAME``.
-    _formwork_in_formset = False
+    #: Set by ``read_unchanged_cells()``. On any other form, a user could post the marker to keep a value that
+    #: ``clean()`` resets.
+    _formwork_in_table = False
     #: Set by a formwork formset: loads the related rows of a foreign key for all its forms.
     _load_related: Callable[..., None] | None = None
 
@@ -377,7 +390,7 @@ class StoredRowMixin:
     def _is_left_alone(self) -> bool:
         """Whether this is a saved row whose post changes nothing: it is neither validated nor saved."""
         return (
-            self._formwork_in_formset
+            self._formwork_in_table
             and self.is_bound
             and self.empty_permitted
             and not self.instance._state.adding  # noqa: SLF001
@@ -519,13 +532,12 @@ class _DirtyOnlyModelFormMixin(StoredRowMixin, _DirtyOnlyFormMixin):
         undirty, checked = self._undirty_fields()
         return exclude | (undirty - checked)
 
-    def _keepable_fields(self) -> frozenset[str]:
-        """The model fields of a formset's saved row, whose stored values the server knows.
+    def _stored_cells(self) -> frozenset[str]:
+        """The model fields of a saved row, whose stored values the server knows.
 
-        A field of the form alone has none, so it always posts its value. The marker is rendered and read by this one
-        condition: a page that left out cells for a form that ignores the marker would blank them.
+        A field of the form alone has none, so it always posts its value.
         """
-        if not self._formwork_in_formset or self.instance._state.adding:  # noqa: SLF001
+        if self.instance._state.adding:  # noqa: SLF001
             return frozenset()
         assigned = self._assigned_fields()
         return frozenset(
@@ -902,7 +914,11 @@ class RowRenderMixin:
         ``details`` is HTML that opens under the row; ``expandable`` gives a row without any the toggle's column.
         """
         hidden = self.row_hidden_inputs if save_url else mark_safe("".join(str(bf) for bf in self.hidden_fields()))  # noqa: S308
-        keepable = self._keepable_fields() if isinstance(self, _DirtyOnlyFormMixin) and not (save_url or new) else ()
+        keepable: Collection[str] = ()
+        if isinstance(self, _DirtyOnlyFormMixin) and not new:
+            # A page that left out cells for a form that ignores the marker would blank them. The view behind
+            # save_url reads it.
+            keepable = self._stored_cells() if save_url else self._keepable_fields()
         if keepable:
             # formwork-core.js leaves out each of these cells that did not change and names it in the marker. The
             # wrapper keeps the row's own inputs apart from the widget of the cell they render in.

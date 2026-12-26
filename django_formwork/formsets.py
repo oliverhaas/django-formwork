@@ -81,7 +81,13 @@ from django.forms.models import (
 )
 from django.utils.translation import gettext as _
 
-from django_formwork.forms import UNCHANGED_INPUT_NAME, FormworkModelForm, RowRenderMixin, StoredRowMixin
+from django_formwork.forms import (
+    UNCHANGED_INPUT_NAME,
+    FormworkModelForm,
+    RowRenderMixin,
+    StoredRowMixin,
+    read_unchanged_cells,
+)
 from django_formwork.renderers import FormworkRenderer, formwork_renderer
 from django_formwork.widgets._stub import stub_formset, with_query
 from django_formwork.widgets.select import cache_cells, column_options, rows_share_choices, share_choices
@@ -866,12 +872,8 @@ class _LoadedAtOnceMixin:
         ):
             kwargs.setdefault("empty_permitted", True)
         form = super()._construct_form(i, **kwargs)  # type: ignore[misc]
-        # Exempts the form from FORMWORK_FORCE_ASYNC, as a formset validates and saves synchronously.
-        # Also lets a saved row render and read the marker of its unchanged cells.
-        form._formwork_in_formset = True  # noqa: SLF001
-        # A form whose __init__() reads changed_data has these without the marker.
-        for name in ("changed_data", "_unchanged_fields"):
-            form.__dict__.pop(name, None)
+        # Also exempts the form from FORMWORK_FORCE_ASYNC, as a formset validates and saves synchronously.
+        read_unchanged_cells(form)
         if untouched:
             # Nothing posted is changed, and a re-render shows the stored values.
             form.__dict__["changed_data"] = []
