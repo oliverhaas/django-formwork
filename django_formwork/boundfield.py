@@ -118,7 +118,9 @@ class FormworkBoundField(forms.BoundField):
             display = getattr(instance, f"get_{self.name}_display", None)
             if callable(display):
                 return display()
-            value = getattr(instance, self.name, None)
+            # The many-to-many values of an unsaved instance raise when they are read.
+            unsaved = instance.pk is None and isinstance(self.field, forms.ModelMultipleChoiceField)
+            value = None if unsaved else getattr(instance, self.name, None)
             related = getattr(value, "all", None)  # related manager (M2M / reverse FK)
             if related is not None:
                 return ", ".join(str(obj) for obj in related())

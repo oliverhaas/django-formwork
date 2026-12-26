@@ -979,7 +979,6 @@ class _LoadedAtOnceMixin:
                 isinstance(field, ModelChoiceField)
                 and type(field).to_python is ModelChoiceField.to_python
                 and field.queryset is not None
-                and not field.disabled
                 and _has_unique_key(field)
                 and rows_share_choices(cast("Any", self), field)
             )
@@ -996,7 +995,13 @@ class _LoadedAtOnceMixin:
             value = field.widget.value_from_datadict(self.data, self.files, f"{self.add_prefix(i)}-{name}")
             if isinstance(value, str) and value not in field.empty_values:
                 values.add(value)
-        for form in self._forms_that_keep(name):
+        # Django cleans the initial value of a disabled field.
+        disabled = [
+            form
+            for form in self.__dict__.get("forms", ())
+            if name in form.fields and form.fields[name].disabled and not getattr(form, "_is_left_alone", False)
+        ]
+        for form in (*self._forms_that_keep(name), *disabled):
             value = form[name].initial
             if value not in field.empty_values:
                 values.add(str(field.prepare_value(value)))
@@ -1076,6 +1081,7 @@ class TableRenderMixin:
         # A row the post left out whose stored row is gone has nothing to show.
         untouched = getattr(self, "_untouched_rows", {})
         forms = [(index, form) for index, form in enumerate(self.forms) if untouched.get(index, form) is not None]
+        self._load_shown_relations([form for _, form in forms])
         links = [self.row_url(form) for _, form in forms]
         details = [None if save_url else self.row_details(form) for _, form in forms]
         expandable = any(html is not None for html in details)
@@ -1118,6 +1124,16 @@ class TableRenderMixin:
             "option_lists": option_lists,
             **names,
         }
+
+    def _load_shown_relations(self, forms: list[Any]) -> None:
+        """Load the rows that disabled foreign keys show as text, with one query per key for all rows."""
+        model = getattr(self, "model", None)
+        if model is None:
+            return
+        keys = [field.name for field in model._meta.concrete_fields if field.is_relation]  # noqa: SLF001
+        for name in keys:
+            shown = [form.instance for form in forms if name in form.fields and form.fields[name].disabled]
+            prefetch_related_objects(shown, name)
 
     @property
     def media(self) -> Media:

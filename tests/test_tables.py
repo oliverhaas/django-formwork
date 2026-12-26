@@ -2211,3 +2211,56 @@ def test_more_changed_rows_look_up_their_unchanged_foreign_keys_with_the_same_qu
         assert (valid, rejected) == ((True, []) if unchanged_cells == "trust" else (False, ["closed"] * (number + 1)))
 
     assert counts[0] == counts[1] == counts[2]
+
+
+class LockedCategoryForm(FormworkModelForm):
+    category = forms.ModelChoiceField(Category.objects.exclude(slug__startswith="closed"), disabled=True)
+
+    class Meta:
+        model = Item
+        fields = ["name", "category"]
+
+
+def test_a_disabled_foreign_key_shows_and_validates_with_the_same_queries_for_more_rows():
+    formset_class = formwork_modelformset_factory(Item, form=LockedCategoryForm, extra=0)
+    stock_class = forms.modelformset_factory(Item, form=LockedCategoryForm, extra=0)
+    shown, validated = [], []
+    for number in range(2):
+        for state in ("open", "closed"):
+            category = Category.objects.create(name=f"{state} {number}", slug=f"{state}-{number}")
+            Item.objects.create(name=state, category=category)
+        items = Item.objects.order_by("pk")
+        with CaptureQueriesContext(connection) as captured:
+            soup = BeautifulSoup(formset_class(queryset=items.all()).as_rows(), "html.parser")
+        cells = [cell.get_text(strip=True) for cell in soup.select("table td[data-field=category]")]
+        assert cells[: len(items)] == [item.category.name for item in items]
+        shown.append(len(captured))
+
+        data = {"form-TOTAL_FORMS": str(len(items)), "form-INITIAL_FORMS": str(len(items))}
+        for index, item in enumerate(items):
+            data |= {f"form-{index}-id": item.pk, f"form-{index}-name": f"{item.name} box"}
+        formset = formset_class(data, queryset=items.all())
+        with CaptureQueriesContext(connection) as captured:
+            assert not formset.is_valid()
+        assert formset.errors == stock_class(data, queryset=items.all()).errors
+        validated.append(len(captured))
+
+    assert shown[0] == shown[1]
+    assert validated[0] == validated[1]
+
+
+def test_a_table_with_a_disabled_many_to_many_field_renders_its_empty_row():
+    class LockedTagsForm(FormworkModelForm):
+        tags = forms.ModelMultipleChoiceField(Tag.objects.all(), disabled=True)
+
+        class Meta:
+            model = Item
+            fields = ["name", "tags"]
+
+    item = Item.objects.create(name="Lamp", category=Category.objects.create(name="Light", slug="light"))
+    item.tags.add(Tag.objects.create(name="eco"))
+
+    html = formwork_modelformset_factory(Item, form=LockedTagsForm)(queryset=Item.objects.all()).as_rows()
+
+    cells = BeautifulSoup(html, "html.parser").select("td[data-field=tags]")
+    assert [cell.get_text(strip=True) for cell in cells] == ["eco", ""]

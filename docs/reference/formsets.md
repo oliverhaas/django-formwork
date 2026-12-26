@@ -135,7 +135,8 @@ def task_edit_all(request):
 - **Cells.** A row has one cell per visible field. A disabled field shows as text:
   the instance's `get_<field>_display()`, else the instance's value (a
   comma-separated list for a many-to-many field), else the labels of the chosen
-  values. A [`DisplayField`](forms.md#displayfield) shows its value as text, a list
+  values. The rows of a disabled foreign key load with one query for the table. A
+  [`DisplayField`](forms.md#displayfield) shows its value as text, a list
   comma-separated. The text is the bound field's `display_value`, so a field with a
   `bound_field_class` of its own can change it.
 - **Errors.** A cell keeps its errors in a tooltip under the widget. The tooltip shows
