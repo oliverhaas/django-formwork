@@ -11,6 +11,7 @@
   {% if save_way %}
   <div class="join relative">
     <button type="submit" name="{{ save_way }}" value="1" class="btn btn-primary join-item" data-save
+      {%- if save_way == "_saveasnew" %} data-formwork-post-all{% endif %}
       {%- if save_way == "_continue" %} data-continue title="Ctrl+S" aria-keyshortcuts="Control+S"{% endif %}>{{ icon("check") }} {{ dict(ways)[save_way] }}</button>
     {% if ways|length > 1 %}
     {#- The menu lines up with the main button, so it takes its place from the join, not from the trigger. #}
@@ -19,7 +20,7 @@
       <ul tabindex="-1" role="menu" class="dropdown-content menu start-0 z-30 mb-1.5 w-76 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
         {% for name, label in ways if name != save_way %}
         <li role="none">
-          <button type="submit" name="{{ name }}" value="1" role="menuitem" class="justify-between gap-6 px-3 py-2"{% if name == "_continue" %} data-continue aria-keyshortcuts="Control+S"{% endif %}>
+          <button type="submit" name="{{ name }}" value="1" role="menuitem" class="justify-between gap-6 px-3 py-2"{% if name == "_saveasnew" %} data-formwork-post-all{% endif %}{% if name == "_continue" %} data-continue aria-keyshortcuts="Control+S"{% endif %}>
             {{- label }}{% if name == "_continue" %}<kbd class="kbd kbd-sm hidden lg:inline-flex" aria-hidden="true">Ctrl S</kbd>{% endif -%}
           </button>
         </li>

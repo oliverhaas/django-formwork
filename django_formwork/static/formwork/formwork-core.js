@@ -48,9 +48,90 @@ if (document.readyState === "loading") {
 }
 document.addEventListener("htmx:after:swap", disableNativeValidation);
 
+// --- The value the server sent ---
+// Dirty tracking and the tables compare a control with the value the server
+// sent for it, not with what the page showed at some point: a browser puts
+// typed values back after a reload, and a morph keeps an edit that the answer
+// does not know. A control has the server's value in its attributes while the
+// user changes its properties. Three kinds lose it, and note it in
+// _formworkSent: a hidden input, whose value is its attribute, a
+// SelectMultiple, which writes the picks into its data-selected, and a control
+// whose attributes the morph below fills with the user's value.
+
+const SELECT_MULTIPLE = "details.formwork-select-multiple";
+const isCheckable = (el) => el.type === "checkbox" || el.type === "radio";
+
+// A value can contain a comma, but no HTML attribute holds a NUL.
+const joinValues = (values) => values.join("\0");
+
+// The options picked in a SelectMultiple: the hidden inputs that Alpine renders plus the checked boxes. The empty
+// hidden input only marks the field as submitted.
+const pickedValues = (details, isChecked) => {
+  const values = new Set();
+  for (const el of details.querySelectorAll("input[type=hidden][name]")) if (el.value) values.add(el.value);
+  for (const el of details.querySelectorAll("input[type=checkbox]")) if (isChecked(el)) values.add(el.value);
+  return joinValues([...values].sort());
+};
+
+// The server's value as the attributes of a control hold it.
+const attributeValue = (el) => {
+  if (el instanceof HTMLDetailsElement) {
+    if (el.dataset.selected === undefined) return pickedValues(el, (box) => box.defaultChecked);
+    try {
+      return joinValues(JSON.parse(el.dataset.selected).map(([value]) => String(value)).sort());
+    } catch {
+      return "";
+    }
+  }
+  if (el instanceof HTMLOptionElement) return el.defaultSelected;
+  return isCheckable(el) ? el.defaultChecked : el.defaultValue;
+};
+
+const sentValue = (el) => {
+  if (el._formworkSent !== undefined) return el._formworkSent;
+  // A hidden input that a script put into the page after it loaded.
+  if (el.type === "hidden") return "";
+  return attributeValue(el);
+};
+
+// Before a widget starts and writes its own value.
+const noteSentValues = (root) => {
+  for (const el of root.querySelectorAll(`input[type=hidden], ${SELECT_MULTIPLE}`)) el._formworkSent ??= attributeValue(el);
+};
+
+const sentOptions = (select) => {
+  const options = [...select.options];
+  const sent = options.filter(sentValue);
+  if (select.multiple) return sent;
+  // A drop-down always shows one of its options.
+  if (!sent.length && select.size <= 1) return options.filter((option) => !option.disabled).slice(0, 1);
+  return sent.slice(-1);
+};
+
+const differs = (el) => {
+  if (el instanceof HTMLDetailsElement) return pickedValues(el, (box) => box.checked) !== sentValue(el);
+  if (isCheckable(el)) return el.checked !== sentValue(el);
+  if (el instanceof HTMLSelectElement) {
+    const values = (options) => joinValues([...options].map((option) => option.value));
+    return values(el.selectedOptions) !== values(sentOptions(el));
+  }
+  const sent = sentValue(el);
+  if (el.value === sent) return false;
+  if (el.type === "hidden" || el.type === "file") return true;
+  // The browser cleans up a value it takes, such as a color's case or the line breaks of a text.
+  const probe = el.cloneNode();
+  probe.value = sent;
+  return el.value !== probe.value;
+};
+
+noteSentValues(document);
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => noteSentValues(document));
+// The new row of a formset.
+document.addEventListener("formset:added", (e) => noteSentValues(e.target));
+
 // --- Dirty-field highlighting (opt-in via data-formwork-dirty) ---
-// Tracks each field's initial value and toggles a .formwork-dirty class
-// on the containing fieldset when the current value differs.  A field
+// Toggles a .formwork-dirty class on the fieldset around a control while
+// the control differs from the value the server sent.  A field
 // outside a fieldset, such as a widget in a table cell, sits in an element
 // marked data-formwork-field.  The server marks a field data-formwork-changed
 // when the posted value already differs from the initial one: after a failed
@@ -67,7 +148,8 @@ const OPTION_CLS = "formwork-dirty-option";
 const FIELD = "fieldset.fieldset, [data-formwork-field]";
 // The marker input of a saved table row ends in this name, after the row's prefix (forms.UNCHANGED_INPUT_NAME).
 const UNCHANGED_INPUT = "_formwork_unchanged";
-const isCheckable = (el) => el.type === "checkbox" || el.type === "radio";
+// On the submit button of a form whose view saves every row as a new object.
+const POST_ALL = "data-formwork-post-all";
 
 const getInitialOptions = (field) => {
   const json = field?.dataset.formworkInitial;
@@ -87,179 +169,113 @@ const offersInitial = (field) => {
   return getInitialOptions(field)?.every((value) => !value || values.has(value)) ?? false;
 };
 
-// A value can contain a comma, but no HTML attribute holds a NUL.
-const joinValues = (values) => values.join("\0");
-
-const getFieldValue = (el) => {
-  if (el.type === "checkbox" || el.type === "radio") return el.checked ? el.value : "";
-  // The value of a multiple select is its first selected option alone.
-  if (el.type === "select-multiple") return joinValues([...el.selectedOptions].map((option) => option.value));
-  return el.value;
+const isChanged = (el, field) => {
+  const initial = isCheckable(el) ? getInitialOptions(field) : null;
+  return initial ? el.checked !== initial.includes(el.value) : differs(el);
 };
 
-// SelectMultiple dispatches change events from its <details> root (htmx mode)
-// or from the checkboxes inside it; neither carries a comparable .value.
-// Derive one: the sorted set of selected option values, read from the
-// Alpine-rendered hidden inputs plus the checked boxes.  The empty hidden
-// input only marks the field as submitted.
-const getSelectMultipleValue = (details) => {
-  const values = new Set();
-  for (const el of details.querySelectorAll("input[type=hidden][name]")) {
-    if (el.value) values.add(el.value);
-  }
-  for (const el of details.querySelectorAll("input[type=checkbox]:checked")) values.add(el.value);
-  return joinValues([...values].sort());
-};
-
-// Baseline for an htmx-mode SelectMultiple comes from data-selected, the
-// selection the server rendered, whether or not the widget has started.
-const getSelectMultipleBaseline = (details) => {
-  const json = details.dataset.selected;
-  if (json === undefined) return getSelectMultipleValue(details);
-  try {
-    return joinValues(JSON.parse(json).map(([value]) => String(value)).sort());
-  } catch {
-    return "";
-  }
+// A field with several inputs (a date range) is dirty while any of them
+// differs, whichever one the event came from.
+const isDirty = (field, form) => {
+  if (field.hasAttribute("data-formwork-changed") && !offersInitial(field)) return true;
+  // Its search box and its options are no controls of their own.
+  const selectMultiple = field.querySelector(SELECT_MULTIPLE);
+  if (selectMultiple) return differs(selectMultiple);
+  const controls = [...field.querySelectorAll("input[name], select[name], textarea[name]")];
+  return controls.some((control) => control.form === form && isChanged(control, field));
 };
 
 const initDirtyTracking = (form) => {
-  const baseline = new Map();
-  const checkedAtStart = new Map();
-
-  // A part of the form that a swap replaced takes a new baseline for its own fields only.
-  const snapshot = (root) => {
-    const part = root !== form;
-    if (!part) {
-      baseline.clear();
-      checkedAtStart.clear();
-    }
-    const elements = part
-      ? [...root.querySelectorAll("input, select, textarea")].filter((el) => el.form === form)
-      : form.elements;
-    const radios = new Set();
-    for (const el of elements) {
-      // Hidden inputs stay tracked: widgets (Select, InputMask)
-      // hold their real value in a hidden input and dispatch events on it.
-      // SelectMultiple internals are tracked as one unit below.
-      if (!el.name || el.closest("details.formwork-select-multiple")) continue;
-      if (isCheckable(el)) {
-        const initial = getInitialOptions(el.closest(FIELD));
-        const checked = initial ? initial.includes(el.value) : el.checked;
-        checkedAtStart.set(el, checked);
-        // Radio groups: track the checked value under the group name.
-        if (el.type === "radio") {
-          if (!radios.has(el.name)) baseline.set(el.name, "");
-          radios.add(el.name);
-          if (checked) baseline.set(el.name, el.value);
-        } else {
-          baseline.set(el.id || el.name, checked ? el.value : "");
-        }
-      } else {
-        baseline.set(el.id || el.name, getFieldValue(el));
-      }
-    }
-    for (const details of root.querySelectorAll("details.formwork-select-multiple")) {
-      baseline.set(details, getSelectMultipleBaseline(details));
-    }
-  };
-
-  const changed = (el) => {
-    if (el.type === "radio") {
-      const current = form.querySelector(`input[name="${CSS.escape(el.name)}"]:checked`)?.value ?? "";
-      return current !== (baseline.get(el.name) ?? "");
-    }
-    return getFieldValue(el) !== (baseline.get(el.id || el.name) ?? "");
-  };
-
-  // A field with several inputs (a date range) is dirty while any of them
-  // differs, whichever one the event came from.
-  const dirty = (field) => {
-    if (field.hasAttribute("data-formwork-changed") && !offersInitial(field)) return true;
-    const selectMultiple = field.querySelector("details.formwork-select-multiple");
-    if (selectMultiple) return getSelectMultipleValue(selectMultiple) !== (baseline.get(selectMultiple) ?? "");
-    const controls = [...field.querySelectorAll("input[name], select[name], textarea[name]")];
-    return controls.some((control) => control.form === form && changed(control));
-  };
-
   const report = () => {
     const count = form.querySelectorAll(`.${DIRTY_CLS}`).length;
     form.dispatchEvent(new CustomEvent("formwork:dirty", { bubbles: true, detail: { count } }));
   };
 
   const mark = (field) => {
-    field.classList.toggle(DIRTY_CLS, dirty(field));
+    field.classList.toggle(DIRTY_CLS, isDirty(field, form));
     for (const el of field.querySelectorAll("input[type=checkbox][name], input[type=radio][name]")) {
-      if (!checkedAtStart.has(el)) continue;
-      el.classList.toggle(OPTION_CLS, el.checked !== checkedAtStart.get(el));
+      if (el.form !== form || el.closest(SELECT_MULTIPLE)) continue;
+      el.classList.toggle(OPTION_CLS, isChanged(el, field));
     }
   };
 
   const check = (el) => {
-    const field = (el.closest?.("details.formwork-select-multiple") || el).closest?.(FIELD);
+    const field = (el.closest?.(SELECT_MULTIPLE) || el).closest?.(FIELD);
     if (!field || !form.contains(field)) return;
     mark(field);
     report();
   };
 
-  // Every field again, or those of a part of the form: a new baseline leaves only the ones the
-  // server marked.
-  const refresh = (part) => {
-    const root = part instanceof Element && form.contains(part) ? part : form;
-    snapshot(root);
-    for (const field of root.querySelectorAll(FIELD)) mark(field);
+  const refresh = () => {
+    for (const field of form.querySelectorAll(FIELD)) mark(field);
     report();
   };
 
+  noteSentValues(form);
   refresh();
   form.addEventListener("input", (e) => check(e.target));
   form.addEventListener("change", (e) => check(e.target));
 
-  // A table posts only what changed. A saved row without a change posts nothing, and the server leaves it as
-  // it is. A changed row leaves out its unchanged cells and names them in its marker, whose wrapper holds the
-  // row's own inputs. A row with an order posts in full: Django reads the order of every row.
+  // The formdata event does not name the button. The form collects its data in the task of the submit event.
+  let submitter = null;
+  form.addEventListener("submit", (e) => {
+    submitter = e.submitter;
+    setTimeout(() => (submitter = null));
+  }, true);
   form.addEventListener("formdata", (e) => {
+    if (submitter?.hasAttribute(POST_ALL)) return;
     for (const marker of form.elements) {
-      if (!marker.dataset?.formworkUnchanged) continue;
-      const row = marker.closest("tbody") ?? marker.closest("tr");
-      if (!row) continue;
-      const prefix = marker.name.slice(0, -UNCHANGED_INPUT.length);
-      if (e.formData.has(`${prefix}ORDER`)) continue;
-      if (![...row.querySelectorAll(FIELD)].some(dirty)) {
-        for (const control of row.querySelectorAll("[name]")) {
-          if (control.form === form && control.name.startsWith(prefix)) e.formData.delete(control.name);
-        }
-        continue;
-      }
-      const keepable = new Set(marker.dataset.formworkUnchanged.split(" "));
-      const own = marker.parentElement;
-      const unchanged = [];
-      for (const cell of row.querySelectorAll("td[data-field][data-formwork-field]")) {
-        if (!keepable.has(cell.dataset.field) || dirty(cell)) continue;
-        for (const control of cell.querySelectorAll("[name]")) {
-          if (control.form === form && !own.contains(control)) e.formData.delete(control.name);
-        }
-        unchanged.push(cell.dataset.field);
-      }
-      e.formData.set(marker.name, unchanged.join(" "));
+      if (marker.dataset?.formworkUnchanged !== undefined) leaveOutUnchanged(marker, e.formData);
     }
   });
 
-  // Re-snapshot after a successful morph of the form (new server-rendered
-  // values = new baseline), not after a dropdown search swaps rows into it.
-  form.addEventListener("htmx:after:swap", (e) => {
-    const target = e.detail?.ctx?.target;
-    if (target instanceof Element && !target.contains(form)) return;
-    requestAnimationFrame(refresh);
-  });
+  form._formworkCheckDirty = refresh;
+};
 
-  // Expose snapshot for programmatic reset.
-  form._formworkDirtySnapshot = refresh;
+// --- Table rows post what changed ---
+// A saved row of a tracked form without a change posts nothing, and the server
+// leaves it as it is.  A changed row leaves out its unchanged cells and names
+// them in its marker, whose wrapper holds the row's own inputs.  A row that
+// saves itself does the same.  A row with an order posts in full: Django reads
+// the order of every row.
+
+const rowOf = (marker) => marker.closest("tbody") ?? marker.closest("tr");
+const rowPrefix = (marker) => marker.name.slice(0, -UNCHANGED_INPUT.length);
+const rowCells = (row) => row.querySelectorAll("td[data-field][data-formwork-field]");
+
+// A request that already carries a cell's new value may still run. If the user puts the old value back meanwhile, the
+// cell equals what the server sent, but not what it will have saved.
+const mustPost = (field, form) => field._formworkPosted !== undefined || isDirty(field, form);
+
+const leaveOutUnchanged = (marker, data, { wholeRow = true } = {}) => {
+  const row = rowOf(marker);
+  const prefix = rowPrefix(marker);
+  if (!row || data.has(`${prefix}ORDER`)) return;
+  const form = marker.form;
+  const own = marker.parentElement;
+  // A script may have changed a hidden input of the row, such as its position in a list.
+  const ownChanged = () => [...own.querySelectorAll("input[name]")].some((el) => el !== marker && differs(el));
+  if (wholeRow && ![...row.querySelectorAll(FIELD)].some((field) => mustPost(field, form)) && !ownChanged()) {
+    for (const control of row.querySelectorAll("[name]")) {
+      if (control.form === form && control.name.startsWith(prefix)) data.delete(control.name);
+    }
+    return;
+  }
+  const keepable = new Set(marker.dataset.formworkUnchanged.split(" "));
+  const unchanged = [];
+  for (const cell of rowCells(row)) {
+    if (!keepable.has(cell.dataset.field) || mustPost(cell, form)) continue;
+    for (const control of cell.querySelectorAll("[name]")) {
+      if (control.form === form && !own.contains(control)) data.delete(control.name);
+    }
+    unchanged.push(cell.dataset.field);
+  }
+  data.set(marker.name, unchanged.join(" "));
 };
 
 const initAllDirtyForms = () => {
   for (const form of document.querySelectorAll("form[data-formwork-dirty]")) {
-    if (!form._formworkDirtySnapshot) initDirtyTracking(form);
+    if (!form._formworkCheckDirty) initDirtyTracking(form);
   }
 };
 
@@ -268,16 +284,20 @@ if (document.readyState === "loading") {
 } else {
   initAllDirtyForms();
 }
-// A morph of an element around a tracked form brings new server values too;
-// the form's own listener sees only the swaps of the form and inside it.
+
+// The browser puts typed values back after Back or a reload, at the latest before this event.
+window.addEventListener("pageshow", () => {
+  for (const form of document.querySelectorAll("form[data-formwork-dirty]")) form._formworkCheckDirty?.();
+});
+
+// A swap that brought controls into a tracked form, or replaced the form, may
+// have changed what the server sent and the marks. A dropdown's search brings none.
 document.addEventListener("htmx:after:swap", (e) => {
-  const target = e.detail?.ctx?.target;
-  for (const form of document.querySelectorAll("form[data-formwork-dirty]")) {
-    if (!form._formworkDirtySnapshot) initDirtyTracking(form);
-    else if (target instanceof Element && target !== form && target.contains(form)) {
-      requestAnimationFrame(form._formworkDirtySnapshot);
-    }
-  }
+  const forms = e.detail?.ctx?.formworkForms ?? [];
+  initAllDirtyForms();
+  requestAnimationFrame(() => {
+    for (const form of forms) if (form.isConnected) form._formworkCheckDirty?.();
+  });
 });
 
 // --- Inline disclosure sizing (help text + inline errors) ---
@@ -539,23 +559,82 @@ window.navigation?.addEventListener("navigateerror", clearNativeBusy);
 document._formworkRequests ??= 0;
 
 document.addEventListener("htmx:config:request", (e) => {
-  e.detail.ctx.formworkRequest = ++document._formworkRequests;
-});
-
-document.addEventListener("htmx:before:swap", (e) => {
-  const request = e.detail.ctx?.formworkRequest;
-  for (const task of e.detail.tasks ?? []) {
-    task.formworkRequest = request;
-    for (const el of task.fragment?.querySelectorAll('input, textarea, select, option, [x-data^="formwork"]') ?? []) {
-      el._formworkRequest = request;
+  const { ctx } = e.detail;
+  ctx.formworkRequest = ++document._formworkRequests;
+  const source = ctx.sourceElement;
+  const { body } = ctx.request;
+  if (!(source instanceof Element) || !(body instanceof FormData)) return;
+  const markers = [...source.querySelectorAll("[data-formwork-unchanged]")].filter((marker) => body.has(marker.name));
+  for (const marker of markers) {
+    // A form has left them out already.
+    if (!source.matches("form")) leaveOutUnchanged(marker, body, { wholeRow: false });
+    const unchanged = new Set(body.get(marker.name).split(" "));
+    for (const cell of rowCells(rowOf(marker) ?? marker.parentElement)) {
+      if (!unchanged.has(cell.dataset.field)) cell._formworkPosted = ctx.formworkRequest;
     }
   }
 });
 
+const HOLDS_VALUE = `input, textarea, option, ${SELECT_MULTIPLE}`;
+const SWAPPED = `${HOLDS_VALUE}, select, [x-data^="formwork"]`;
+
+// The user's edits and focus stay with their record: the row that takes the place of `row` shows another one.
+const releaseRow = (row, newRow) => {
+  const active = document.activeElement;
+  if (row.contains(active)) {
+    // Set by a script, the old value leaves no change event for the blur.
+    if (active.matches("input:not([type=file]), textarea")) active.value = active.defaultValue;
+    active.blur();
+  }
+  for (const el of row.querySelectorAll(`${SWAPPED}, ${FIELD}`)) {
+    delete el._formworkEditedAfter;
+    delete el._formworkPosted;
+    if (el.matches('[x-data^="formwork"]')) window.Alpine?.$data(el)?.close?.();
+  }
+  for (const el of newRow.querySelectorAll(SWAPPED)) el._formworkRequest = Infinity;
+};
+
+// Capturing, as the widgets' own listeners ask what the user edited.
+document.addEventListener(
+  "htmx:before:swap",
+  (e) => {
+    const { ctx, tasks } = e.detail;
+    const request = ctx?.formworkRequest;
+    const forms = new Set();
+    for (const task of tasks ?? []) {
+      task.formworkRequest = request;
+      const { fragment } = task;
+      if (!fragment) continue;
+      for (const el of fragment.querySelectorAll(SWAPPED)) {
+        el._formworkRequest = request;
+        if (el.matches(HOLDS_VALUE)) el._formworkSent = attributeValue(el);
+      }
+      for (const marker of fragment.querySelectorAll("[data-formwork-unchanged]")) {
+        const old = [...document.getElementsByName(marker.name)].find((el) => el.dataset.formworkUnchanged !== undefined);
+        const row = old && rowOf(old);
+        const newRow = rowOf(marker);
+        if (!row || !newRow) continue;
+        if (old.dataset.formworkPk !== marker.dataset.formworkPk) releaseRow(row, newRow);
+        for (const cell of rowCells(row)) if (cell._formworkPosted <= request) delete cell._formworkPosted;
+      }
+      const target = typeof task.target === "string" ? document.querySelector(task.target) : task.target;
+      if (!(target instanceof Element)) continue;
+      const around = target.closest("form[data-formwork-dirty]");
+      if (around && fragment.querySelector("[name]")) forms.add(around);
+      for (const form of target.querySelectorAll("form[data-formwork-dirty]")) forms.add(form);
+    }
+    if (ctx) ctx.formworkForms = forms;
+  },
+  true,
+);
+
 // Capturing, so the edit is stamped before a trigger on the form sends it.
 // Checking a radio unchecks the others of its group, so they count as edited too.
+// A widget that loads on use is stamped as a whole, too: an answer brings its light version back.
 const noteEdit = (e) => {
   const control = e.target;
+  const widget = control.closest?.("[data-formwork-lazy]");
+  if (widget && (control === widget || control.name)) widget._formworkEditedAfter = document._formworkRequests;
   if (!(control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement || control instanceof HTMLSelectElement)) {
     return;
   }
@@ -641,7 +720,7 @@ if (typeof htmx !== "undefined") {
     // when one of them kept the node.
     const kept = morphed.filter((detail) => detail.cancelled).map((detail) => detail.oldNode);
     const skipped = [htmx.config.morphSkip, htmx.config.morphSkipChildren].filter(Boolean).join(", ");
-    return [...target.querySelectorAll("input, textarea, option")].filter(
+    return [...target.querySelectorAll(HOLDS_VALUE)].filter(
       (control) =>
         !seen.has(control) &&
         !kept.some((node) => node.contains(control)) &&
@@ -653,8 +732,22 @@ if (typeof htmx !== "undefined") {
   // after the request this swap answers: a later request carries that edit.
   const keeps = (control, request) => control === document.activeElement || editedSince(control, request);
 
+  // The value the server sent goes from the new version of a node to the node that stays.
+  const takeSentValue = (oldNode, newNode) => {
+    if (newNode._formworkSent !== undefined) oldNode._formworkSent = newNode._formworkSent;
+  };
+
+  // The same for the controls of a widget that the morph leaves alone.
+  const takeSentValues = (oldNode, newNode) => {
+    takeSentValue(oldNode, newNode);
+    for (const from of newNode.querySelectorAll("[name]")) {
+      for (const to of oldNode.querySelectorAll(`[name="${CSS.escape(from.name)}"]`)) takeSentValue(to, from);
+    }
+  };
+
   const syncToAttributes = (control, request) => {
-    if (control._x_model) return;
+    control._formworkSent = attributeValue(control);
+    if (control._x_model || control instanceof HTMLDetailsElement) return;
     if (control instanceof HTMLOptionElement) {
       if (!keeps(control.closest("select"), request)) control.selected = control.hasAttribute("selected");
       return;
@@ -706,8 +799,15 @@ if (typeof htmx !== "undefined") {
       // stale echo whole: its hidden inputs would otherwise post the older
       // choice.
       if (oldNode._formworkAcceptMorph && !oldNode._formworkAcceptMorph(newNode)) {
+        takeSentValues(oldNode, newNode);
         return false;
       }
+      // The same for a loaded widget and its light version, which have no part in common to morph.
+      if (newNode.hasAttribute("data-formwork-stub") && !oldNode.hasAttribute("data-formwork-stub") && editedSince(oldNode, request)) {
+        takeSentValues(oldNode, newNode);
+        return false;
+      }
+      takeSentValue(oldNode, newNode);
 
       // Sync input `.value` property to match the new server-rendered
       // value, EXCEPT when the user's value stays (in-progress typing, or an

@@ -913,11 +913,13 @@ class RowRenderMixin:
             keepable = self._stored_cells() if save_url else self._keepable_fields()
         if keepable:
             # formwork-core.js leaves out each of these cells that did not change and names it in the marker. The
-            # wrapper keeps the row's own inputs apart from the widget of the cell they render in.
+            # wrapper keeps the row's own inputs apart from the widget of the cell they render in. The pk tells it
+            # when a sort or a page puts another record into the row.
             marker = format_html(
-                '<input type="hidden" name="{}" value="" data-formwork-unchanged="{}">',
+                '<input type="hidden" name="{}" value="" data-formwork-unchanged="{}" data-formwork-pk="{}">',
                 self.add_prefix(UNCHANGED_INPUT_NAME),
                 " ".join(name for name in self.fields if name in keepable),
+                self.instance.pk,
             )
             hidden = format_html("<div hidden>{}{}</div>", hidden, marker)
         deletion_field = None

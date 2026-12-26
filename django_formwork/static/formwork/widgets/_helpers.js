@@ -326,6 +326,12 @@ if (typeof document !== "undefined") {
     if (!widget || !stub.isConnected) return;
     const active = stub.contains(document.activeElement) ? document.activeElement : null;
     const typed = stub.querySelectorAll('input:not([type="hidden"])');
+    // The value the server sent, before the widget writes its own (formwork-core.js).
+    for (const input of widget.querySelectorAll('input[type="hidden"]')) {
+      const twins = [...stub.querySelectorAll("[name]")].filter((el) => el.name === input.name);
+      input._formworkSent = (twins.length === 1 ? twins[0]._formworkSent : undefined) ?? input.value;
+    }
+    if (stub._formworkSent !== undefined) widget._formworkSent = stub._formworkSent;
     // Started at once: the focus and the press below need its listeners, and
     // Alpine's own observer would only see it after them.
     widget._formworkStarted = true;
@@ -414,6 +420,8 @@ if (typeof document !== "undefined") {
       for (const root of task.fragment?.querySelectorAll("[data-formwork-stub], [data-formwork-lazy]") ?? []) {
         const old = root.id && document.getElementById(root.id);
         if (!old || old.hasAttribute("data-formwork-stub") === root.hasAttribute("data-formwork-stub")) continue;
+        // The morph leaves a widget alone that the user edited after the request.
+        if (root.hasAttribute("data-formwork-stub") && old._formworkEditedAfter >= e.detail.ctx?.formworkRequest) continue;
         const active = old.contains(document.activeElement) ? document.activeElement : null;
         const fresh = root.cloneNode(true);
         old.replaceWith(fresh);

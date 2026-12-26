@@ -284,6 +284,69 @@ def test_each_row_posts_its_own_picks_from_the_options_that_the_rows_share(rows_
     assert rows_page.errors == []
 
 
+class NativeTagsForm(FormworkModelForm):
+    class Meta:
+        model = Item
+        fields = ["name", "tags"]
+        widgets = {"tags": forms.SelectMultiple()}
+
+
+def test_a_table_posts_an_option_added_to_a_native_multiple_select(rows_page, items):
+    formset_class = formwork_modelformset_factory(Item, form=NativeTagsForm, extra=0)
+    lamps = Item.objects.filter(name="Lamp")
+    rows_page.open(lambda: formset_class(queryset=lamps), form=True)
+
+    rows_page.page.get_by_role("option", name="sale").click(modifiers=["ControlOrMeta"])
+
+    saved = formset_class(_posted(rows_page), queryset=lamps)
+    assert saved.is_valid(), saved.errors
+    saved.save()
+    assert set(lamps.get().tags.values_list("name", flat=True)) == {"eco", "new", "sale"}
+    assert rows_page.errors == []
+
+
+def test_a_table_posts_the_cleared_choices_of_a_widget_that_loads_on_use(rows_page, items):
+    rows_page.open(rows, RowCell, form=True)
+    dirty = rows_page.page.locator(".formwork-dirty")
+    tags = _row(rows_page, "Toaster").locator("details:has([name$=-tags])")
+    tags.hover()
+    expect(tags).to_have_attribute("x-data", "formworkSelectMultiple")
+    expect(dirty).to_have_count(0)
+    assert "form-2-id" not in _posted(rows_page)
+
+    tags.locator("summary").click()
+    for name in ("eco", "new", "sale", "used"):
+        tags.get_by_role("option", name=name).click()
+    expect(dirty).to_have_count(1)
+
+    saved = RowFormSet(_posted(rows_page), queryset=Item.objects.order_by("pk"))
+    assert saved.is_valid(), saved.errors
+    saved.save()
+    assert list(Item.objects.get(name="Toaster").tags.all()) == []
+    assert rows_page.errors == []
+
+
+class PlacedForm(FormworkModelForm):
+    class Meta:
+        model = Item
+        fields = ["name", "quantity"]
+        widgets = {"quantity": forms.HiddenInput()}
+
+
+def test_a_table_posts_a_hidden_value_that_a_script_changed(rows_page, items):
+    formset_class = formwork_modelformset_factory(Item, form=PlacedForm, extra=0)
+    queryset = Item.objects.order_by("pk")
+    rows_page.open(lambda: formset_class(queryset=queryset), form=True)
+
+    rows_page.page.locator("[name=form-1-quantity]").evaluate("(el) => { el.value = 7; }")
+
+    saved = formset_class(_posted(rows_page), queryset=queryset)
+    assert saved.is_valid(), saved.errors
+    assert [item.name for item in saved.save()] == ["Lamp"]
+    assert list(queryset.values_list("name", "quantity")) == [("Kettle", 0), ("Lamp", 7), ("Toaster", 0)]
+    assert rows_page.errors == []
+
+
 def test_a_table_posts_only_its_changed_rows_and_cells_and_keeps_what_changed_since_the_page_loaded(rows_page, items):
     rows_page.open(rows, form=True)
     category = _row(rows_page, "Lamp").locator("details:has([name$=-category])")
