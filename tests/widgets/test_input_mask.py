@@ -209,6 +209,113 @@ def test_input_mask_typing_into_the_middle_shifts_the_rest(new_widgets_page):
     expect(new_widgets_page.locator("input[name='phone_masked']")).to_have_value("(559) 12")
 
 
+class StoredForm(FormworkForm):
+    """Values written before the field had its mask."""
+
+    title = forms.CharField(required=False)
+    phone = forms.CharField(widget=InputMask(mask="(###) ###-####"), initial="+49 30 1234567 ext 5")
+    bare = forms.CharField(widget=InputMask(mask="(###) ###-####"), initial="5551234567")
+    zip = forms.CharField(widget=InputMask(mask="#####"), initial="12345-6789")
+
+
+def _posted(page, name):
+    return page.locator(f"input[type=hidden][name={name}]")
+
+
+@pytest.mark.e2e
+def test_input_mask_keeps_a_stored_value_that_does_not_fit(morph_page):
+    from playwright.sync_api import expect
+
+    morph_page.open(StoredForm)
+    page = morph_page.page
+    for name, shown in (("phone", StoredForm.base_fields["phone"].initial), ("bare", "(555) 123-4567")):
+        expect(page.locator(f"#id_{name}")).to_have_value(shown)
+        expect(_posted(page, name)).to_have_value(StoredForm.base_fields[name].initial)
+    text_color = "el => getComputedStyle(el).color"
+    title_color = page.locator("#id_title").evaluate(text_color)
+    assert page.locator("#id_phone").evaluate(text_color) == title_color
+    assert page.locator("#id_bare").evaluate(text_color) != title_color
+
+    morph_page.morph()
+    expect(page.locator("#id_phone")).to_have_value("+49 30 1234567 ext 5")
+    expect(_posted(page, "phone")).to_have_value("+49 30 1234567 ext 5")
+    expect(_posted(page, "bare")).to_have_value("5551234567")
+
+    page.locator("#id_phone").fill("")
+    morph_page.morph({"phone": "n/a"})
+    page.locator("#id_title").focus()
+    morph_page.morph({"phone": "n/a"})
+    expect(page.locator("#id_phone")).to_have_value("n/a")
+    expect(_posted(page, "phone")).to_have_value("n/a")
+
+
+@pytest.mark.e2e
+def test_input_mask_masks_a_stored_value_once_it_fits(morph_page):
+    from playwright.sync_api import expect
+
+    morph_page.open(StoredForm)
+    page = morph_page.page
+    page.locator("#id_zip").focus()
+    page.keyboard.press("End")
+    page.keyboard.press("Backspace")
+    expect(_posted(page, "zip")).to_have_value("12345-678")
+    for _ in range(4):
+        page.keyboard.press("Backspace")
+    expect(page.locator("#id_zip")).to_have_value("12345")
+    page.keyboard.type("6")
+    page.keyboard.press("Backspace")
+    expect(page.locator("#id_zip")).to_have_value("1234\u00b7")
+    expect(_posted(page, "zip")).to_have_value("1234")
+
+
+@pytest.mark.e2e
+def test_input_mask_shows_stored_markup_as_text(morph_page):
+    from playwright.sync_api import expect
+
+    class Form(FormworkForm):
+        code = forms.CharField(widget=InputMask(mask="*" * 40), initial="<img src=x onerror=boom()>")
+
+    morph_page.open(Form)
+    expect(morph_page.page.locator("#id_code_mask .input-mask-overlay")).to_contain_text("<img src=x onerror=boom()>")
+    morph_page.morph()
+    expect(morph_page.page.locator("#id_code_mask img")).to_have_count(0)
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("text", ["+1 (555) 123-4567", "+1 555 123 4567", "5551234567"])
+def test_input_mask_paste_skips_the_literals_of_the_mask(new_widgets_page, text):
+    from playwright.sync_api import expect
+
+    display = new_widgets_page.locator("#id_phone_intl")
+    display.focus()
+    new_widgets_page.keyboard.press("Control+a")
+    new_widgets_page.keyboard.press("Backspace")
+    display.evaluate(
+        """(el, text) => {
+            const dataTransfer = new DataTransfer();
+            dataTransfer.setData("text/plain", text);
+            el.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertFromPaste", dataTransfer, cancelable: true }));
+        }""",
+        text,
+    )
+    expect(_posted(new_widgets_page, "phone_intl")).to_have_value("+1 (555) 123-4567")
+
+
+@pytest.mark.e2e
+def test_input_mask_reads_a_composition_once(new_widgets_page):
+    from playwright.sync_api import expect
+
+    new_widgets_page.locator("#id_phone_masked").click()
+    cdp = new_widgets_page.context.new_cdp_session(new_widgets_page)
+    for text in ("5", "55", "555"):
+        cdp.send("Input.imeSetComposition", {"text": text, "selectionStart": len(text), "selectionEnd": len(text)})
+    expect(_posted(new_widgets_page, "phone_masked")).to_have_value("(555")
+    cdp.send("Input.insertText", {"text": "555"})
+    new_widgets_page.keyboard.type("1")
+    expect(_posted(new_widgets_page, "phone_masked")).to_have_value("(555) 1")
+    expect(new_widgets_page.locator("#id_phone_masked")).to_have_value("(555) 1\u00b7\u00b7-\u00b7\u00b7\u00b7\u00b7")
+
+
 # ─── Level 6: E2e error flow ─────────────────────────────────────────────
 #
 # Needs a page with a required InputMask; both masked fields on /new-widgets/

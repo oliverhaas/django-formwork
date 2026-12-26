@@ -1403,6 +1403,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="h
     caret-color: var(--color-base-content);
 }
 
+/* A stored value that does not fit the mask shows as plain text. */
+.input-mask-overlay:empty + .input-mask-display:not(:placeholder-shown) {
+    @apply !text-base-content;
+}
+
 .input-mask-overlay {
     @apply w-full border-transparent pointer-events-none overflow-hidden whitespace-pre gap-0;
 }

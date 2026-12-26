@@ -412,7 +412,9 @@ browser = forms.CharField(widget=widgets.DataList(suggestions=["Chrome", "Firefo
 
 Text input with a fixed-format mask that Alpine enforces as the user types.
 Mask tokens: `#` is a digit, `A` a letter, `*` any character. The placeholder
-shows the mask.
+shows the mask. A stored value that does not fit the mask, such as a foreign phone
+number, shows as it is and is posted unchanged. The mask applies once the user has
+edited the text into its format.
 
 ```python
 phone = forms.CharField(widget=widgets.InputMask(mask="(###) ###-####"))
