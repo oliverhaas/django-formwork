@@ -10,6 +10,7 @@ import annotationlib
 import hashlib
 import inspect
 from functools import cache, partial
+from types import CodeType
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
 
@@ -288,14 +289,27 @@ def _search_key(field_label: str, widget: Any) -> str:  # noqa: ANN401
 
 
 def _definition(obj: object) -> str:
-    """Where ``obj`` is defined: the same in every worker, unlike ``id()``."""
+    """The name and code of ``obj``: the same in every worker, and after a deploy that moves its line."""
     func: Any = getattr(obj, "__func__", obj)
     while isinstance(func, partial):
         func = func.func
     code = getattr(func, "__code__", None)
     if code is None:
         return f"{type(obj).__module__}.{type(obj).__qualname__}"
-    return f"{func.__module__}.{func.__qualname__}:{code.co_firstlineno}"
+    return f"{func.__module__}.{func.__qualname__}:{_fingerprint(code)}"
+
+
+def _fingerprint(constant: object) -> str:
+    """The text of a code object or one of its constants, without line numbers."""
+    if isinstance(constant, CodeType):
+        names = (constant.co_names, constant.co_varnames, constant.co_freevars, constant.co_cellvars)
+        return f"{constant.co_name}{constant.co_code.hex()}{names}{_fingerprint(constant.co_consts)}"
+    if isinstance(constant, tuple):
+        return f"({','.join(map(_fingerprint, constant))})"
+    if isinstance(constant, frozenset):
+        # The order of a set differs between workers.
+        return f"{{{','.join(sorted(map(_fingerprint, constant)))}}}"
+    return repr(constant)
 
 
 def _same_definition(a: object, b: object, seen: set[tuple[int, int]] | None = None) -> bool:
@@ -328,4 +342,4 @@ def _parts(obj: object) -> list[Any] | None:
     except ValueError:  # an unfilled cell
         cells = [object()]
     defaults = [*(func.__defaults__ or ()), *sorted((func.__kwdefaults__ or {}).items())]
-    return [code, getattr(obj, "__self__", None), *cells, *defaults]
+    return [_fingerprint(code), getattr(obj, "__self__", None), *cells, *defaults]

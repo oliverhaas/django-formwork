@@ -339,6 +339,20 @@ def test_a_rebuilt_form_gets_the_same_key() -> None:
     assert _key(_build_form(), "user") == _key(_build_form(), "user")
 
 
+def test_a_search_keeps_its_key_when_a_deploy_moves_or_edits_other_lines() -> None:
+    source = """
+def _towns(request):
+    return Region.objects.filter(name__in={"North", "South", "East", "West"})
+"""
+    keys = []
+    for before in ("", "\n\n# A comment above it.\n"):
+        namespace: dict[str, Any] = {"__name__": __name__, "Region": Region}
+        exec(before + source, namespace)  # noqa: S102
+        keys.append(_key(_city_form(namespace["_towns"]), "region"))
+
+    assert keys[0] == keys[1]
+
+
 def _city_form(search_queryset: Callable[..., Any]) -> type[forms.ModelForm]:
     widget = Select(search_fields=["name"], search_queryset=search_queryset, search_decorator=None)
     return modelform_factory(City, form=FormworkModelForm, fields=["region"], widgets={"region": widget})
