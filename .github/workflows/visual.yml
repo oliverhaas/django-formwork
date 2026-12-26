@@ -7,9 +7,10 @@ on:
     - cron: "0 6 * * 1" # Weekly on Monday at 06:00 UTC
   workflow_dispatch:
 
+# The first job runs the code of the branch and may only read. The second one holds the write token and runs none of
+# that code: it takes the new baselines from the first job as PNG files.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   screenshots:
@@ -19,14 +20,17 @@ jobs:
     # `pull_request.branches-ignore` filters the BASE branch, not the head,
     # so we use a job-level if: instead.
     if: ${{ !startsWith(github.head_ref, 'chore/update-screenshots-') }}
+    outputs:
+      failed: ${{ steps.screenshots.outputs.exit_code != '' && steps.screenshots.outputs.exit_code != '0' }}
+      changed: ${{ steps.baselines.outputs.changed }}
     steps:
-      # ---------- Phase A: setup + run ----------
       - name: Checkout
         uses: actions/checkout@v7
         with:
           # Use the PR head SHA so we have the source-branch tip locally
           # (default for pull_request is GitHub's synthetic merge ref).
           ref: ${{ github.event.pull_request.head.sha || github.ref }}
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
@@ -81,160 +85,129 @@ jobs:
           path: test-results/*
           retention-days: 14
 
-      # ---------- Phase B: schedule / workflow_dispatch flow ----------
-      - name: Check for baseline changes (schedule path)
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        id: schedule_diff
-        run: |
-          # git status --porcelain also catches brand-new (untracked) baselines.
-          if [ -z "$(git status --porcelain -- tests/widgets/screenshots/ tests/e2e/screenshots/)" ]; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Open or update scheduled baseline PR
-        if: |
-          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-          && steps.schedule_diff.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          BRANCH="chore/update-screenshots-scheduled"
-          git checkout -B "$BRANCH"
-          git add tests/widgets/screenshots/ tests/e2e/screenshots/
-          git commit -m "chore: update screenshot baselines [auto]"
-          git push --force origin "$BRANCH"
-          if gh pr list --head "$BRANCH" --state open --json number -q '.[0].number' | grep -q .; then
-            echo "Scheduled baseline PR already exists; force-pushed update."
-          else
-            gh pr create \
-              --title "chore: update screenshot baselines [auto]" \
-              --body "Automated screenshot baseline update triggered by ${{ github.event_name }}." \
-              --head "$BRANCH" \
-              --base main
-          fi
-
-      - name: Close stale scheduled baseline PR
-        if: |
-          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-          && steps.schedule_diff.outputs.changed == 'false'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          BRANCH="chore/update-screenshots-scheduled"
-          PR_NUMBER=$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number')
-          if [ -n "$PR_NUMBER" ]; then
-            gh pr close "$PR_NUMBER" --comment "Baselines match — no update needed." --delete-branch
-          fi
-
-      # ---------- Phase C: pull_request flow ----------
       - name: Regenerate baselines for failing PR
         if: github.event_name == 'pull_request' && steps.screenshots.outputs.exit_code != '0'
         run: uv run pytest tests/ -m screenshot --update-screenshots --no-cov -q || true
 
-      - name: Check for PR baseline changes
-        if: github.event_name == 'pull_request' && steps.screenshots.outputs.exit_code != '0'
-        id: pr_diff
+      - name: Collect changed baselines
+        id: baselines
         run: |
-          # git status --porcelain also catches brand-new (untracked) baselines.
-          if [ -z "$(git status --porcelain -- tests/widgets/screenshots/ tests/e2e/screenshots/)" ]; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
+          # --others also lists brand-new (untracked) baselines.
+          git ls-files --modified --others --exclude-standard -- \
+            'tests/widgets/screenshots/*.png' 'tests/e2e/screenshots/*.png' > "$RUNNER_TEMP/changed.txt"
+          if [ -s "$RUNNER_TEMP/changed.txt" ]; then
+            mkdir "$RUNNER_TEMP/baselines"
+            xargs -d '\n' cp --parents -t "$RUNNER_TEMP/baselines" < "$RUNNER_TEMP/changed.txt"
             echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Open or update child baseline PR
-        if: |
-          github.event_name == 'pull_request'
-          && steps.screenshots.outputs.exit_code != '0'
-          && steps.pr_diff.outputs.changed == 'true'
-        id: child_pr
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload changed baselines
+        if: steps.baselines.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: baselines
+          path: ${{ runner.temp }}/baselines
+          retention-days: 14
+
+  baseline-pr:
+    needs: screenshots
+    # A pull request from a fork gets a read-only token, so it cannot open one.
+    if: >-
+      needs.screenshots.result == 'success' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      CHANGED: ${{ needs.screenshots.outputs.changed }}
+      # The weekly run opens a pull request against main, any other run one against the branch it checked.
+      BASE: ${{ github.head_ref || 'main' }}
+      UPDATE_BRANCH: chore/update-screenshots-${{ github.head_ref || 'scheduled' }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      MARKER: "<!-- formwork:screenshot-notify -->"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+
+      - name: Download changed baselines
+        if: env.CHANGED == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: baselines
+          path: ${{ runner.temp }}/baselines
+
+      - name: Open or update the baseline PR
+        if: env.CHANGED == 'true'
+        id: baseline_pr
         run: |
           set -euo pipefail
+          for dir in tests/widgets/screenshots tests/e2e/screenshots; do
+            if [ -d "$RUNNER_TEMP/baselines/$dir" ]; then
+              find "$RUNNER_TEMP/baselines/$dir" -maxdepth 1 -type f -name '*.png' -exec cp -t "$dir" {} +
+            fi
+          done
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          SOURCE_BRANCH="${GITHUB_HEAD_REF}"
-          UPDATE_BRANCH="chore/update-screenshots-${SOURCE_BRANCH}"
-
-          # Anchor commit to the source-branch tip (avoids the synthetic merge ref).
-          git fetch origin "$SOURCE_BRANCH"
-          git reset --soft "origin/$SOURCE_BRANCH"
-          git reset -- .
-          git add tests/widgets/screenshots/ tests/e2e/screenshots/
-          git commit -m "chore: update screenshot baselines for ${SOURCE_BRANCH} [auto]"
           git checkout -B "$UPDATE_BRANCH"
+          git add tests/widgets/screenshots/ tests/e2e/screenshots/
+          git commit -m "chore: update screenshot baselines${PR_NUMBER:+ for $BASE} [auto]"
           git push --force origin "$UPDATE_BRANCH"
 
-          # Find or create the child PR. `gh pr create` returns the PR URL on
-          # stdout (no --json support on that subcommand), so we always look up
-          # the number with a follow-up `gh pr list`.
-          CHILD_PR=$(gh pr list --head "$UPDATE_BRANCH" --state open --json number -q '.[0].number')
-          if [ -z "$CHILD_PR" ]; then
+          # `gh pr create` has no --json, so the number comes from `gh pr list`.
+          number() { gh pr list --head "$UPDATE_BRANCH" --state open --json number -q '.[0].number'; }
+          if [ -z "$(number)" ]; then
             gh pr create \
               --title "chore: update screenshot baselines [auto]" \
-              --body "Automated screenshot baseline update for PR #${{ github.event.pull_request.number }}." \
+              --body "Automated screenshot baseline update${PR_NUMBER:+ for PR #$PR_NUMBER}." \
               --head "$UPDATE_BRANCH" \
-              --base "$SOURCE_BRANCH"
-            CHILD_PR=$(gh pr list --head "$UPDATE_BRANCH" --state open --json number -q '.[0].number')
-          else
-            echo "Child PR #${CHILD_PR} already exists; force-pushed update."
+              --base "$BASE"
           fi
-          echo "child_pr=${CHILD_PR}" >> "$GITHUB_OUTPUT"
+          echo "number=$(number)" >> "$GITHUB_OUTPUT"
 
-      - name: Sticky-comment parent PR
-        if: |
-          github.event_name == 'pull_request'
-          && steps.screenshots.outputs.exit_code != '0'
-          && steps.pr_diff.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Close the stale baseline PR
+        if: env.CHANGED != 'true'
         run: |
           set -euo pipefail
-          PR_NUMBER="${{ github.event.pull_request.number }}"
-          CHILD_PR="${{ steps.child_pr.outputs.child_pr }}"
-          MARKER="<!-- formwork:screenshot-notify -->"
-          BODY="${MARKER}
-          **Screenshot tests failed.** A baseline-update PR has been opened: #${CHILD_PR}
+          number=$(gh pr list --head "$UPDATE_BRANCH" --state open --json number -q '.[0].number')
+          if [ -n "$number" ]; then
+            gh pr close "$number" --comment "Screenshots match the baselines, so this update is not needed." --delete-branch
+          fi
+
+      - name: Write or remove the comment on the PR
+        if: github.event_name == 'pull_request'
+        env:
+          BASELINE_PR: ${{ steps.baseline_pr.outputs.number }}
+        run: |
+          set -euo pipefail
+          existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --paginate \
+            --jq ".[] | select(.body | contains(\"$MARKER\")) | .id" | head -1)
+          if [ "$CHANGED" = "true" ]; then
+            body="${MARKER}
+          **Screenshot tests failed.** A baseline-update PR has been opened: #${BASELINE_PR}
 
           Review and merge it into this branch if the visual changes are intentional."
-
-          EXISTING=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --paginate \
-            --jq ".[] | select(.body | contains(\"$MARKER\")) | .id" | head -1)
-          if [ -n "$EXISTING" ]; then
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${EXISTING}" -f body="$BODY"
-          else
-            gh pr comment "$PR_NUMBER" --body "$BODY"
+            if [ -n "$existing" ]; then
+              gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" -f body="$body"
+            else
+              gh pr comment "$PR_NUMBER" --body "$body"
+            fi
+          elif [ -n "$existing" ]; then
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}"
           fi
 
-      - name: Fail the job when screenshots regressed
-        if: github.event_name == 'pull_request' && steps.screenshots.outputs.exit_code != '0'
-        run: exit 1
-
-      - name: Close stale child PR and clean sticky comment (PR pass)
-        if: github.event_name == 'pull_request' && steps.screenshots.outputs.exit_code == '0'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          SOURCE_BRANCH="${GITHUB_HEAD_REF}"
-          UPDATE_BRANCH="chore/update-screenshots-${SOURCE_BRANCH}"
-          PR_NUMBER="${{ github.event.pull_request.number }}"
-          MARKER="<!-- formwork:screenshot-notify -->"
-
-          CHILD_PR=$(gh pr list --head "$UPDATE_BRANCH" --state open --json number -q '.[0].number')
-          if [ -n "$CHILD_PR" ]; then
-            gh pr close "$CHILD_PR" --comment "Screenshots now match baseline — update no longer needed." --delete-branch
-          fi
-
-          EXISTING=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --paginate \
-            --jq ".[] | select(.body | contains(\"$MARKER\")) | .id" | head -1)
-          if [ -n "$EXISTING" ]; then
-            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/issues/comments/${EXISTING}"
-          fi
+  screenshots-match:
+    # Fails the check of a pull request whose screenshots differ, next to the job that offers new baselines.
+    needs: screenshots
+    if: github.event_name == 'pull_request' && needs.screenshots.outputs.failed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "Screenshot tests failed: see the screenshots job and its screenshot-diffs artifact."
+          exit 1

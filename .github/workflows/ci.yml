@@ -80,6 +80,27 @@ jobs:
           files: ./coverage.xml
           fail_ci_if_error: false
 
+  test-example:
+    name: Test the full example
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/full
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Set up Python
+        run: uv python install 3.14
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Run tests
+        run: uv run pytest -q
+
   test-freethreaded:
     name: Test on free-threaded CPython (3.14t)
     runs-on: ubuntu-latest
