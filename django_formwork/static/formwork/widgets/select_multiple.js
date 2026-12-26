@@ -16,7 +16,8 @@ const pickHtml = ({ label = "", icon, labelHtml }) => {
   return icon ? `${icon} ${text}` : text;
 };
 
-const parseSelected = (json) => Object.fromEntries(JSON.parse(json || "[]"));
+// Without a prototype, an option value such as "toString" is not in it from the start.
+const parseSelected = (json) => Object.setPrototypeOf(Object.fromEntries(JSON.parse(json || "[]")), null);
 
 document.addEventListener("alpine:init", () => {
   Alpine.data("formworkSelectMultiple", () =>

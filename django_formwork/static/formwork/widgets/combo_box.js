@@ -82,7 +82,8 @@ document.addEventListener("alpine:init", () => {
         // the drop against.
         this.$watch("open", (open) => (open ? this.$nextTick(() => this.showPanel()) : this.hidePanel()));
         try {
-          this.iconMap = JSON.parse(el.dataset.icons || "{}");
+          // Without a prototype, a text such as "toString" is not in it.
+          this.iconMap = Object.setPrototypeOf(JSON.parse(el.dataset.icons || "{}"), null);
         } catch {
           this.iconMap = {};
         }

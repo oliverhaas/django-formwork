@@ -328,3 +328,18 @@ def test_letters_home_and_end_move_in_a_list_without_a_search(morph_page, name):
     expect(active).to_have_text("Blueberry")
     keyboard.press("Enter")
     expect(trigger).to_contain_text("Blueberry")
+
+
+class _MethodForm(FormworkForm):
+    methods = forms.MultipleChoiceField(
+        choices=[("toString", "To string"), ("valueOf", "Value of")], widget=SelectMultiple
+    )
+
+
+def test_an_option_named_like_an_object_method_starts_unselected(morph_page):
+    morph_page.open(_MethodForm)
+    panel = _open(morph_page.page, "id_methods")
+    expect(panel.locator("input:checked")).to_have_count(0)
+    panel.get_by_text("To string").click()
+    expect(panel.locator("input:checked")).to_have_count(1)
+    expect(morph_page.page.locator("summary#id_methods")).to_contain_text("To string")
