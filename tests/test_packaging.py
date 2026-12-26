@@ -71,15 +71,6 @@ def test_async_mixins_resolve_from_top_level():
 
 
 @pytest.mark.unit
-def test_old_choice_label_name_warns_on_every_access():
-    import django_formwork
-
-    for _ in range(2):
-        with pytest.warns(DeprecationWarning, match="0.2.0"):
-            assert django_formwork.FormworkChoiceLabel is django_formwork.ChoiceLabel
-
-
-@pytest.mark.unit
 def test_unknown_attribute_raises_attribute_error():
     import django_formwork
 
