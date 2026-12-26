@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django import forms
@@ -1584,3 +1585,39 @@ def test_select_multiple_screenshot_keyboard_highlighted(select_multiple_page, a
     search.press("ArrowDown")  # Highlight first (ldn)
     select_multiple_page.wait_for_timeout(50)
     assert_screenshot(multi, "multi-select-keyboard-highlighted.png", capture_dropdown=True)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("template", [SelectMultiple.template_name, SelectMultiple.stub_template_name])
+def test_select_multiple_caller_attrs_reach_the_trigger_and_the_value(template):
+    widget = SelectMultiple(choices=[("a", "A")])
+    widget.template_name = template
+    attrs = {"title": "Tip", "tabindex": "3", "data-kind": "tags", "hx-get": "/count/"}
+    soup = render_widget(widget, value=["a"], attrs=attrs)
+    trigger = soup.select_one("summary")
+    marker = soup.select_one('input[type=hidden][name=test][value=""]')
+    assert (trigger["title"], trigger["tabindex"], trigger.has_attr("hx-get")) == ("Tip", "3", False)
+    assert not trigger.has_attr("multiple")
+    assert (marker["data-kind"], marker["hx-get"]) == ("tags", "/count/")
+
+
+class _RequestForm(FormworkForm):
+    colors = forms.MultipleChoiceField(
+        choices=[("red", "Red"), ("green", "Green"), ("blue", "Blue")],
+        initial=["red"],
+        widget=SelectMultiple(attrs={"hx-get": "/count/", "hx-swap": "none"}),
+    )
+
+
+@pytest.mark.e2e
+def test_select_multiple_request_sends_every_value(morph_page):
+    """As htmx does for a multiple <select>, with one request for each pick."""
+    urls = []
+    morph_page.page.route("**/count/**", lambda route: (urls.append(route.request.url), route.fulfill(body="")))
+    morph_page.open(_RequestForm)
+    multi = open_dropdown(morph_page.page, "formwork-select-multiple", 0)
+    for name, sent in [("Blue", ["red", "blue"]), ("Red", ["blue"])]:
+        with morph_page.page.expect_response("**/count/**"):
+            multi.get_by_role("option", name=name).click()
+        assert parse_qs(urlsplit(urls.pop()).query) == {"colors": sent}
+    assert not urls

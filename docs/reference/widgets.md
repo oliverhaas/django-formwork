@@ -216,7 +216,7 @@ instead; see [Server-side search](views.md#server-side-search).
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `attrs` | `dict \| None` | `None` | HTML attributes; `class` goes on the trigger |
+| `attrs` | `dict \| None` | `None` | HTML attributes. `data-*` and `hx-*` go on the hidden input, which fires `change`; the others go on the trigger |
 | `choices` | iterable | `()` | Choices, as for `forms.Select` |
 | `show_search` | `bool \| None` | `None` | `True` or `False` forces the search box; `None` shows it past the threshold or when the list is truncated |
 | `show_spinner` | `bool` | `True` | Spinner in the search box during a server search |

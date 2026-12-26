@@ -326,6 +326,7 @@ _TEMPLATE_ATTRS = frozenset(
         "class",
         "placeholder",
         "disabled",
+        "multiple",
         "aria-invalid",
         "aria-required",
         "aria-labelledby",

@@ -76,6 +76,16 @@ document.addEventListener("alpine:init", () => {
         // Written back so that a morph to a different server selection is seen as a change.
         this.$root.dataset.selected = JSON.stringify(Object.entries(this.selected));
         this.writeValues();
+        // The checkbox's own change bubbles to the form, so this one stays here.
+        this.$refs.marker?.dispatchEvent(new Event("change"));
+      },
+
+      // htmx sends a hidden input's own value, and a multiple <select>'s every value.
+      onRequest(event) {
+        const body = event.detail.ctx.request.body;
+        const name = this.$root.dataset.name;
+        body.delete(name);
+        for (const value of ["", ...Object.keys(this.selected)]) body.append(name, value);
       },
 
       // A searched list holds one page of rows, so hidden inputs post the selection.
