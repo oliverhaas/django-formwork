@@ -3,13 +3,16 @@ import os
 import re
 import subprocess
 import sys
+from base64 import b64encode
+from hashlib import sha384
 from pathlib import Path
 
 import pytest
+from bs4 import BeautifulSoup
 from django.core.management import call_command
 
 import django_formwork
-from django_formwork._cdn import LOCAL_COPIES
+from django_formwork._cdn import INTEGRITY, LOCAL_COPIES
 
 
 @pytest.mark.unit
@@ -130,6 +133,25 @@ def test_formworks_copy_of_each_script_is_the_npm_build_the_tests_run(cdn_url):
     assert json.loads((installed / "package.json").read_text())["version"] == version
     copy = repo / "django_formwork" / "static" / LOCAL_COPIES[cdn_url]
     assert copy.read_bytes() == (installed / "dist" / dist_path).read_bytes()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("cdn_url", "integrity"), list(INTEGRITY.items()))
+def test_the_integrity_hash_of_each_script_matches_formworks_copy(cdn_url, integrity):
+    copy = Path(django_formwork.__file__).parent / "static" / LOCAL_COPIES[cdn_url]
+
+    assert integrity == f"sha384-{b64encode(sha384(copy.read_bytes()).digest()).decode()}"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "path", ["docs/getting-started/installation.md", "examples/full/jinja2/formwork/base_site.html"]
+)
+def test_the_script_tags_to_copy_name_the_hashes_that_formwork_checks(path):
+    text = (Path(__file__).parent.parent / path).read_text()
+    tags = BeautifulSoup("".join(re.findall(r"<script [^>]*https://[^>]*></script>", text)), "html.parser")
+
+    assert {script["src"]: script.get("integrity") for script in tags.find_all("script")}.items() <= INTEGRITY.items()
 
 
 @pytest.mark.integration

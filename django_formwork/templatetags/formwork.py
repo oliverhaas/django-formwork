@@ -2,7 +2,7 @@ from django import template
 from django.templatetags.static import static
 from django.utils.html import format_html, format_html_join
 
-from django_formwork._cdn import ALPINE_SCRIPT, HTMX_SCRIPTS, script_url
+from django_formwork._cdn import ALPINE_SCRIPT, HTMX_SCRIPTS, integrity_attrs, script_url
 
 register = template.Library()
 
@@ -38,9 +38,9 @@ def formwork_core_js() -> str:
     ``{{ form.media }}`` to load per-widget Alpine code on a per-form
     basis instead of via the full bundle.
 
-    ``{% formwork_js %}`` already imports the core, so combining both
-    tags is safe but redundant (ES module dedup by URL means the core
-    only executes once).
+    ``{% formwork_js %}`` already imports the core. Use one tag or the
+    other: with hashed static file names the browser sees two URLs and
+    runs the core twice.
 
     Usage::
 
@@ -57,8 +57,10 @@ def formwork_head(*stylesheets: str) -> str:
     links = format_html_join(
         "\n", '<link rel="stylesheet" href="{}">', ((href if "//" in href else static(href),) for href in stylesheets)
     )
-    htmx = format_html_join("\n", '<script src="{}"></script>', ((script_url(src),) for src in HTMX_SCRIPTS))
-    alpine = format_html('<script defer src="{}"></script>', script_url(ALPINE_SCRIPT))
+    htmx_urls = [script_url(src) for src in HTMX_SCRIPTS]
+    htmx = format_html_join("\n", '<script src="{}"{}></script>', ((url, integrity_attrs(url)) for url in htmx_urls))
+    alpine_url = script_url(ALPINE_SCRIPT)
+    alpine = format_html('<script defer src="{}"{}></script>', alpine_url, integrity_attrs(alpine_url))
     return format_html_join("\n", "{}", ((part,) for part in (links, htmx, formwork_js(), alpine) if part))
 
 

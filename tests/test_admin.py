@@ -39,7 +39,7 @@ from django.utils.html import format_html
 from django_nplus1.exceptions import NPlus1Error
 
 from django_formwork import DisplayField, __version__, admin
-from django_formwork._cdn import ALPINE_SCRIPT, HTMX_PRELOAD_SCRIPT, HTMX_SCRIPTS
+from django_formwork._cdn import ALPINE_SCRIPT, HTMX_PRELOAD_SCRIPT, HTMX_SCRIPTS, INTEGRITY
 from django_formwork.admin import ActionLocation, site
 from django_formwork.admin.checks import check_model_admin
 from django_formwork.admin.contenttypes import GenericStackedInline
@@ -315,7 +315,9 @@ def test_pages_load_htmx_and_alpine_from_formworks_static_files_with_local_scrip
 
     soup = BeautifulSoup(client.get(reverse("admin:login")).content, "html.parser")
 
-    assert [script["src"] for script in soup.find_all("script", src=re.compile(r"htmx|alpinejs"))] == srcs
+    scripts = soup.find_all("script", src=re.compile(r"htmx|alpinejs"))
+    assert [script["src"] for script in scripts] == srcs
+    assert [script.get("integrity") for script in scripts] == [INTEGRITY.get(src) for src in srcs]
 
 
 def test_a_script_the_site_names_by_static_path_loads_from_static_files(client, monkeypatch):

@@ -40,7 +40,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.common import no_append_slash
 from django.views.decorators.csrf import csrf_protect
 
-from django_formwork._cdn import ALPINE_SCRIPT, HTMX_PRELOAD_SCRIPT, HTMX_SCRIPTS, script_url
+from django_formwork._cdn import ALPINE_SCRIPT, HTMX_PRELOAD_SCRIPT, HTMX_SCRIPTS, integrity_attrs, script_url
 from django_formwork.admin.actions import delete_selected
 from django_formwork.admin.history import ADD, CHANGE, DELETE, Entry, History, ModelHistory
 from django_formwork.admin.jinja import AdminTemplateResponse
@@ -376,6 +376,7 @@ class AdminSite:
             "stylesheets": self.stylesheets,
             "scripts": [script_url(src) if "//" in src else static(src) for src in self.scripts],
             "alpine_script": script_url(self.alpine_script),
+            "integrity_attrs": integrity_attrs,
             "favicon": self.favicon,
             "themes": self.themes,
             "messages": messages.get_messages(request),

@@ -12,7 +12,7 @@ from django.template import Context, Template
 from django.test import override_settings
 from django.utils.html import format_html
 
-from django_formwork._cdn import ALPINE_SCRIPT, HTMX_SCRIPTS
+from django_formwork._cdn import ALPINE_SCRIPT, HTMX_SCRIPTS, INTEGRITY
 from django_formwork.fields import DisplayField
 from django_formwork.forms import FormworkForm
 from django_formwork.renderers import FormworkRenderer, engine
@@ -555,7 +555,12 @@ def test_formwork_head_loads_htmx_and_alpine_from_formworks_static_files_with_lo
 
     html = Template("{% load formwork %}{% formwork_head %}").render(Context())
 
-    assert [script["src"] for script in BeautifulSoup(html, "html.parser").find_all("script")] == srcs
+    scripts = BeautifulSoup(html, "html.parser").find_all("script")
+    assert [script["src"] for script in scripts] == srcs
+    assert [script.get("integrity") for script in scripts] == [INTEGRITY.get(src) for src in srcs]
+    assert [script.get("crossorigin") for script in scripts] == [
+        "anonymous" if src in INTEGRITY else None for src in srcs
+    ]
 
 
 class _ChangedForm(FormworkForm):

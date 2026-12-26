@@ -5,6 +5,8 @@ They load from their CDNs, or with ``FORMWORK_LOCAL_SCRIPTS = True`` from the co
 
 from django.conf import settings
 from django.templatetags.static import static
+from django.utils.html import format_html
+from django.utils.safestring import SafeString, mark_safe
 
 _HTMX = "https://unpkg.com/htmx.org@4.0.2/dist"
 
@@ -21,9 +23,24 @@ LOCAL_COPIES = {
     ALPINE_SCRIPT: "formwork/vendor/alpinejs/cdn.min.js",
 }
 
+#: The hash of each build. A browser runs a CDN's file only while it is the one that formwork's tests ran.
+INTEGRITY = {
+    HTMX_SCRIPTS[0]: "sha384-6NzMyCdh08UZ4b4M17SJJKQLdDijx4z2IqqKLKD0Q/PzCFQLpFuk3konY0WgqbTy",
+    HTMX_SCRIPTS[1]: "sha384-M3WRSUbYGta8wFWkcZcNj+n7cx90JkGDzvOn5M6FNsErfOjIn/9uQjzFxjFAOG5p",
+    HTMX_PRELOAD_SCRIPT: "sha384-7gaXKgQyxJfh9ekNnYPYQ27fsBHx1Qgya7sMCEFLlsW57R8l6rEnCWO8ucRcmYrP",
+    ALPINE_SCRIPT: "sha384-xIMl+lkjsDN8G/RIDBscY4bn6EwDgUiYfxXAt02gtaARqjJCvekwd9j1fMnY6n5x",
+}
+
 
 def script_url(src: str) -> str:
     """The URL a page loads ``src`` from: formwork's static copy of a CDN build when ``FORMWORK_LOCAL_SCRIPTS`` is on."""
     if getattr(settings, "FORMWORK_LOCAL_SCRIPTS", False) and src in LOCAL_COPIES:
         return static(LOCAL_COPIES[src])
     return src
+
+
+def integrity_attrs(url: str) -> SafeString:
+    """The ``integrity`` and ``crossorigin`` attributes for a script tag, empty for a URL that is not a CDN build's."""
+    if url not in INTEGRITY:
+        return mark_safe("")
+    return format_html(' integrity="{}" crossorigin="anonymous"', INTEGRITY[url])

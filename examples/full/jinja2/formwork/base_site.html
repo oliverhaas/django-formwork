@@ -12,7 +12,8 @@
 <script src="{{ static('htmx/htmx.js') }}"></script>
 <script src="{{ static('htmx/ext/hx-alpine-compat.min.js') }}"></script>
 <script type="module" src="{{ static('formwork/formwork.js') }}"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/cdn.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/cdn.min.js"
+        integrity="sha384-xIMl+lkjsDN8G/RIDBscY4bn6EwDgUiYfxXAt02gtaARqjJCvekwd9j1fMnY6n5x" crossorigin="anonymous"></script>
 {% endblock %}
 
 {% block brand %}{{ brand("Taskwork", icon="square-check-big", href="dashboard" if request.user.is_authenticated else "landing") }}{% endblock %}

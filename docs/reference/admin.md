@@ -138,8 +138,8 @@ width, so the numbers in a column line up. To use another face, set
 ### 5. Scripts
 
 The site loads htmx 4, its Alpine bridge, its preload extension and Alpine.js from a
-CDN. `FORMWORK_LOCAL_SCRIPTS = True` loads the same builds from formwork's static
-files instead. To load other builds, override `scripts` (htmx and its extensions) and
+CDN, each with an `integrity` hash. `FORMWORK_LOCAL_SCRIPTS = True` loads the same builds
+from formwork's static files instead. To load other builds, override `scripts` (htmx and its extensions) and
 `alpine_script` on your site class.
 
 ## The site

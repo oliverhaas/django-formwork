@@ -37,7 +37,7 @@
   {% endfor %}
   {% block extrastyle %}{% endblock %}
   {% for src in scripts %}
-  <script src="{{ src }}"></script>
+  <script src="{{ src }}"{{ integrity_attrs(src) }}></script>
   {% endfor %}
   {#- Classic scripts, so they fit the changelist's columns and its filters while the page parses. #}
   <script src="{{ static("formwork_admin/columns.js") }}"></script>
@@ -46,7 +46,7 @@
   <script type="module" src="{{ static("formwork_admin/admin.js") }}"></script>
   {% if media is defined %}{{ media }}{% endif %}
   {% block extrahead %}{% endblock %}
-  <script defer src="{{ alpine_script }}"></script>
+  <script defer src="{{ alpine_script }}"{{ integrity_attrs(alpine_script) }}></script>
 </head>
 {#- A page in the related-object dialog takes the height of its content, which sizes the dialog. #}
 {% set popup = is_popup|default(false) %}

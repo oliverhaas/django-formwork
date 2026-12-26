@@ -60,7 +60,7 @@ python manage.py formwork install [--output DIR]
 
 - `--output DIR`: directory to write the generated CSS into (the file lands at `DIR/iconx/icons.css`). By default the command resolves your project static directory: the first entry of `STATICFILES_DIRS` if set, otherwise `BASE_DIR/static`. Use `--output` when your CSS build inputs live elsewhere.
 
-The icon SVGs always go into the first `STATICFILES_DIRS` entry, because django-iconx downloads them there, so `--output` moves only the generated CSS. Without `STATICFILES_DIRS` the command uses `BASE_DIR/static` and prints a warning; add that directory to `STATICFILES_DIRS`, or Django does not serve the icons. With neither setting, the command stops with an error.
+The icon SVGs always go into the first `STATICFILES_DIRS` entry, because django-iconx downloads them there, so `--output` moves only the generated CSS. Without `STATICFILES_DIRS` the command uses `BASE_DIR/static` and prints a warning; add that directory to `STATICFILES_DIRS`, or Django does not serve the icons. With neither setting, the command stops with an error. It also stops when django-iconx finds no icons to write, for example because an `ICONX` setting of your own has no set for `icons/`.
 
 ## 4. Build the CSS
 
@@ -100,7 +100,13 @@ Then build:
 npx @tailwindcss/cli -i app.css -o static/dist.css
 ```
 
-And link the built file in your base template:
+If the build stops with `Can't resolve 'tailwindcss'`, the virtualenv lies outside the project, as in most Docker images and with Poetry's defaults. Node looks for packages next to the importing file, so tell it where yours are:
+
+```bash
+NODE_PATH="$PWD/node_modules" npx @tailwindcss/cli -i app.css -o static/dist.css
+```
+
+Then link the built file in your base template:
 
 ```html
 {% load static %}
@@ -124,9 +130,9 @@ The dynamic widgets (dropdowns, server-side search, password reveal, steppers, d
 </head>
 ```
 
-Each argument is a static path or a URL. The tag loads htmx and Alpine.js from their CDNs, in the versions that formwork's tests run. A module or `defer` script of your own that registers an Alpine component goes before the tag, so that its `alpine:init` listener exists when Alpine starts.
+Each argument is a static path or a URL. The tag loads htmx and Alpine.js from their CDNs, in the versions that formwork's tests run, with an `integrity` hash each: a browser refuses a file that is not the one formwork was tested with. A module or `defer` script of your own that registers an Alpine component goes before the tag, so that its `alpine:init` listener exists when Alpine starts.
 
-To load the same builds from your own server, for a Content Security Policy that allows only your own scripts or a site without internet access, set:
+To load the same builds from your own server, for a site without internet access or to depend on no CDN, set:
 
 ```python
 FORMWORK_LOCAL_SCRIPTS = True
@@ -134,15 +140,21 @@ FORMWORK_LOCAL_SCRIPTS = True
 
 formwork ships them in its static files, under `formwork/vendor/`, and `{% formwork_head %}` and the [admin](../reference/admin.md#5-scripts) then link those copies. `collectstatic` copies them with the rest of formwork's static files.
 
+!!! note "Content Security Policy"
+    Local scripts alone do not make a page work under `script-src 'self'`. Alpine evaluates the expressions in the templates, so the policy needs `'unsafe-eval'`. The admin's pages and the starter layout also have short inline scripts, which need `'unsafe-inline'`.
+
 To load other builds, or to load the widget scripts per form, write the tags out in this order:
 
 ```html
 {% load formwork static %}
 <link rel="stylesheet" href="{% static 'dist.css' %}">
-<script src="https://unpkg.com/htmx.org@4.0.2/dist/htmx.min.js"></script>
-<script src="https://unpkg.com/htmx.org@4.0.2/dist/ext/hx-alpine-compat.min.js"></script>
+<script src="https://unpkg.com/htmx.org@4.0.2/dist/htmx.min.js"
+        integrity="sha384-6NzMyCdh08UZ4b4M17SJJKQLdDijx4z2IqqKLKD0Q/PzCFQLpFuk3konY0WgqbTy" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/htmx.org@4.0.2/dist/ext/hx-alpine-compat.min.js"
+        integrity="sha384-M3WRSUbYGta8wFWkcZcNj+n7cx90JkGDzvOn5M6FNsErfOjIn/9uQjzFxjFAOG5p" crossorigin="anonymous"></script>
 {% formwork_js %}
-<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/cdn.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/cdn.min.js"
+        integrity="sha384-xIMl+lkjsDN8G/RIDBscY4bn6EwDgUiYfxXAt02gtaARqjJCvekwd9j1fMnY6n5x" crossorigin="anonymous"></script>
 ```
 
 1. htmx comes first, because the formwork modules register htmx extensions.
@@ -165,7 +177,7 @@ For per-form loading via Django's `Media`, use `{{ form.media }}` for the widget
 
 For a JS bundler (vite, webpack or esbuild), import `formwork.js` by its file path in the installed package, under the directory that the command in [step 4](#4-build-the-css) prints: `import "path/to/site-packages/django_formwork/static/formwork/formwork.js";`. The bundler follows the relative imports and emits one bundle, so the page needs no formwork template tag. The bundle must run after htmx and before Alpine, like the tag.
 
-ES modules are deduplicated by URL, so mixing tags is harmless. Combining `{% formwork_js %}` and `{% formwork_core_js %}` on the same page still executes the core only once.
+Load the core once: `{% formwork_js %}` or `{% formwork_core_js %}`, not both. When static file names carry a hash (`ManifestStaticFilesStorage`), the tag links the hashed name and the import inside `formwork.js` the plain one, so the browser runs the core twice. `{{ form.media }}` next to `{% formwork_js %}` is harmless: it registers the same components again.
 
 ## Translations
 
