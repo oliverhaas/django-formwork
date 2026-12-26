@@ -41,6 +41,12 @@ def test_searches_send_a_visitor_to_log_in(client, db, form_class):
         assert response["Location"].startswith(reverse("account_login"))
 
 
+@pytest.mark.usefixtures("me")
+@pytest.mark.parametrize("step", ["abc", "-1", "99"])
+def test_wizard_opens_a_page_for_a_step_that_does_not_exist(client, step):
+    assert client.get(reverse("wizard"), {"step": step}).status_code == 200
+
+
 def test_member_initials_from_full_and_single_names(db):
     assert _member(name="Mira Chen").initials == "MC"
     assert _member(name="Robin", email="robin@example.com").initials == "RO"

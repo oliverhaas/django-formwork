@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.views.decorators.http import require_POST
 
+from .account_forms import LISTED_ALREADY
 from .filters import TaskFilter
 from .forms import (
     BoardAddForm,
@@ -297,7 +298,10 @@ WIZARD_TITLES = ["Project", "Configuration", "First task"]
 @login_required
 def wizard(request):
     """Multi-step project creation wizard backed by session storage."""
-    step = int(request.GET.get("step", request.POST.get("step", 0)))
+    try:
+        step = int(request.GET.get("step", request.POST.get("step", 0)))
+    except ValueError:
+        step = 0
     step = max(0, min(step, len(WIZARD_FORMS)))
 
     data = request.session.get("wizard_data", {})
@@ -417,6 +421,8 @@ def settings_page(request):
         if form.is_valid():
             form.save()
             messages.success(request, "Settings saved.")
+            if member_of(request) is None:
+                messages.info(request, LISTED_ALREADY)
             return redirect("settings")
     else:
         form = SettingsForm(instance=profile, initial={"name": member.name if member else ""})

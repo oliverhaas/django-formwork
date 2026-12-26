@@ -11,6 +11,12 @@ def _raise_on_nplus1(settings):
     settings.NPLUS1_RAISE = True
 
 
+@pytest.fixture(autouse=True)
+def _allow_many_emails(settings):
+    """allauth counts the emails to an address in the cache, which the tests share."""
+    settings.ACCOUNT_RATE_LIMITS = False
+
+
 @pytest.fixture
 def user(django_user_model):
     """An account with a confirmed address, as the seed and sign-up make them."""

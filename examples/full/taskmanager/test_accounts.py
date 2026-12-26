@@ -27,17 +27,31 @@ def form_data():
     }
 
 
-@pytest.mark.parametrize("listed", [False, True])
-def test_signup_names_my_member(client, db, listed):
-    """Sign-up makes my member, or takes over the one a teammate listed with my email."""
-    if listed:
-        Member.objects.create(name="M. Chen", email="mira@example.com")
+def _sign_up(client):
     response = client.post(
         reverse("account_signup"), {"name": "Mira Chen", "email": "mira@example.com", "password1": PASSWORD}
     )
     assert response.status_code == 302
+
+
+def test_signup_makes_my_member(client, db):
+    _sign_up(client)
     member = Member.objects.get(email="mira@example.com")
     assert (member.name, member.user.email) == ("Mira Chen", "mira@example.com")
+
+
+def test_member_a_teammate_listed_is_mine_once_i_confirm_the_address(client, db, form_data, mailoutbox):
+    """Anyone can sign up with an address, so the listed member and its tasks wait for the confirmation."""
+    listed = Member.objects.create(name="M. Chen", email="Mira@example.com")
+
+    _sign_up(client)
+    assert client.post(reverse("settings"), form_data).status_code == 302
+    listed.refresh_from_db()
+    assert (listed.name, listed.user) == ("M. Chen", None)
+
+    client.post(re.search(r"http://testserver(\S+)", mailoutbox[0].body).group(1))
+    listed.refresh_from_db()
+    assert (listed.name, listed.user.email) == ("M. Chen", "mira@example.com")
 
 
 def test_sign_in_code_from_the_email_logs_me_in(client, user, mailoutbox):

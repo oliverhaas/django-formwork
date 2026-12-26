@@ -45,11 +45,18 @@ class Member(models.Model):
         return self.name
 
     @classmethod
-    def claim(cls, user, name: str) -> Member:
-        """Name the user's member: their own, else the one with their email, else a new one."""
-        member = getattr(user, "member", None) or cls.objects.filter(email=user.email).first() or cls(email=user.email)
+    def claim(cls, user, name: str) -> Member | None:
+        """Name the user's member: their own, or a new one.
+
+        None when a teammate already listed the user's email. That member, with its tasks, waits until the user
+        confirms the address (see signals.py), as anyone can sign up with an address that is not theirs.
+        """
+        member = getattr(user, "member", None)
+        if member is None:
+            if cls.objects.filter(email__iexact=user.email).exists():
+                return None
+            member = cls(email=user.email, user=user)
         member.name = name
-        member.user = user
         member.save()
         return member
 

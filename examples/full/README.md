@@ -53,12 +53,12 @@ with the email address as the login. Emails go to the console, so the sign-in co
 and the password reset link show up in the `runserver` output.
 
 - Tasks are assigned to members, and each user has one. Sign-up asks for a name and
-  makes the member, or takes over the member a teammate already listed with that
-  email (`Member.claim`).
+  makes the member (`Member.claim`). When a teammate already listed a member with that
+  email, the user gets it after they confirm the address.
 - `taskmanager/account_forms.py` has the allauth forms the example changes, set in
   `ACCOUNT_FORMS`: the name on sign-up, labels in sentence case and formwork's widgets.
-- `taskmanager/signals.py` keeps a member's email the same as the primary address
-  of their account.
+- `taskmanager/signals.py` hands over that member, and keeps a member's email the same
+  as the primary address of their account.
 - The seed gives every member a login. The admin is a member of the support team,
   so the helpdesk shows which ticket replies are their own.
 

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from allauth.account import forms as allauth_forms
 from allauth.account.fields import PasswordField, SetPasswordField
 from django import forms
+from django.contrib import messages
 
 from django_formwork.widgets import OTPInput, PasswordInput
 
@@ -18,6 +19,9 @@ from .models import Member
 if TYPE_CHECKING:
     from django.contrib.auth.base_user import AbstractBaseUser
     from django.http import HttpRequest
+
+
+LISTED_ALREADY = "A teammate already listed you with this address. Confirm it to get your name and your tasks."
 
 
 class RevealPasswords:
@@ -47,8 +51,9 @@ class SignupForm(RevealPasswords, allauth_forms.SignupForm):
     name = forms.CharField(max_length=100, help_text="How the team sees you on tasks and comments.")
     field_order = ["name", "email", "password1"]
 
-    def signup(self, request: HttpRequest, user: AbstractBaseUser) -> None:  # noqa: ARG002
-        Member.claim(user, self.cleaned_data["name"])
+    def signup(self, request: HttpRequest, user: AbstractBaseUser) -> None:
+        if Member.claim(user, self.cleaned_data["name"]) is None:
+            messages.info(request, LISTED_ALREADY)
 
 
 class ChangePasswordForm(RevealPasswords, allauth_forms.ChangePasswordForm):
