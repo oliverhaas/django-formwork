@@ -1,4 +1,4 @@
-<div class="dropzone" x-data="formworkImageDropzone"{% if widget.preview_url %} data-stored{% endif %}{% if widget.max_size %} data-max-size="{{ widget.max_size }}"{% endif %} data-type-error="{{ _('File type not accepted') }}" data-size-error="{{ _('File too large') }}">
+<div class="dropzone" x-data="formworkImageDropzone"{% if widget.preview_url %} data-stored="{{ widget.stored_name }}"{% endif %}{% if widget.max_size %} data-max-size="{{ widget.max_size }}"{% endif %} data-type-error="{{ _('File type not accepted') }}" data-size-error="{{ _('File too large') }}">
   <input type="hidden" name="{{ widget.clear_name }}" value="" x-ref="clear">
   {% if widget.preview_url %}<div class="dropzone-area" x-show="stored" @click="browse()">
     <div class="dropzone-preview-area">

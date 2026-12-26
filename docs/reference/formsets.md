@@ -155,12 +155,15 @@ def task_edit_all(request):
   a model field, and every field of a new row, always posts its value. After a
   failed save, the rows the post left out show their stored values. A formset
   with `can_order` posts every row, and without JavaScript the table posts every
-  value, as in Django.
+  value, as in Django. When the view saves the rows as new objects, put
+  `data-formwork-post-all` on the submit button: the form then posts every value.
 - **Rows.** Add another appends a row from the formset's `empty_form`, and a new row
   has Remove. With `can_delete`, a saved row has a Delete toggle instead: the row
   fades and is struck through until the save deletes it. Add another hides at
   `max_num`, Remove at `min_num`, and the indexes of the rows stay contiguous.
   `can_add = False` on the formset class, or `edit_only=True`, removes Add another.
+  When an htmx save morphs the table, a row added after the request stays below the
+  rows of the answer.
   A formset method `row_url(form)` that returns a URL gives the row an Open link in
   its last column.
 - **Row details.** A formset method `row_details(form)` that returns HTML gives the

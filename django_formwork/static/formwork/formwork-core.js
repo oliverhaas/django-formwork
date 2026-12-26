@@ -589,7 +589,11 @@ const releaseRow = (row, newRow) => {
   for (const el of row.querySelectorAll(`${SWAPPED}, ${FIELD}`)) {
     delete el._formworkEditedAfter;
     delete el._formworkPosted;
-    if (el.matches('[x-data^="formwork"]')) window.Alpine?.$data(el)?.close?.();
+    if (el.type === "file") el.value = "";
+    if (!el.matches('[x-data^="formwork"]')) continue;
+    const component = window.Alpine?.$data(el);
+    component?.close?.();
+    component?.forgetPick?.();
   }
   for (const el of newRow.querySelectorAll(SWAPPED)) el._formworkRequest = Infinity;
 };
@@ -793,6 +797,8 @@ if (typeof htmx !== "undefined") {
         return true;
       }
       morphed.push(detail);
+      // A row that the user added after the request (tables.js).
+      if (newNode._formworkLeaveAlone) return false;
       const request = newNode._formworkRequest;
 
       // A dropdown holding a pick the server has not confirmed yet skips a
@@ -808,6 +814,12 @@ if (typeof htmx !== "undefined") {
         return false;
       }
       takeSentValue(oldNode, newNode);
+
+      // The answer names another stored file: the save took the picked one, and the next save would store it again.
+      const { stored } = newNode.dataset;
+      if (stored && stored !== oldNode.dataset.stored && !editedSince(oldNode.querySelector("input[type=file]"), request)) {
+        window.Alpine?.$data(oldNode)?.forgetPick?.();
+      }
 
       // Sync input `.value` property to match the new server-rendered
       // value, EXCEPT when the user's value stays (in-progress typing, or an

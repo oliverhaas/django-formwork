@@ -27,11 +27,14 @@ const TEXT_ATTRIBUTES = new Set([
   "data-label-html",
   "data-placeholder",
   "data-selected",
+  "data-stored",
   "data-value",
   "placeholder",
   "title",
   "value",
 ]);
+
+let addedRows = 0;
 
 document.addEventListener("alpine:init", () => {
   Alpine.data("formworkFormset", () => ({
@@ -43,11 +46,21 @@ document.addEventListener("alpine:init", () => {
     // A morph keeps this state, so the numbers come again from the markup after each swap.
     init() {
       this.read();
-      this.onSwap = () => this.$root.isConnected && this.read();
+      this.onSwap = () => {
+        if (!this.$root.isConnected) return;
+        for (const row of this.rows()) {
+          if (row._formworkRowId) row.id = row._formworkRowId;
+          delete row._formworkRowId;
+        }
+        this.read();
+      };
+      this.beforeSwap = (event) => this.keepAddedRows(event.detail);
+      document.addEventListener("htmx:before:swap", this.beforeSwap);
       document.addEventListener("htmx:after:swap", this.onSwap);
     },
 
     destroy() {
+      document.removeEventListener("htmx:before:swap", this.beforeSwap);
       document.removeEventListener("htmx:after:swap", this.onSwap);
     },
 
@@ -85,6 +98,7 @@ document.addEventListener("alpine:init", () => {
       const html = this.$refs.empty.innerHTML.replaceAll("__prefix__", String(this.total));
       this.$refs.rows.insertAdjacentHTML("beforeend", html);
       const row = this.$refs.rows.lastElementChild;
+      row._formworkAddedAfter = document._formworkRequests ?? 0;
       this.setTotal(this.total + 1);
       row.dispatchEvent(new CustomEvent("formset:added", { bubbles: true, detail: { formsetName: this.prefix } }));
       this.$nextTick(() => row.querySelector("input:not([type=hidden]), select, textarea, summary")?.focus());
@@ -99,24 +113,52 @@ document.addEventListener("alpine:init", () => {
       root.dispatchEvent(new CustomEvent("formset:removed", { bubbles: true, detail: { formsetName: this.prefix } }));
     },
 
-    // The rows after a removed one move up an index: every attribute that names the old prefix names the new one.
-    // An attribute that holds text keeps it, also when that text reads like a prefix.
+    // The rows after a removed one move up an index.
     renumber(removed) {
       const rows = this.rows().filter((row) => row !== removed);
-      const prefix = escapeRegExp(this.prefix);
-      rows.forEach((row, index) => {
-        const current = row.dataset.formsetRow.match(new RegExp(`^${prefix}-(\\d+)$`))?.[1];
-        if (current === undefined || Number(current) === index) return;
-        const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${prefix}-${current}(?!\\d)`, "gu");
-        for (const el of [row, ...row.querySelectorAll("*")]) {
-          for (const attr of [...el.attributes]) {
-            if (TEXT_ATTRIBUTES.has(attr.name)) continue;
-            const value = attr.value.replace(pattern, `${this.prefix}-${index}`);
-            if (value !== attr.value) el.setAttribute(attr.name, value);
-          }
-        }
-      });
+      rows.forEach((row, index) => this.setIndex(row, index));
       this.setTotal(rows.length);
+    },
+
+    // Every attribute that names the old prefix names the new one. An attribute that holds text keeps it, also when
+    // that text reads like a prefix.
+    setIndex(row, index) {
+      const prefix = escapeRegExp(this.prefix);
+      const current = row.dataset.formsetRow.match(new RegExp(`^${prefix}-(\\d+)$`))?.[1];
+      if (current === undefined || Number(current) === index) return;
+      const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${prefix}-${current}(?!\\d)`, "gu");
+      for (const el of [row, ...row.querySelectorAll("*")]) {
+        for (const attr of [...el.attributes]) {
+          if (TEXT_ATTRIBUTES.has(attr.name)) continue;
+          const value = attr.value.replace(pattern, `${this.prefix}-${index}`);
+          if (value !== attr.value) el.setAttribute(attr.name, value);
+        }
+      }
+    },
+
+    // The answer to a request does not know a row that the user added after it, and a morph would remove the row.
+    // It stays below the rows of the answer: an empty element with the same id takes its place there, and
+    // formwork-core.js leaves the pair alone. The id is one of its own until then, as the answer can use the old one.
+    keepAddedRows({ ctx, tasks }) {
+      const added = this.rows().filter((row) => row._formworkAddedAfter >= ctx?.formworkRequest);
+      if (!added.length) return;
+      for (const { fragment, swapSpec } of tasks ?? []) {
+        const root = [...(fragment?.querySelectorAll("[data-prefix]") ?? [])].find((el) => el.dataset.prefix === this.prefix);
+        const list = root?.querySelector("[x-ref=rows]");
+        const total = root?.querySelector(`input[name="${CSS.escape(this.prefix)}-TOTAL_FORMS"]`);
+        if (!list || !total || !(swapSpec?.style ?? swapSpec)?.endsWith?.("Morph")) continue;
+        let index = list.querySelectorAll(":scope > [data-formset-row]").length;
+        for (const row of added) {
+          this.setIndex(row, index++);
+          row._formworkRowId = row.id;
+          row.id = `formwork-added-row-${++addedRows}`;
+          const place = document.createElement(row.tagName);
+          place.id = row.id;
+          place._formworkLeaveAlone = true;
+          list.append(place);
+        }
+        total.setAttribute("value", String(index));
+      }
     },
   }));
 });

@@ -293,7 +293,8 @@ has no effect. See [Unchanged cells](formsets.md#unchanged-cells).
 ## Changed-field highlight
 
 `data-formwork-dirty` on a `<form>` marks each field whose value differs from
-the value the page loaded with. The field's border and focus ring take the
+the value the server sent. A value that the browser puts back after a reload or
+the Back button is marked too. The field's border and focus ring take the
 accent color, and typing the old value back removes the mark. In a group of
 checkboxes or radio buttons, only the options whose checked state changed take
 the color, through the `formwork-dirty-option` class. It works on any form,
@@ -317,8 +318,9 @@ and an event adapt it to markup that is not a field group:
 | `data-formwork-initial` | an element with `data-formwork-changed` | A JSON list of the option values a checkbox, radio or switch field had checked at first. The page then marks each changed option, and drops the mark when the user checks the first options again. A field that no longer offers one of them stays marked |
 | `formwork:dirty` | dispatched on the form, bubbles | `event.detail.count` is the number of marked fields, sent after each change. A save bar can show it |
 
-A morph of the form, or of an element around it, makes the new values the ones
-to compare against, and keeps only the marks that the server set. The
+After a morph of the form, or of an element around it, the fields compare with
+the values of the answer. A field that the user changed while the request ran
+keeps its value and its mark. The
 [admin](admin.md#editable-columns) marks the changed cells of a list with
 `list_editable` this way.
 

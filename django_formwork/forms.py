@@ -873,6 +873,7 @@ class RowRenderMixin:
 
     if TYPE_CHECKING:
         prefix: str | None
+        instance: Any
         fields: dict[str, Any]
         renderer: Any
         add_prefix: Any

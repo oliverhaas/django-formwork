@@ -145,6 +145,14 @@ const filePickerData = () => ({
     changes.observe(this.$root, { subtree: true, childList: true, characterData: true, attributeFilter: ["style"] });
   },
 
+  // The server has stored the picked files, or the row shows another record (formwork-core.js).
+  forgetPick() {
+    this.files = [];
+    this.error = "";
+    this.cleared = false;
+    this.$refs.input.value = "";
+  },
+
   // Keeps the accepted files in the input and reports the rest. Client-side hints only.
   onChange() {
     const input = this.$refs.input;

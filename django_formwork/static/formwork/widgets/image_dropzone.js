@@ -56,7 +56,7 @@ document.addEventListener("alpine:init", () => {
       this.$refs.clear.value = "";
       const reader = new FileReader();
       reader.onload = () => {
-        this.preview = reader.result;
+        if (input.files[0] === file) this.preview = reader.result;
       };
       reader.readAsDataURL(file);
     },
@@ -75,6 +75,15 @@ document.addEventListener("alpine:init", () => {
       this.$refs.clear.value = this.cleared ? "true" : "";
       this.preview = null;
       this.fire(this.$refs.input);
+    },
+
+    // The server has stored the picked image, or the row shows another record (formwork-core.js).
+    forgetPick() {
+      this.$refs.input.value = "";
+      this.$refs.clear.value = "";
+      this.preview = null;
+      this.cleared = false;
+      this.error = "";
     },
 
     // Asks the server to delete the stored image.

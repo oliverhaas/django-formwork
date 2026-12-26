@@ -8,6 +8,7 @@ import re
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any
 
+from django.db.models.fields.files import FieldFile
 from django.utils.formats import number_format
 from django.utils.safestring import SafeString, mark_safe
 from django.utils.translation import get_language, ngettext
@@ -252,12 +253,14 @@ def _format_accept(accept: str) -> str:
 
 
 class _UploadHintsMixin(_FormworkTemplatesMixin):
-    """Adds the readable ``accept`` list and the ``max_size`` limit of an upload widget to its context."""
+    """Adds the ``accept`` list, the ``max_size`` limit and the stored file's name to an upload widget's context."""
 
     max_size: int | None
 
     def get_context(self, name: str, value: object, attrs: dict[str, Any] | None) -> dict[str, Any]:
         context = super().get_context(name, value, attrs)  # type: ignore[misc]
+        # Another name in the answer to a save tells the scripts that the picked file is stored.
+        context["widget"]["stored_name"] = value.name if isinstance(value, FieldFile) and value else ""
         accept = context["widget"]["attrs"].get("accept", "")
         if accept:
             context["widget"]["accept_display"] = _format_accept(accept)

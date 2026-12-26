@@ -24,9 +24,12 @@ from django_formwork.forms import UNCHANGED_INPUT_NAME
 from django_formwork.widgets import (
     CheckboxSelectMultiple,
     ChoiceLabel,
+    ClearableFileInput,
     ComboBox,
     ComboBoxMultiple,
     DatePicker,
+    FileDropzoneInput,
+    ImageDropzoneInput,
     Select,
     SelectMultiple,
 )
@@ -763,4 +766,100 @@ def test_a_row_that_saves_by_itself_saves_a_picked_file(rows_page, settings, tmp
 
     stored.refresh_from_db()
     assert stored.attachment.read() == b"Plug it in."
+    assert rows_page.errors == []
+
+
+@pytest.mark.parametrize("widget", [ClearableFileInput, FileDropzoneInput, ImageDropzoneInput])
+def test_a_picked_file_is_stored_once_when_the_row_saves_again(rows_page, settings, tmp_path, widget):
+    settings.MEDIA_ROOT = tmp_path
+    AutoSaveFormData.objects.create(name="Lamp")
+    form_class = forms.modelform_factory(
+        AutoSaveFormData, form=AttachmentForm, widgets={"attachment": widget(attrs={"accept": ".txt"})}
+    )
+    formset_class = formwork_modelformset_factory(AutoSaveFormData, form=form_class, extra=0)
+    save_view = type("Save", (AttachmentSave,), {"form_class": form_class})
+    rows_page.open(lambda: formset_class(queryset=AutoSaveFormData.objects.all()), save_view=save_view)
+    page = rows_page.page
+
+    page.locator("#id_form-0-attachment").set_input_files(
+        {"name": "manual.txt", "mimeType": "text/plain", "buffer": b"Plug it in."}
+    )
+    expect(page.locator("[data-stored]")).to_have_count(1)
+    with page.expect_response("**/rows/save/"):
+        _change(page, "#id_form-0-name", "Floor lamp")
+
+    assert AutoSaveFormData.objects.get().name == "Floor lamp"
+    assert [path.name for path in tmp_path.rglob("*") if path.is_file()] == ["manual.txt"]
+    assert rows_page.errors == []
+
+
+def test_a_picked_file_does_not_reach_the_record_that_takes_the_row(rows_page, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    lamp, kettle = (AutoSaveFormData.objects.create(name=name) for name in ("Lamp", "Kettle"))
+    picker_form = forms.modelform_factory(
+        AutoSaveFormData, form=AttachmentForm, widgets={"attachment": ClearableFileInput}
+    )
+    formset_class = formwork_modelformset_factory(AutoSaveFormData, form=picker_form, extra=0)
+
+    class AnswerWithKettle(AttachmentSave):
+        form_class = picker_form
+
+        def render_row(self, request, form):
+            return super().render_row(request, picker_form(instance=kettle, prefix=form.prefix))
+
+    rows_page.open(
+        lambda: formset_class(queryset=AutoSaveFormData.objects.filter(pk=lamp.pk)), save_view=AnswerWithKettle
+    )
+    page = rows_page.page
+    attachment = page.locator("#id_form-0-attachment")
+    # The pick alone saves nothing yet.
+    attachment.evaluate("input => input.addEventListener('change', (event) => event.stopPropagation())")
+    attachment.set_input_files({"name": "manual.txt", "mimeType": "text/plain", "buffer": b"Plug it in."})
+
+    page.evaluate("htmx.trigger('#formwork-row-form-0', 'change')")
+
+    expect(page.locator("#id_form-0-name")).to_have_value("Kettle")
+    assert attachment.evaluate("input => input.files.length") == 0
+    expect(page.get_by_text("No file chosen")).to_be_visible()
+
+
+def test_a_row_added_while_the_table_saves_stays_below_the_rows_of_the_answer(rows_page, items):
+    formset_class = formwork_modelformset_factory(Item, form=NameForm, extra=0)
+    rows_page.open(lambda: formset_class(queryset=Item.objects.order_by("pk")), form=True)
+    page = rows_page.page
+    held = []
+    page.route("**/rows/?save", lambda route: held.append(route))  # noqa: PLW0108 (Playwright reads the handler's signature, which a builtin lacks)
+    page.locator("form").evaluate(
+        "form => { for (const [name, value] of Object.entries({'hx-post': '/rows/?save', 'hx-target': 'this',"
+        " 'hx-swap': 'outerMorph', 'hx-select': 'form'})) form.setAttribute(name, value); htmx.process(form); }"
+    )
+    add = page.get_by_role("button", name="Add another")
+    add.click()
+    page.locator("#id_form-3-name").fill("Mixer")
+    page.evaluate("document.querySelector('form').requestSubmit()")
+    page.wait_for_function("document._formworkRequests > 0")
+    add.click()
+    expect(page.locator("#id_form-4-name")).to_be_focused()
+    page.keyboard.type("Blen")
+    # The answer has one row more than the page had, as the save adds a blank or a computed one.
+    Item.objects.bulk_create([Item(name=name, category=Category.objects.first()) for name in ("Mixer", "Whisk")])
+
+    held[0].fallback()
+    expect(page.locator("#id_form-4-name")).to_have_value("Whisk")
+    expect(page.locator("#id_form-5-name")).to_have_value("Blen")
+    page.keyboard.type("der")
+
+    names = page.locator("input[name$=-name]")
+    assert names.evaluate_all("inputs => inputs.map((input) => [input.name, input.value])") == [
+        ["form-0-name", "Kettle"],
+        ["form-1-name", "Lamp"],
+        ["form-2-name", "Toaster"],
+        ["form-3-name", "Mixer"],
+        ["form-4-name", "Whisk"],
+        ["form-5-name", "Blender"],
+    ]
+    expect(page.locator("#formwork-row-form-5")).to_have_count(1)
+    expect(page.locator("[name=form-TOTAL_FORMS]")).to_have_value("6")
+    add.click()
+    expect(page.locator("#id_form-6-name")).to_be_focused()
     assert rows_page.errors == []
