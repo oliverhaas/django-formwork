@@ -446,6 +446,18 @@ document.addEventListener("htmx:after:settle", (e) => {
   scheduleMeasureDisclosures(target);
 });
 
+// --- Dropdown menus ---
+// A DaisyUI .dropdown opens in CSS while the focus is in it. Its trigger, a role=button with aria-expanded,
+// tells a screen reader so. The server renders "false", so a morph of an open menu needs a second look.
+const markDropdown = (el, focused) => {
+  const dropdown = el instanceof Element ? el.closest(".dropdown") : null;
+  const trigger = dropdown?.querySelector(":scope > [role=button][aria-expanded]");
+  trigger?.setAttribute("aria-expanded", String(dropdown.contains(focused)));
+};
+document.addEventListener("focusin", (e) => markDropdown(e.target, e.target));
+document.addEventListener("focusout", (e) => markDropdown(e.target, e.relatedTarget));
+document.addEventListener("htmx:after:settle", () => markDropdown(document.activeElement, document.activeElement));
+
 // --- Row details ---
 // A table row with details opens or closes them on a click anywhere on it, except on what has a click or
 // an input of its own: a link, a control, a cell's field, the [more] of a value. A click that ends a text

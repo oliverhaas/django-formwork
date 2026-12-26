@@ -8,7 +8,7 @@
 {#- The root color fills the scrollbar gutter, so it takes the page color. The theme menu's Light and Dark show the
     site's two themes. #}
 {%- set light_theme, dark_theme = themes %}
-<html lang="{{ request.LANGUAGE_CODE|default("en") }}" class="formwork-admin [scrollbar-gutter:stable] [--root-bg:var(--color-base-200)]" data-light-theme="{{ light_theme }}" data-dark-theme="{{ dark_theme }}">
+<html lang="{{ get_language() or "en" }}" class="formwork-admin [scrollbar-gutter:stable] [--root-bg:var(--color-base-200)]" data-light-theme="{{ light_theme }}" data-dark-theme="{{ dark_theme }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

@@ -1647,6 +1647,32 @@ def test_a_long_list_on_a_phone_keeps_the_selection_and_the_save_in_view(admin_p
     assert admin_page.errors == []
 
 
+def test_a_long_name_wraps_on_the_delete_page_of_a_phone(admin_page, live_server, kitchen):
+    item = Item.objects.create(name="kettle_" * 14, category=kitchen, quantity=3)
+    Part.objects.create(item=item, name="lid_" * 20)
+    admin_page.set_viewport_size({"width": 390, "height": 800})
+    admin_page.goto(f"{live_server.url}/admin/admin_app/item/{item.pk}/delete/")
+
+    expect(admin_page.get_by_role("main")).to_contain_text(item.name)
+    assert admin_page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+
+
+def test_a_menu_button_says_whether_its_menu_is_open(admin_page, live_server, kitchen):
+    admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
+    account = admin_page.get_by_role("button", name="Account")
+    expect(account).to_have_attribute("aria-expanded", "false")
+
+    account.focus()
+    expect(account).to_have_attribute("aria-expanded", "true")
+    admin_page.keyboard.press("Tab")
+    expect(admin_page.locator(".dropdown-content a:focus")).to_be_visible()
+    expect(account).to_have_attribute("aria-expanded", "true")
+
+    admin_page.get_by_role("searchbox", name="Search").first.focus()
+    expect(account).to_have_attribute("aria-expanded", "false")
+    assert admin_page.errors == []
+
+
 def test_ctrl_k_opens_the_navigation_filter_on_a_phone(admin_page, live_server):
     admin_page.set_viewport_size({"width": 390, "height": 800})
     admin_page.goto(f"{live_server.url}/admin/")

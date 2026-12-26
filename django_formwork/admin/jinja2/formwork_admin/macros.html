@@ -152,7 +152,7 @@
 {% if formats %}
 {% set format_icons = {"csv": "file-text", "xlsx": "file-spreadsheet", "json": "file-braces"} %}
 <div class="dropdown dropdown-end shrink-0" data-export>
-  <div tabindex="0" role="button" class="btn btn-loading-none gap-2 max-sm:px-3" aria-label="{{ _("Export") }}">{{ icon("download") }}<span class="max-sm:sr-only">{{ _("Export") }}</span>{{ icon("chevron-down", "size-3.5 opacity-50 max-sm:hidden") }}</div>
+  <div tabindex="0" role="button" class="btn btn-loading-none gap-2 max-sm:px-3" aria-expanded="false" aria-label="{{ _("Export") }}">{{ icon("download") }}<span class="max-sm:sr-only">{{ _("Export") }}</span>{{ icon("chevron-down", "size-3.5 opacity-50 max-sm:hidden") }}</div>
   <ul tabindex="-1" class="dropdown-content menu z-30 mt-2 w-60 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
     <li class="menu-title text-xs font-normal">{% if cl.is_filtered %}{% trans trimmed count=cl.result_count, total=number(cl.result_count) %}The {{ total }} filtered row{% pluralize %}The {{ total }} filtered rows{% endtrans %}{% else %}{% trans trimmed count=cl.result_count, total=number(cl.result_count) %}All {{ total }} row{% pluralize %}All {{ total }} rows{% endtrans %}{% endif %}</li>
     {% for format in formats %}
@@ -182,7 +182,7 @@
 {#- The objects a deletion takes with it, from ``deleted_groups()``. A model with one object at a level shows
     Django's line, "Item: Kettle"; one with more shows its name and count over the first few. #}
 {% macro deleted(groups, top=True) %}
-<ul class="{{ "space-y-1" if top else "mt-1 ml-1.5 space-y-1 border-l border-base-300 pl-4" }}">
+<ul class="wrap-anywhere {{ "space-y-1" if top else "mt-1 ml-1.5 space-y-1 border-l border-base-300 pl-4" }}">
   {% for group in groups %}
   {% if group.count == 1 and group.objects %}
   {% set line, link, children = group.objects[0] %}
@@ -236,7 +236,7 @@
   <div class="card-body gap-6 p-6 sm:p-8">
     <div class="flex items-start gap-4">
       <span class="grid size-12 shrink-0 place-items-center rounded-full {{ tones[tone] }}">{{ icon(icon_name, "size-5") }}</span>
-      <div class="min-w-0 self-center">
+      <div class="min-w-0 self-center wrap-anywhere">
         <h1 class="text-xl font-semibold tracking-tight text-balance">{{ title }}</h1>
         {% if lead %}<p class="mt-1 text-sm text-pretty text-base-content/70">{{ lead }}</p>{% endif %}
       </div>
@@ -276,7 +276,7 @@
 {% endfor %}
 {% if menu %}
 <div class="dropdown {{ "dropdown-start max-sm:static" if start else "dropdown-end" }}{{ " dropdown-top" if up }}">
-  <div role="button" class="btn {{ size }} gap-1.5{{ " @max-2xl:btn-square" if compact }}{{ " btn-disabled" if initially_disabled }}{{ " btn-ghost" if idle }}" aria-haspopup="menu"
+  <div role="button" class="btn {{ size }} gap-1.5{{ " @max-2xl:btn-square" if compact }}{{ " btn-disabled" if initially_disabled }}{{ " btn-ghost" if idle }}" aria-haspopup="menu" aria-expanded="false"
        {%- if initially_disabled %} tabindex="-1" aria-disabled="true"{% else %} tabindex="0"{% endif %}
        {%- if disabled %} :class="{ '{{ "btn-disabled btn-ghost" if quiet else "btn-disabled" }}': {{ disabled }} }" :tabindex="({{ disabled }}) ? -1 : 0" :aria-disabled="({{ disabled }}).toString()"{% endif %}>
     {%- set chevron = "chevron-up" if up else "chevron-down" %}
@@ -349,7 +349,7 @@
 {% set user = request.user %}
 {% set name = (user.get_short_name() or user.get_username()) if user.get_short_name is defined else user.get_username() %}
 <div class="dropdown dropdown-end">
-  <div tabindex="0" role="button" class="btn btn-ghost btn-sm gap-2 pl-1" aria-label="{{ _("Account") }}">
+  <div tabindex="0" role="button" class="btn btn-ghost btn-sm gap-2 pl-1" aria-expanded="false" aria-label="{{ _("Account") }}">
     <span class="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold uppercase text-primary-content" aria-hidden="true">{{ name[:1] }}</span>
     <span class="hidden max-w-32 truncate md:inline">{{ name }}</span>
     {{ icon("chevron-down", "size-3.5 opacity-50") }}

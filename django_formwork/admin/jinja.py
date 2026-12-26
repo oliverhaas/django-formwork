@@ -22,7 +22,7 @@ from django.utils.formats import date_format, localize, number_format
 from django.utils.html import format_html
 from django.utils.text import capfirst
 from django.utils.timesince import timesince
-from django.utils.translation import gettext, ngettext, npgettext, pgettext
+from django.utils.translation import get_language, gettext, ngettext, npgettext, pgettext
 
 from django_formwork.admin.cells import list_html
 from django_formwork.admin.helpers import deleted_groups
@@ -143,6 +143,7 @@ def environment(**options: Any) -> jinja2.Environment:
             "list_html": list_html,
             "number": number,
             "deleted_groups": deleted_groups,
+            "get_language": get_language,
         },
     )
     env.filters.update(

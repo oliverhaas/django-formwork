@@ -16,7 +16,7 @@
     {% if ways|length > 1 %}
     {#- The menu lines up with the main button, so it takes its place from the join, not from the trigger. #}
     <div class="dropdown dropdown-top dropdown-start static">
-      <div tabindex="0" role="button" class="btn btn-primary btn-square join-item border-s border-s-primary-content/20" aria-haspopup="menu" aria-label="{{ _("More ways to save") }}" title="{{ _("More ways to save") }}">{{ icon("chevron-up") }}</div>
+      <div tabindex="0" role="button" class="btn btn-primary btn-square join-item border-s border-s-primary-content/20" aria-haspopup="menu" aria-expanded="false" aria-label="{{ _("More ways to save") }}" title="{{ _("More ways to save") }}">{{ icon("chevron-up") }}</div>
       <ul tabindex="-1" role="menu" class="dropdown-content menu start-0 z-30 mb-1.5 w-76 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
         {% for name, label in ways if name != save_way %}
         <li role="none">

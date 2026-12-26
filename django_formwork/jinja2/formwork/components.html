@@ -27,7 +27,7 @@
 {#- The page follows the browser's color scheme until the user picks a theme. -#}
 {% macro theme_menu() -%}
 <div class="dropdown dropdown-end" x-data="formworkTheme">
-  <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" aria-label="{{ _('Theme') }}" title="{{ _('Theme') }}">
+  <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" aria-expanded="false" aria-label="{{ _('Theme') }}" title="{{ _('Theme') }}">
     <i class="icon icon-monitor size-4" aria-hidden="true" x-show="isTheme('')"></i>
     <i class="icon icon-sun size-4" aria-hidden="true" x-show="isTheme('light')" x-cloak></i>
     <i class="icon icon-moon size-4" aria-hidden="true" x-show="isTheme('dark')" x-cloak></i>
@@ -52,7 +52,7 @@
 {%- set words = name.split() -%}
 {%- set initials = words[0][:1] ~ (words[-1][:1] if words|length > 1 else "") if words else user.get_username()|first -%}
 <div class="dropdown dropdown-end">
-  <div tabindex="0" role="button" class="btn btn-ghost btn-sm {{ 'btn-circle' if compact else 'gap-2 pl-1' }}" aria-label="{{ _('Account') }}"{% if compact %} title="{{ full_name }}"{% endif %}>
+  <div tabindex="0" role="button" class="btn btn-ghost btn-sm {{ 'btn-circle' if compact else 'gap-2 pl-1' }}" aria-expanded="false" aria-label="{{ _('Account') }}"{% if compact %} title="{{ full_name }}"{% endif %}>
     {% if avatar_url %}
     <img src="{{ avatar_url }}" alt="" class="size-7 shrink-0 rounded-full object-cover">
     {% else %}

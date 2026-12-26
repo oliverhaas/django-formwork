@@ -107,7 +107,7 @@
     </div>
     <div class="dropdown dropdown-end" data-filter-more>
       {#- While no filter waits in the menu, filters.js drops the label and the count, and the options icon shows. #}
-      <div tabindex="0" role="button" class="btn gap-2 max-sm:px-3" aria-haspopup="menu" aria-label="{{ _("More filters") }}"
+      <div tabindex="0" role="button" class="btn gap-2 max-sm:px-3" aria-haspopup="menu" aria-expanded="false" aria-label="{{ _("More filters") }}"
            data-label="{{ _("More filters") }}" data-label-bare="{{ _("Filter options") }}">
         {{ icon("list-filter") }}{{ icon("sliders-horizontal") }}<span class="max-sm:sr-only" data-more-label>{{ _("More") }}</span>
         <span class="badge badge-sm tabular-nums text-base-content/70" data-more-count>{{ number(filters|length) }}</span>

@@ -2697,6 +2697,13 @@ def test_dates_show_in_the_languages_input_format(admin_client, catalog):
     assert BeautifulSoup(changelist, "html.parser").select_one(".date-range-filter input")["value"] == "01.01.2026"
 
 
+def test_a_page_names_the_active_language_without_the_locale_middleware(admin_client):
+    with translation.override("de"):
+        content = admin_client.get(url(Item, "changelist")).content
+
+    assert BeautifulSoup(content, "html.parser").html["lang"] == "de"
+
+
 def test_toggle_next_to_labelled_fields_moves_to_their_input_line(admin_client, catalog):
     soup = BeautifulSoup(admin_client.get(url(Item, "change", catalog.alpha.pk)).content, "html.parser")
 
