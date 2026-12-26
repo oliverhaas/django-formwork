@@ -8,7 +8,7 @@ from django import forms
 from django.utils.datastructures import MultiValueDict
 from django.utils.html import format_html
 from django.views import View
-from e2e.models import DirtyTrackedData, Region
+from e2e.models import AutoSaveFormData, DirtyTrackedData, Region
 from playwright.sync_api import expect
 
 from django_formwork import (
@@ -628,4 +628,76 @@ def test_changes_made_while_a_row_saves_are_saved_after_it_in_order(rows_page, i
     expect(page.locator("#id_form-0-name")).to_have_attribute("value", "Kettle two")
     kettle = Item.objects.order_by("pk").first()
     assert (kettle.name, kettle.slug) == ("Kettle two", "steel")
+    assert rows_page.errors == []
+
+
+class NotesForm(FormworkModelForm):
+    class Meta:
+        model = Item
+        fields = ["name", "notes"]
+        widgets = {"notes": ComboBoxMultiple(suggestions=["platform-1", "platform-2"])}
+
+
+def test_removing_a_new_row_renumbers_the_fields_below_it_and_keeps_their_text(rows_page):
+    formset_class = formwork_modelformset_factory(Item, form=NotesForm, extra=0)
+    data = {"platform-TOTAL_FORMS": "3", "platform-INITIAL_FORMS": "0"}
+    for index in range(3):
+        data |= {f"platform-{index}-name": f"platform-{index}", f"platform-{index}-notes": f"platform-{index}, Brass"}
+    rows_page.open(lambda: formset_class(data, prefix="platform", queryset=Item.objects.none()), form=True)
+    page = rows_page.page
+
+    page.get_by_role("button", name="Remove", exact=True).nth(1).click()
+
+    posted = _posted(rows_page).dict()
+    assert posted["platform-TOTAL_FORMS"] == "2"
+    assert {name: value for name, value in posted.items() if name.endswith(("-name", "-notes"))} == {
+        "platform-0-name": "platform-0",
+        "platform-0-notes": "platform-0, Brass",
+        "platform-1-name": "platform-2",
+        "platform-1-notes": "platform-2, Brass",
+    }
+    expect(page.locator("#id_platform-1-name")).to_have_value("platform-2")
+    expect(page.locator("#id_platform-2-name")).to_have_count(0)
+    assert rows_page.errors == []
+
+
+@pytest.mark.parametrize(("max_num", "offers"), [(0, 0), (1, 1)])
+def test_a_table_offers_add_another_up_to_max_num(rows_page, max_num, offers):
+    formset_class = formwork_modelformset_factory(Item, form=NotesForm, extra=0, max_num=max_num)
+    rows_page.open(lambda: formset_class(queryset=Item.objects.none()))
+    add = rows_page.page.get_by_role("button", name="Add another")
+
+    expect(add).to_have_count(offers)
+    if offers:
+        add.click()
+        expect(add).to_have_count(0)
+        expect(rows_page.page.locator("#id_form-0-name")).to_be_visible()
+    assert rows_page.errors == []
+
+
+class AttachmentForm(FormworkModelForm):
+    class Meta:
+        model = AutoSaveFormData
+        fields = ["name", "attachment"]
+
+
+class AttachmentSave(FormworkRowSaveMixin, View):
+    form_class = AttachmentForm
+    queryset = AutoSaveFormData.objects.all()
+
+
+def test_a_row_that_saves_by_itself_saves_a_picked_file(rows_page, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    stored = AutoSaveFormData.objects.create(name="Lamp")
+    formset_class = formwork_modelformset_factory(AutoSaveFormData, form=AttachmentForm, extra=0)
+    rows_page.open(lambda: formset_class(queryset=AutoSaveFormData.objects.all()), save_view=AttachmentSave)
+    page = rows_page.page
+
+    with page.expect_response("**/rows/save/"):
+        page.locator("#id_form-0-attachment").set_input_files(
+            {"name": "manual.txt", "mimeType": "text/plain", "buffer": b"Plug it in."}
+        )
+
+    stored.refresh_from_db()
+    assert stored.attachment.read() == b"Plug it in."
     assert rows_page.errors == []

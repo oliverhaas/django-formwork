@@ -15,6 +15,24 @@
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const TEXT_ATTRIBUTES = new Set([
+  "alt",
+  "aria-description",
+  "aria-label",
+  "data-chip",
+  "data-icon",
+  "data-icons",
+  "data-initial",
+  "data-label",
+  "data-label-html",
+  "data-placeholder",
+  "data-selected",
+  "data-value",
+  "placeholder",
+  "title",
+  "value",
+]);
+
 document.addEventListener("alpine:init", () => {
   Alpine.data("formworkFormset", () => ({
     prefix: "",
@@ -36,7 +54,7 @@ document.addEventListener("alpine:init", () => {
     read() {
       this.prefix = this.$root.dataset.prefix;
       this.min = Number(this.$root.dataset.min) || 0;
-      this.max = Number(this.$root.dataset.max) || 1000;
+      this.max = Number(this.$root.dataset.max ?? 1000);
       this.total = Number(this.totalInput()?.value ?? this.rows().length);
     },
 
@@ -82,15 +100,17 @@ document.addEventListener("alpine:init", () => {
     },
 
     // The rows after a removed one move up an index: every attribute that names the old prefix names the new one.
+    // An attribute that holds text keeps it, also when that text reads like a prefix.
     renumber(removed) {
       const rows = this.rows().filter((row) => row !== removed);
       const prefix = escapeRegExp(this.prefix);
       rows.forEach((row, index) => {
         const current = row.dataset.formsetRow.match(new RegExp(`^${prefix}-(\\d+)$`))?.[1];
         if (current === undefined || Number(current) === index) return;
-        const pattern = new RegExp(`${prefix}-${current}(?!\\d)`, "g");
+        const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${prefix}-${current}(?!\\d)`, "gu");
         for (const el of [row, ...row.querySelectorAll("*")]) {
           for (const attr of [...el.attributes]) {
+            if (TEXT_ATTRIBUTES.has(attr.name)) continue;
             const value = attr.value.replace(pattern, `${this.prefix}-${index}`);
             if (value !== attr.value) el.setAttribute(attr.name, value);
           }

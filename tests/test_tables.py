@@ -76,6 +76,17 @@ def test_as_row_renders_tbody_with_autosave_wiring():
     assert "alpha" in html
 
 
+@pytest.mark.parametrize("save_url", ["", "/save/"])
+@pytest.mark.parametrize("files", [False, True])
+def test_only_a_row_that_saves_a_file_by_itself_posts_as_multipart(save_url, files):
+    class RowForm(FormworkForm):
+        note = forms.FileField() if files else forms.CharField()
+
+    row = BeautifulSoup(RowForm().as_row(save_url=save_url), "html.parser").tbody
+
+    assert row.get("hx-encoding") == ("multipart/form-data" if save_url and files else None)
+
+
 def test_as_row_without_save_url_is_static():
     obj = UniqueCode.objects.create(code="A", label="alpha")
     html = CodeRowForm(instance=obj).as_row()
