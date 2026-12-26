@@ -18,7 +18,7 @@ from django.utils.html import conditional_escape, format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext
 
-from django_formwork.search import SEARCH_PAGE_SIZE, check_search_params, search_url
+from django_formwork.search import DB_INT_MAX, SEARCH_PAGE_SIZE, check_search_params, search_url
 
 from ._base import CellCache, _FormworkTemplatesMixin, _ModuleScript, _StubMixin, widget_of
 
@@ -92,12 +92,18 @@ def _load(queryset: QuerySet[Any]) -> list[Any]:
 
 def _rows_of(queryset: QuerySet[Any], key: str, values: Iterable[str]) -> list[Any]:
     """The rows that have one of ``values`` in ``key``. A value the column cannot hold does not drop the others."""
+    options = queryset.model._meta  # noqa: SLF001
+    field: Any = options.pk if key == "pk" else options.get_field(key)
+    while field.remote_field:
+        field = field.target_field
     wanted = []
     for value in values:
         # filter() converts the value without a query, as ModelMultipleChoiceField checks.
         try:
             queryset.filter(**{key: value})
         except ValueError, TypeError, ValidationError:
+            continue
+        if isinstance(field, model_fields.IntegerField) and abs(int(value)) > DB_INT_MAX:
             continue
         wanted.append(value)
     # Sorted, so two selects with the same values ask for the same rows.

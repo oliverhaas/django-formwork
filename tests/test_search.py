@@ -941,3 +941,17 @@ def test_pages_of_rows_with_equal_order_keys_show_each_row_once() -> None:
         User.objects.filter(pk__in=shown[:3]).update(is_staff=True)
 
     assert shown == [str(user.pk) for user in users]
+
+
+@pytest.mark.django_db
+def test_a_submitted_pk_past_64_bits_is_an_invalid_choice() -> None:
+    class _RegionForm(FormworkForm):
+        region = forms.ModelChoiceField(
+            queryset=Region.objects.all(),
+            widget=Select(search_fields=["name"], search_queryset=_north, search_decorator=None),
+        )
+
+    Region.objects.bulk_create(Region(name=f"Region {number}") for number in range(SEARCH_PAGE_SIZE + 1))
+    form = _RegionForm({"region": "9" * 23})
+
+    assert "Select a valid choice." in form.as_div()

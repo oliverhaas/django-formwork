@@ -46,6 +46,8 @@ RESERVED_PARAMS = frozenset({"allow_clear", "offset", "page_only", "q", "widget"
 _PARAM_TYPES: dict[str, type] = {"int": int, "str": str}
 # Rows per search page; a searchable select renders the first page itself.
 SEARCH_PAGE_SIZE = 20
+# Past it, SQLite raises instead of matching no row.
+DB_INT_MAX = 2**63 - 1
 # Shorter queries give pg_trgm too few trigrams to rank by, so they rank by prefix.
 _TRIGRAM_MIN_QUERY_LENGTH = 3
 

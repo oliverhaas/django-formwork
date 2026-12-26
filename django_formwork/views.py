@@ -21,7 +21,15 @@ from django.views.decorators.csrf import csrf_exempt
 
 from django_formwork.forms import PREFIX_INPUT_NAME, read_unchanged_cells
 from django_formwork.renderers import FormworkRenderer
-from django_formwork.search import SEARCH_PAGE_SIZE, declared_params, get_field, in_total_order, matching, ranked_search
+from django_formwork.search import (
+    DB_INT_MAX,
+    SEARCH_PAGE_SIZE,
+    declared_params,
+    get_field,
+    in_total_order,
+    matching,
+    ranked_search,
+)
 from django_formwork.widgets import ComboBox, Select, SelectMultiple
 from django_formwork.widgets._stub import formset_row, loaded_widget
 from django_formwork.widgets.select import SearchableSelectMixin, label_extras, with_peers
@@ -38,8 +46,6 @@ __all__ = [
     "FormworkSearchView",
     "FormworkValidateView",
 ]
-
-_DB_INT_MAX = 2**63 - 1
 
 
 @final
@@ -115,7 +121,7 @@ class FormworkSearchView(View):
             raise Http404 from None
         # Past a signed 64-bit integer the database raises instead of matching no rows.
         ints = [offset + SEARCH_PAGE_SIZE + 1, *(value for value in params.values() if isinstance(value, int))]
-        if offset < 0 or any(abs(value) > _DB_INT_MAX for value in ints):
+        if offset < 0 or any(abs(value) > DB_INT_MAX for value in ints):
             raise Http404
         query = request.GET.get("q", "").strip()[: self.MAX_QUERY_LENGTH]
         to_field_name = getattr(field, "to_field_name", None) or "pk"
