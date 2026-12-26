@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from bs4 import BeautifulSoup
 from django import forms
+from django.utils.safestring import mark_safe
 
 from django_formwork import ChoiceLabel
-from django_formwork.widgets import Select, SelectMultiple
+from django_formwork.widgets import ComboBox, ComboBoxMultiple, Select, SelectMultiple
 
 
 class TestChoiceLabel:
@@ -115,3 +118,25 @@ def test_closed_select_with_badges_takes_its_width_from_the_badges():
     soup = BeautifulSoup(widget.render("status", "active"), "html.parser")
 
     assert [badge.get_text() for badge in soup.select(".formwork-autowidth .badge")] == ["Active", "Draft"]
+
+
+@pytest.mark.parametrize("widget_class", [Select, SelectMultiple])
+def test_scripts_get_unsafe_icons_and_labels_escaped(widget_class):
+    """The scripts write these attributes as HTML."""
+    label = ChoiceLabel("Row", icon="<img src=x>", label_html="<b>Row</b>")
+
+    soup = BeautifulSoup(widget_class(choices=[("1", label)]).render("row", "1"), "html.parser")
+
+    assert {el["data-icon"] for el in soup.select("[data-icon]")} == {"&lt;img src=x&gt;"}
+    assert {el["data-label-html"] for el in soup.select("[data-label-html]")} == {"&lt;b&gt;Row&lt;/b&gt;"}
+
+
+@pytest.mark.parametrize("widget_class", [ComboBox, ComboBoxMultiple])
+def test_combo_box_script_gets_unsafe_icons_escaped(widget_class):
+    suggestions = [ChoiceLabel("Row", icon="<img src=x>"), ChoiceLabel("Safe", icon=mark_safe("<i></i>"))]
+
+    widget = widget_class(suggestions=suggestions)
+    soup = BeautifulSoup(widget.render("row", "Row"), "html.parser")
+
+    assert json.loads(soup.select_one("[data-icons]")["data-icons"]) == {"Row": "&lt;img src=x&gt;", "Safe": "<i></i>"}
+    assert "<img" not in str(soup)

@@ -15,7 +15,7 @@ from django.db.models import fields as model_fields
 from django.forms.models import ModelChoiceIterator
 from django.utils.choices import flatten_choices
 from django.utils.formats import number_format
-from django.utils.html import format_html, format_html_join
+from django.utils.html import conditional_escape, format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext
 
@@ -426,16 +426,17 @@ class ChoiceLabel:
 def label_extras(label: object, *, badges: bool = False) -> dict[str, str]:
     """What an option row shows beside its text, blank for a plain label.
 
-    With ``badges``, a label without ``label_html`` shows as a badge in its ``color``.
+    With ``badges``, a label without ``label_html`` shows as a badge in its ``color``. The scripts write
+    ``icon`` and ``label_html`` as HTML, so text that is not marked safe is escaped here.
     """
     label_html = getattr(label, "label_html", "")
     if badges and not label_html:
         variant = badge_variant(getattr(label, "color", "neutral"))
         label_html = format_html('<span class="badge badge-sm align-top {}">{}</span>', variant, str(label))
     return {
-        "icon": getattr(label, "icon", ""),
+        "icon": conditional_escape(getattr(label, "icon", "") or ""),
         "description": getattr(label, "description", ""),
-        "label_html": label_html,
+        "label_html": conditional_escape(label_html or ""),
         "selected_toggle_class": getattr(label, "selected_toggle_class", ""),
     }
 

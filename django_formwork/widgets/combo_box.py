@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, Concatenate
 
 from django import forms
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.html import conditional_escape
 
 from django_formwork.search import check_search_params, search_url
 
@@ -126,7 +127,7 @@ class ComboBox(_StubMixin, forms.TextInput):
 
     def _display_parts(self, value: str, suggestions: Sequence[Suggestion]) -> list[dict[str, Any]]:
         """The chips of a multiple box, or the icon and text that cover a single input's text while it has no focus."""
-        icons = {str(item): icon for item in suggestions if (icon := getattr(item, "icon", ""))}
+        icons = {str(item): conditional_escape(icon) for item in suggestions if (icon := getattr(item, "icon", ""))}
         if self.multiple:
             texts = [text.strip() for text in value.split(",") if text.strip()]
             return [{"text": text, "icon": icons.get(text, "")} for text in texts]
