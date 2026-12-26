@@ -1306,8 +1306,8 @@ the endpoint labels each row with it instead, with the params of the field that 
 past them. A search returns the next 20 matches at most. When more exist, the
 list ends with a "Load more" button that fetches the next page. The
 endpoint fetches one row past the page to tell whether more exist, so it never
-runs a <code>COUNT</code>. The first "Load more" request excludes the selected rows that
-the widget already shows past the first page.</p>
+runs a <code>COUNT</code>. A selected row that the widget already shows past the first page
+is not repeated when its own page loads.</p>
 <p>With static choices and no <code>search_queryset</code>, the widget filters in the
 browser. It shows the search box past <code>search_threshold</code> (10) options, or when
 <code>show_search=True</code>.</p>
@@ -1325,6 +1325,9 @@ search needs an explicit value, and a widget without one raises
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="p">)</span>
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="n">widgets</span><span class="o">.</span><span class="n">Select</span><span class="p">(</span><span class="n">search_queryset</span><span class="o">=</span><span class="n">cities</span><span class="p">,</span> <span class="n">search_fields</span><span class="o">=</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="n">search_decorator</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>  <span class="c1"># public</span>
 </span></code></pre></div>
+<p>When the session ends while the form is open, the next search takes the browser
+to the login page and from there back to the form. What the user typed since the
+form loaded is lost, as with any submit after the session ended.</p>
 <p>A request for an unknown key from an anonymous user redirects to
 <code>settings.LOGIN_URL</code> when <code>django.contrib.auth</code> is installed, so the response
 does not tell a missing key from a protected one. Otherwise an unknown key
@@ -1348,6 +1351,9 @@ whole-word matches rank above partial ones, and the closest value comes first.
 A query shorter than 3 characters has too few trigrams to rank by, so it ranks
 exact matches first, then prefix matches, then the other rows that contain the
 query.</p>
+<p>A search field over a to-many relation, such as <code>cities__name</code>, lists each row
+once and ranks it by its best related row. This runs one subquery per rank and
+row, so it is slower on many matches.</p>
 <p>A GIN trigram index on <code>UPPER(field::text)</code> per search field serves every
 lookup of the ranked search and of plain <code>__icontains</code>:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django.contrib.postgres.indexes</span><span class="w"> </span><span class="kn">import</span> <span class="n">GinIndex</span><span class="p">,</span> <span class="n">OpClass</span>
@@ -1411,7 +1417,7 @@ request, then pass its <code>search_key</code> and the params to the fields you 
 <p>The params travel in the search URL, and the endpoint converts them to the
 declared type before it calls <code>search_queryset</code>. The widget raises
 <code>ImproperlyConfigured</code> when the params do not match the declared names, and a
-param cannot take a name the endpoint reads itself (<code>q</code>, <code>offset</code>, <code>exclude</code>,
+param cannot take a name the endpoint reads itself (<code>q</code>, <code>offset</code>, <code>page_only</code>,
 <code>widget</code>, <code>allow_clear</code>). A user can edit the params in the URL, so
 <code>search_queryset</code> must return only rows that the requesting user is allowed to see,
 whatever the params say.</p>
@@ -1501,7 +1507,7 @@ whatever the params say.</p>
 </span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="k">class</span><span class="w"> </span><span class="nc">SpellCheckView</span><span class="p">(</span><span class="n">FormworkValidateView</span><span class="p">):</span>
 </span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>    <span class="n">validate_decorator</span> <span class="o">=</span> <span class="n">login_required</span>
 </span></code></pre></div>
-<p><code>None</code> (the default) leaves the endpoint public. Set a decorator on a subclass that does expensive work, such as a spell check, an LLM call or a database lookup: without one, anyone can call the endpoint, and formwork applies no rate limit.</p>
+<p><code>None</code> (the default) leaves the endpoint public. Set a decorator on a subclass that does expensive work, such as a spell check, an LLM call or a database lookup: without one, anyone can call the endpoint, and formwork applies no rate limit. After the session ends, the text stays as it is and is not checked.</p>
 <h3 id="max_text_length"><code>MAX_TEXT_LENGTH</code><a class="headerlink" href="#max_text_length" title="Permanent link">&para;</a></h3>
 <p>The view truncates the text to <code>MAX_TEXT_LENGTH</code> characters (default <code>50_000</code>) before it calls <code>get_errors()</code>, as <code>MAX_QUERY_LENGTH</code> does on the search side. Override the class attribute to change the limit.</p>
 <h3 id="security-note">Security note<a class="headerlink" href="#security-note" title="Permanent link">&para;</a></h3>

@@ -1309,7 +1309,7 @@ and the cells of a row. The row has the object as <code>object</code>:</p>
 </span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>{% endblock %}
 </span></code></pre></div>
 <p>A <code>filter_form</code> in the context shows above the table as a GET form, so the
-filters go in the URL. Clear shows while a filter has a value. With
+filters go in the URL. Errors that belong to no field show above them. Clear shows while a filter has a value. With
 <code>paginate_by</code>, the count and the page links show below the table, and the
 links keep the filters. A list without rows shows "Nothing here yet"; the
 <code>empty</code> block changes that.</p>
@@ -1331,8 +1331,11 @@ pages around it:</p>
 <h3 id="form">Form<a class="headerlink" href="#form" title="Permanent link">&para;</a></h3>
 <p><code>formwork/pages/form.html</code> is the page of a <code>CreateView</code> or an <code>UpdateView</code>. It
 shows the form in a card, with Save and Cancel below it. Cancel goes to
-<code>cancel_url</code> from the context, or else to the view's <code>success_url</code>. The <code>form</code>
-block changes what the card holds, and <code>form_actions</code> changes the buttons.</p>
+<code>cancel_url</code> from the context, or else to the view's <code>success_url</code>. A
+<code>success_url</code> with a placeholder, such as <code>/projects/{id}/</code>, is filled from the
+object; a <code>CreateView</code> has no object yet, so it then needs a <code>cancel_url</code> to show
+Cancel. The <code>form</code> block changes what the card holds, and <code>form_actions</code> changes
+the buttons.</p>
 <h3 id="detail">Detail<a class="headerlink" href="#detail" title="Permanent link">&para;</a></h3>
 <p><code>formwork/pages/detail.html</code> has a wide column, the <code>main</code> block, and a column
 at its side, the <code>aside</code> block. On a narrow screen the side column goes below.

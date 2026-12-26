@@ -2281,7 +2281,9 @@ DaisyUI's caret, the selected option's icon, and "Select…" while nothing is
 selected. A disabled field greys the trigger out.</p>
 <p>A search box appears past <code>search_threshold</code> (10) options and filters the list
 in the browser. With a <code>search_queryset</code>, the widget searches on the server
-instead; see <a href="../views/#server-side-search">Server-side search</a>.</p>
+instead; see <a href="../views/#server-side-search">Server-side search</a>. Without a search
+box, letters open the list and move to the option that starts with them, as in a
+native select.</p>
 <table>
 <thead>
 <tr>
@@ -2296,7 +2298,7 @@ instead; see <a href="../views/#server-side-search">Server-side search</a>.</p>
 <td><code>attrs</code></td>
 <td><code>dict \| None</code></td>
 <td><code>None</code></td>
-<td>HTML attributes; <code>class</code> goes on the trigger</td>
+<td>HTML attributes. <code>data-*</code> and <code>hx-*</code> go on the hidden input, which fires <code>change</code>; the others go on the trigger</td>
 </tr>
 <tr>
 <td><code>choices</code></td>
@@ -2497,6 +2499,8 @@ typed; the suggestions are hints.</p>
 </span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="p">)</span>
 </span></code></pre></div>
 <p>A picked suggestion's icon shows beside the text in the closed input.</p>
+<p>Enter picks the suggestion that the arrow keys highlight, or the one that the typed
+text spells out in any letter case. Other text stays as typed.</p>
 <h3 id="comboboxmultiple">ComboBoxMultiple<a class="headerlink" href="#comboboxmultiple" title="Permanent link">&para;</a></h3>
 <p><strong>Parent class:</strong> <code>ComboBox</code></p>
 <p><code>ComboBox</code> for a list of free-text values. Each value shows as a chip in the
@@ -2644,7 +2648,9 @@ it needs no JavaScript. The submitted value is free text.</p>
 <p><strong>Parent class:</strong> <code>forms.TextInput</code></p>
 <p>Text input with a fixed-format mask that Alpine enforces as the user types.
 Mask tokens: <code>#</code> is a digit, <code>A</code> a letter, <code>*</code> any character. The placeholder
-shows the mask.</p>
+shows the mask. A stored value that does not fit the mask, such as a foreign phone
+number, shows as it is and is posted unchanged. The mask applies once the user has
+edited the text into its format.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">phone</span> <span class="o">=</span> <span class="n">forms</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">widget</span><span class="o">=</span><span class="n">widgets</span><span class="o">.</span><span class="n">InputMask</span><span class="p">(</span><span class="n">mask</span><span class="o">=</span><span class="s2">"(###) ###-####"</span><span class="p">))</span>
 </span></code></pre></div>
 <h3 id="otpinput">OTPInput<a class="headerlink" href="#otpinput" title="Permanent link">&para;</a></h3>
@@ -2652,7 +2658,7 @@ shows the mask.</p>
 <p>One-time code of <code>length</code> digits (default 6) in a single input, drawn as one
 box per digit. One real input keeps SMS autofill and paste working. It sets
 <code>inputmode="numeric"</code>, <code>autocomplete="one-time-code"</code>, <code>maxlength</code> and a
-<code>pattern</code>, and needs no JavaScript.</p>
+<code>pattern</code>. Its script only takes the digits out of a pasted text such as <code>123 456</code>.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">code</span> <span class="o">=</span> <span class="n">forms</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">widget</span><span class="o">=</span><span class="n">widgets</span><span class="o">.</span><span class="n">OTPInput</span><span class="p">(</span><span class="n">length</span><span class="o">=</span><span class="mi">6</span><span class="p">))</span>
 </span></code></pre></div>
 <h3 id="validatedtextarea">ValidatedTextarea<a class="headerlink" href="#validatedtextarea" title="Permanent link">&para;</a></h3>
@@ -2680,7 +2686,7 @@ the same time.</p>
 <h3 id="steppernumberinput">StepperNumberInput<a class="headerlink" href="#steppernumberinput" title="Permanent link">&para;</a></h3>
 <p><strong>Parent class:</strong> <code>forms.NumberInput</code></p>
 <p>Number input between a - and a + button that step it by its <code>step</code> attribute.
-The value is clamped when the user commits it.</p>
+A typed value is clamped to the <code>min</code> and <code>max</code> attributes when the user commits it.</p>
 <table>
 <thead>
 <tr>
@@ -2707,7 +2713,7 @@ The value is clamped when the user commits it.</p>
 <td><code>min</code></td>
 <td><code>float \| None</code></td>
 <td><code>None</code></td>
-<td>Lower bound for the buttons, without a native <code>min</code> attribute</td>
+<td>Lower bound for the buttons, without a native <code>min</code> attribute. Typed text can go below it</td>
 </tr>
 <tr>
 <td><code>trailing_buttons</code></td>
@@ -2729,6 +2735,11 @@ The value is clamped when the user commits it.</p>
 <p><strong>Parent class:</strong> <code>forms.NumberInput</code>, with <code>input_type = "range"</code></p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="n">volume</span> <span class="o">=</span> <span class="n">forms</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">(</span><span class="n">widget</span><span class="o">=</span><span class="n">widgets</span><span class="o">.</span><span class="n">Range</span><span class="p">(</span><span class="n">attrs</span><span class="o">=</span><span class="p">{</span><span class="s2">"min"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"max"</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span> <span class="s2">"step"</span><span class="p">:</span> <span class="mi">5</span><span class="p">}))</span>
 </span></code></pre></div>
+<p>A slider always stands on a number, also for an empty field or a value outside
+its bounds. The slider therefore has no name: a hidden input next to it posts
+the stored value until the user moves the slider, so an optional field stays
+empty. <code>data-*</code> and <code>hx-*</code> attrs go on the hidden input, which fires <code>input</code> and
+<code>change</code>. The other attrs go on the slider.</p>
 <hr />
 <h2 id="dates-and-times">Dates and times<a class="headerlink" href="#dates-and-times" title="Permanent link">&para;</a></h2>
 <h3 id="dateinput">DateInput<a class="headerlink" href="#dateinput" title="Permanent link">&para;</a></h3>
@@ -2873,8 +2884,9 @@ and <code>2030-03-01 14:30</code> both work in English. A day typed without a ti
 the time under the calendar. Text that names no day posts as typed, and the
 field reports it.</p>
 <p>A hidden input posts <code>YYYY-MM-DDTHH:MM</code> in the current time zone, which
-<code>DateTimeField</code> reads without extra <code>input_formats</code>. A stored value with
-seconds posts them back while its minute stays the same. Microseconds are
+<code>DateTimeField</code> reads without extra <code>input_formats</code>. A stored value stays as it
+is until the user edits the text or picks another day or time, also when the
+format leaves out a part of it, and with its seconds. Microseconds are
 dropped, as in Django's admin. <code>data-*</code> and <code>hx-*</code> attrs go on the hidden
 input, which fires <code>change</code>. The other attrs go on the text input.</p>
 <h3 id="timepicker">TimePicker<a class="headerlink" href="#timepicker" title="Permanent link">&para;</a></h3>
@@ -3067,7 +3079,8 @@ each one yourself, for example as a row of a related model. For other widget
 options, pass <code>widget=widgets.FileDropzoneInput(attrs={"multiple": True, ...})</code>.</p>
 <h3 id="imagedropzoneinput">ImageDropzoneInput<a class="headerlink" href="#imagedropzoneinput" title="Permanent link">&para;</a></h3>
 <p><strong>Parent class:</strong> <code>forms.FileInput</code></p>
-<p>Drop area that previews the stored image, with a button that clears it.
+<p>Drop area that previews the stored image, with a button that clears it on an
+optional field.
 <code>accept</code> defaults to <code>image/*</code>.</p>
 <table>
 <thead>

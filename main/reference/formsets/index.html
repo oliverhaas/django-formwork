@@ -694,6 +694,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#unchanged-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unchanged rows
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#unchanged-cells" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1082,6 +1093,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#unchanged-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unchanged rows
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#unchanged-cells" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1253,11 +1275,16 @@ same as Django's. Only the query count changes.</p>
   <code>violation_error_message</code> and <code>nulls_distinct</code> not set to <code>False</code>.</li>
 <li>Every <code>CheckConstraint</code>.</li>
 </ul>
-<p>These still run per row, through Django's own <code>constraint.validate()</code>:</p>
+<p>These still run per row, through Django's own code or yours:</p>
 <ul>
 <li>A <code>UniqueConstraint</code> with a <code>condition</code>, expressions, a custom message or
   <code>nulls_distinct=False</code>.</li>
-<li>A <code>UniqueConstraint</code> over a <code>GeneratedField</code> or a field with a <code>db_collation</code>.</li>
+<li>A <code>UniqueConstraint</code> over a <code>GeneratedField</code>, a <code>JSONField</code> or a field with a
+  <code>db_collation</code>.</li>
+<li><code>unique</code> and <code>unique_together</code> over a <code>JSONField</code>.</li>
+<li>A constraint class that overrides <code>validate()</code>.</li>
+<li>Every check of a form or a model that overrides <code>validate_unique()</code> or
+  <code>validate_constraints()</code>.</li>
 </ul>
 <p>The database checks run in the formset's <code>full_clean()</code>, before <code>validate_max</code> and
 <code>clean()</code>, as Django runs them in each form's <code>full_clean()</code>. A <code>clean()</code> override
@@ -1317,7 +1344,8 @@ add a row. Put it in a <code>&lt;form&gt;</code> and save it as any other formse
 <li><strong>Cells.</strong> A row has one cell per visible field. A disabled field shows as text:
   the instance's <code>get_&lt;field&gt;_display()</code>, else the instance's value (a
   comma-separated list for a many-to-many field), else the labels of the chosen
-  values. A <a href="../forms/#displayfield"><code>DisplayField</code></a> shows its value as text, a list
+  values. The rows of a disabled foreign key load with one query for the table. A
+  <a href="../forms/#displayfield"><code>DisplayField</code></a> shows its value as text, a list
   comma-separated. The text is the bound field's <code>display_value</code>, so a field with a
   <code>bound_field_class</code> of its own can change it.</li>
 <li><strong>Errors.</strong> A cell keeps its errors in a tooltip under the widget. The tooltip shows
@@ -1336,12 +1364,15 @@ add a row. Put it in a <code>&lt;form&gt;</code> and save it as any other formse
   a model field, and every field of a new row, always posts its value. After a
   failed save, the rows the post left out show their stored values. A formset
   with <code>can_order</code> posts every row, and without JavaScript the table posts every
-  value, as in Django.</li>
+  value, as in Django. When the view saves the rows as new objects, put
+  <code>data-formwork-post-all</code> on the submit button: the form then posts every value.</li>
 <li><strong>Rows.</strong> Add another appends a row from the formset's <code>empty_form</code>, and a new row
   has Remove. With <code>can_delete</code>, a saved row has a Delete toggle instead: the row
   fades and is struck through until the save deletes it. Add another hides at
   <code>max_num</code>, Remove at <code>min_num</code>, and the indexes of the rows stay contiguous.
   <code>can_add = False</code> on the formset class, or <code>edit_only=True</code>, removes Add another.
+  When an htmx save morphs the table, a row added after the request stays below the
+  rows of the answer.
   A formset method <code>row_url(form)</code> that returns a URL gives the row an Open link in
   its last column.</li>
 <li><strong>Row details.</strong> A formset method <code>row_details(form)</code> that returns HTML gives the
@@ -1369,6 +1400,12 @@ add a row. Put it in a <code>&lt;form&gt;</code> and save it as any other formse
 and its first and last columns take the card's padding.</p>
 <p>The rows need <code>tables.js</code>. <code>{% formwork_js %}</code> loads it, and so does
 <code>{{ formset.media }}</code> after <code>{% formwork_core_js %}</code>.</p>
+<h3 id="unchanged-rows">Unchanged rows<a class="headerlink" href="#unchanged-rows" title="Permanent link">&para;</a></h3>
+<p>A saved row without a change is not validated: its <code>clean_&lt;field&gt;()</code> and <code>clean()</code> do not
+run, and a stored value that is no longer valid does not block the other rows. Its
+<code>cleaned_data</code> holds the stored values, so a <code>clean()</code> of the formset can go over all
+rows, as in the example at the top of this page. It loads the related objects of all
+these rows with one query per foreign key, the first time that something reads it.</p>
 <h3 id="unchanged-cells">Unchanged cells<a class="headerlink" href="#unchanged-cells" title="Permanent link">&para;</a></h3>
 <p>A cell that a changed row leaves out behaves like a disabled field in Django: its stored
 value goes through the field's validation and <code>clean_&lt;field&gt;()</code>, and <code>cleaned_data</code> holds
@@ -1396,8 +1433,8 @@ It gives the same error, until the user picks another value or clears an optiona
 queryset and validators. <code>clean_&lt;field&gt;()</code>, <code>clean()</code>, uniqueness and constraints can
 still reject the row, as the change in another cell can break them.</p>
 <p><code>FORMWORK_UNCHANGED_CELLS = "trust"</code> in the settings changes the default for every form
-whose <code>Meta</code> does not set the option. Only a formwork formset reads which cells a row
-leaves out, so the option has no effect on a form outside one.</p>
+whose <code>Meta</code> does not set the option. Only a formwork formset and <code>FormworkRowSaveMixin</code>
+read which cells a row leaves out, so the option has no effect on any other form.</p>
 <h3 id="saving-row-by-row">Saving row by row<a class="headerlink" href="#saving-row-by-row" title="Permanent link">&para;</a></h3>
 <p><code>formset.as_rows(save_url)</code> saves each row by itself: a row posts its own fields to
 <code>save_url</code> on each change and morphs the response in place. The saves of one row
@@ -1407,6 +1444,10 @@ Add another, Remove or Delete.
 <code>form.as_row(save_url)</code> renders one <code>FormworkForm</code> or <code>FormworkModelForm</code> the same
 way, as one <code>&lt;tbody&gt;</code>. <a href="#saving-a-row">Saving a row</a> describes the view behind
 <code>save_url</code>.</p>
+<p>Such a row names its <a href="#unchanged-rows">unchanged cells</a> too, and the save keeps their
+stored values: an edit that someone else saved in another cell meanwhile stays. The view
+must read those names, so use <code>FormworkRowSaveMixin</code>. A view that binds the form itself
+would see empty cells.</p>
 <h3 id="widgets-that-load-on-use">Widgets that load on use<a class="headerlink" href="#widgets-that-load-on-use" title="Permanent link">&para;</a></h3>
 <p><code>formset.as_rows(cell_url=...)</code> renders each <code>Select</code>, <code>SelectMultiple</code>, <code>ComboBox</code>,
 <code>ComboBoxMultiple</code>, <code>DatePicker</code>, <code>DateTimePicker</code>, <code>TimePicker</code>, <code>DateRangePicker</code>,
@@ -1478,7 +1519,9 @@ the formset.</p>
 at the same path in the <code>jinja2/</code> directory of an app listed before <code>django_formwork</code>.</p>
 <p>To change part of a row, extend <code>formwork/tables/row.html</code> and override its blocks,
 then set <code>template_name_row</code> to your template. A field's widget, its changed and
-invalid marks and its errors stay the same.</p>
+invalid marks and its errors stay the same. An override of <code>row_attrs</code> keeps
+<code>data-formset-row</code> and <code>data-formwork-pk="{{ record }}"</code>: the page finds a row and its
+record by them.</p>
 <table>
 <thead>
 <tr>
@@ -1607,9 +1650,9 @@ view as you protect any other.</p>
 </tr>
 </tbody>
 </table>
-<p>The form validates every field of <code>form_class</code> against the post: a required field
-the row does not post fails, and an optional one can be saved empty. Give the row
-form only the columns the table shows.</p>
+<p>The form validates every field of <code>form_class</code>. A field that the row neither posts nor
+names as unchanged counts as empty: a required one fails, and an optional one can be
+saved empty. Give the row form only the columns the table shows.</p>
 <p>A row posts from outside a form, so it sends no <code>csrfmiddlewaretoken</code>. A page that
 extends <code>formwork/base.html</code> sends the CSRF token in a header with each htmx request,
 so its rows pass <code>CsrfViewMiddleware</code>. On another page, put that header on an element
@@ -1669,7 +1712,7 @@ thread:</p>
 </span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>    <span class="k">await</span> <span class="n">sync_to_async</span><span class="p">(</span><span class="n">formset</span><span class="o">.</span><span class="n">save</span><span class="p">)()</span>
 </span></code></pre></div>
 <p>Because these forms validate through the sync path, an async <code>clean_&lt;field&gt;()</code> or
-<code>clean()</code> on them is not awaited. Keep those methods sync on a formset's form.</p>
+<code>clean()</code> on them raises <code>RuntimeError</code>. Keep those methods sync on a formset's form.</p>
 <p>A Django formset (<code>modelformset_factory</code>) with a <code>FormworkModelForm</code> gets no
 exemption: with the setting on, its <code>is_valid()</code> raises <code>RuntimeError</code>. Build it
 with <code>formwork_modelformset_factory</code> instead.</p>

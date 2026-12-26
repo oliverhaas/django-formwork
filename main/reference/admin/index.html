@@ -1797,8 +1797,9 @@ backend.</p>
 <p>Run <code>manage.py migrate</code> after you add the app.</p>
 <p><code>manage.py check</code> reports a missing app or middleware, and checks every registered
 <code>ModelAdmin</code> for the mistakes Django's admin checks catch, under the same numbers:
-<code>formwork_admin.E108</code> for an unknown <code>list_display</code> entry, <code>formwork_admin.E116</code> for a
-broken <code>list_filter</code> entry, and so on.</p>
+<code>formwork_admin.E108</code> for an unknown <code>list_display</code> entry, <code>formwork_admin.E035</code> for one in
+<code>readonly_fields</code>, and so on. Mistakes in <code>list_filter</code> all have the number
+<code>formwork_admin.E116</code>.</p>
 <h3 id="3-urls">3. URLs<a class="headerlink" href="#3-urls" title="Permanent link">&para;</a></h3>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django.urls</span><span class="w"> </span><span class="kn">import</span> <span class="n">include</span><span class="p">,</span> <span class="n">path</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
@@ -1811,8 +1812,9 @@ broken <code>list_filter</code> entry, and so on.</p>
 </span></code></pre></div>
 <p><code>django_formwork.urls</code> serves the relation search of the dropdowns. The site's URL
 names match Django's, so <code>reverse("admin:helpdesk_ticket_change", args=[ticket.pk])</code> works as
-before. To run Django's admin next to this one, give one of the two sites another
-<code>name</code>, since both use the <code>admin</code> namespace by default.</p>
+before. To run Django's admin next to this one, give either site another <code>name</code>, since
+both are named <code>admin</code> by default. <code>reverse("admin:...")</code> without a <code>current_app</code> then
+goes to the site that kept the name.</p>
 <h3 id="4-css">4. CSS<a class="headerlink" href="#4-css" title="Permanent link">&para;</a></h3>
 <p>Import <code>admin.css</code> after <code>formwork.css</code> in your Tailwind entry and build it as in
 <a href="../../getting-started/installation/#4-build-the-css">Installation</a>:</p>
@@ -1835,7 +1837,8 @@ classes. Then point the site at the built file:</p>
 </span></code></pre></div>
 <p>Rebuild the CSS after each upgrade of django-formwork, as newer templates can use classes
 the old build lacks. <code>admin.css</code> marks the build with its version, and the system check
-<code>formwork_admin.W501</code> warns while a site's stylesheets carry another one.</p>
+<code>formwork_admin.W501</code> warns while a site's stylesheets carry another one. <code>W505</code> names a
+stylesheet that is not built yet.</p>
 <p>The navigation and the actions use Lucide icons, so run <code>manage.py formwork install</code>
 once, as for the widgets.</p>
 <p>The admin sets its text in IBM Plex Sans, which ships with django-formwork under the SIL
@@ -1848,8 +1851,8 @@ width, so the numbers in a column line up. To use another face, set
 </span></code></pre></div>
 <h3 id="5-scripts">5. Scripts<a class="headerlink" href="#5-scripts" title="Permanent link">&para;</a></h3>
 <p>The site loads htmx 4, its Alpine bridge, its preload extension and Alpine.js from a
-CDN. <code>FORMWORK_LOCAL_SCRIPTS = True</code> loads the same builds from formwork's static
-files instead. To load other builds, override <code>scripts</code> (htmx and its extensions) and
+CDN, each with an <code>integrity</code> hash. <code>FORMWORK_LOCAL_SCRIPTS = True</code> loads the same builds
+from formwork's static files instead. To load other builds, override <code>scripts</code> (htmx and its extensions) and
 <code>alpine_script</code> on your site class.</p>
 <h2 id="the-site">The site<a class="headerlink" href="#the-site" title="Permanent link">&para;</a></h2>
 <p><code>django_formwork.admin.site</code> is the default site. <code>FORMWORK_ADMIN_SITE</code> names its class,
@@ -2206,9 +2209,13 @@ An entry can be:</p>
   <code>empty_value_display</code> when empty rows exist), dates a range picker.
   Its calendar has the ranges of Django's date filter: Today, Past 7 days, This month
   and This year. A nullable date adds No date and Has date.</li>
-<li>a <code>SimpleListFilter</code> subclass, as in Django.</li>
+<li>a <code>SimpleListFilter</code> subclass, as in Django. When its <code>value()</code> returns a default for a
+  URL without the parameter, the filter shows that option and has no All.</li>
 <li>a tuple such as <code>("field", admin.EmptyFieldListFilter)</code> or
-  <code>("category", admin.RelatedOnlyFieldListFilter)</code>.</li>
+  <code>("category", admin.RelatedOnlyFieldListFilter)</code>. A <code>FieldListFilter</code> class of your own
+  gives the options with its <code>choices()</code> and the rows with its <code>queryset()</code>. Its
+  <code>template</code> is not used, and its options show no counts. <code>FieldListFilter.register()</code>
+  works as in Django.</li>
 <li>a <code>django_filters.Filter</code> with its <code>field_name</code> set, for any lookup django-filter
   supports. A <code>django_filters.RangeFilter</code> shows a min and a max input in one field,
   which post <code>field__gte</code> and <code>field__lte</code>.</li>
@@ -2234,9 +2241,10 @@ It is dimmed while no filter has a value, and the menu shows on every list with 
 the add button shows only its plus icon. A window too narrow for two filters next to the
 search box, such as a phone's, gives the filters a row of their own under it. A list
 without <code>list_filter</code> shows only its search box, Export and the add button.</p>
-<p>The search box filters the same way, through <code>get_search_results()</code>, so <code>^</code>, <code>=</code> and <code>@</code>
-prefixes in <code>search_fields</code> work as in Django. A filter on a many-to-many relation picks
-one row, as Django's related filter does.</p>
+<p>The search box filters through <code>get_search_results()</code>, so <code>^</code>, <code>=</code> and <code>@</code> prefixes in
+<code>search_fields</code> work as in Django. The method gets the rows in the order of the list, so
+an <code>order_by()</code> in it ranks the matches. A filter on a many-to-many relation picks one
+row, as Django's related filter does.</p>
 <p>The list updates as the user types or picks, and the URL keeps every filter, the
 search, the sort and the page. A list that the search or the filters leave empty says
 which of them matched nothing and offers Clear search and Clear all filters, each of
@@ -2278,7 +2286,8 @@ both admins:</p>
 </tbody>
 </table>
 <p>A date filter also reads <code>__lte</code> and the <code>__year</code>, <code>__month</code> and <code>__day</code> of
-<code>date_hierarchy</code>. A parameter that no filter reads narrows the list as in Django, such as
+<code>date_hierarchy</code>. A link with a time, such as <code>created__gte=2026-01-01T12:00</code>, filters by
+that time while the control shows the day. A parameter that no filter reads narrows the list as in Django, such as
 <code>?name__startswith=A</code>, and stays while the filters change. <code>lookup_allowed()</code> refuses a
 lookup through a relation that <code>list_filter</code> does not name, and any lookup on a user
 model's password hash, with a 400 response. A lookup that the list cannot apply returns
@@ -2352,7 +2361,7 @@ stays enabled.</p>
 <p>A failed save counts the errors above the rows. A cell's error shows in a tooltip under
 the cell while the pointer is over the cell or the focus is in it, so the rows keep their
 height. The first cell with an error takes the focus, and Escape closes the tooltip. An
-error of a whole row, from the form's <code>clean()</code>, shows on a line above the row, as in
+error of a whole row, from the row form's <code>clean()</code>, shows on a line above the row, as in
 Django's admin. A screen reader reads a cell's help text and error with its control.</p>
 <p>The list asks <code>has_change_permission(request, obj)</code> for each row. A row the user cannot
 change shows its values as text in every column. A save skips two kinds of row: one the
@@ -2365,9 +2374,21 @@ post with new rows gets a 400, as in Django's admin.</p>
 longer valid, such as a relation to an archived row, shows that value with an error that
 names it, and the row does not save until the user picks another value or clears an
 optional one. To keep such values, set <code>unchanged_cells = "trust"</code> on the <code>Meta</code> of the
-<code>form</code> of the <code>ModelAdmin</code> or of a tabular inline, or <code>FORMWORK_UNCHANGED_CELLS = "trust"</code>
-in the settings for the whole project
+rows' form, or <code>FORMWORK_UNCHANGED_CELLS = "trust"</code> in the settings for the whole project
 (see <a href="../formsets/#unchanged-cells">Unchanged cells</a>).</p>
+<p>The rows don't use the <code>form</code> of the <code>ModelAdmin</code>, as in Django's admin: its code can count
+on fields that a row does not have. <code>get_changelist_form()</code> gives them a form of their own:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">EventRowForm</span><span class="p">(</span><span class="n">FormworkModelForm</span><span class="p">):</span>
+</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>    <span class="k">class</span><span class="w"> </span><span class="nc">Meta</span><span class="p">:</span>
+</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>        <span class="n">unchanged_cells</span> <span class="o">=</span> <span class="s2">"trust"</span>
+</span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>
+</span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>
+</span><span id="__span-17-6"><a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="k">class</span><span class="w"> </span><span class="nc">EventAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
+</span><span id="__span-17-7"><a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a>    <span class="n">list_editable</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"capacity"</span><span class="p">]</span>
+</span><span id="__span-17-8"><a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a>
+</span><span id="__span-17-9"><a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">get_changelist_form</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+</span><span id="__span-17-10"><a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a>        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">get_changelist_form</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">form</span><span class="o">=</span><span class="n">EventRowForm</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+</span></code></pre></div>
 <p>While cells have unsaved changes:</p>
 <ul>
 <li>the actions wait, and their buttons are disabled until the changes are saved.</li>
@@ -2396,16 +2417,16 @@ table. The dialog loads from the
 above the search row and <code>list_bottom</code> under the list. Each is a method of the admin
 that gets the request and the rows that the filters and the search let through, unsorted,
 and returns the HTML. A count or a sum over those rows matches the list.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django.db.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Count</span><span class="p">,</span> <span class="n">Q</span>
-</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django.template.loader</span><span class="w"> </span><span class="kn">import</span> <span class="n">render_to_string</span>
-</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>
-</span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>
-</span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Ticket</span><span class="p">)</span>
-</span><span id="__span-17-6"><a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="k">class</span><span class="w"> </span><span class="nc">TicketAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
-</span><span id="__span-17-7"><a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a>    <span class="nd">@admin</span><span class="o">.</span><span class="n">slot</span><span class="p">(</span><span class="n">lazy</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">skeleton</span><span class="o">=</span><span class="s2">"tickets/stats_skeleton.html"</span><span class="p">)</span>
-</span><span id="__span-17-8"><a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">list_top</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">queryset</span><span class="p">):</span>
-</span><span id="__span-17-9"><a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a>        <span class="n">stats</span> <span class="o">=</span> <span class="n">queryset</span><span class="o">.</span><span class="n">aggregate</span><span class="p">(</span><span class="nb">open</span><span class="o">=</span><span class="n">Count</span><span class="p">(</span><span class="s2">"pk"</span><span class="p">,</span> <span class="nb">filter</span><span class="o">=</span><span class="n">Q</span><span class="p">(</span><span class="n">status</span><span class="o">=</span><span class="s2">"open"</span><span class="p">)),</span> <span class="n">total</span><span class="o">=</span><span class="n">Count</span><span class="p">(</span><span class="s2">"pk"</span><span class="p">))</span>
-</span><span id="__span-17-10"><a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a>        <span class="k">return</span> <span class="n">render_to_string</span><span class="p">(</span><span class="s2">"tickets/stats.html"</span><span class="p">,</span> <span class="n">stats</span><span class="p">,</span> <span class="n">request</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django.db.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Count</span><span class="p">,</span> <span class="n">Q</span>
+</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django.template.loader</span><span class="w"> </span><span class="kn">import</span> <span class="n">render_to_string</span>
+</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>
+</span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>
+</span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Ticket</span><span class="p">)</span>
+</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="k">class</span><span class="w"> </span><span class="nc">TicketAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
+</span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a>    <span class="nd">@admin</span><span class="o">.</span><span class="n">slot</span><span class="p">(</span><span class="n">lazy</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">skeleton</span><span class="o">=</span><span class="s2">"tickets/stats_skeleton.html"</span><span class="p">)</span>
+</span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">list_top</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">queryset</span><span class="p">):</span>
+</span><span id="__span-18-9"><a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a>        <span class="n">stats</span> <span class="o">=</span> <span class="n">queryset</span><span class="o">.</span><span class="n">aggregate</span><span class="p">(</span><span class="nb">open</span><span class="o">=</span><span class="n">Count</span><span class="p">(</span><span class="s2">"pk"</span><span class="p">,</span> <span class="nb">filter</span><span class="o">=</span><span class="n">Q</span><span class="p">(</span><span class="n">status</span><span class="o">=</span><span class="s2">"open"</span><span class="p">)),</span> <span class="n">total</span><span class="o">=</span><span class="n">Count</span><span class="p">(</span><span class="s2">"pk"</span><span class="p">))</span>
+</span><span id="__span-18-10"><a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a>        <span class="k">return</span> <span class="n">render_to_string</span><span class="p">(</span><span class="s2">"tickets/stats.html"</span><span class="p">,</span> <span class="n">stats</span><span class="p">,</span> <span class="n">request</span><span class="p">)</span>
 </span></code></pre></div>
 <p>Without <code>@admin.slot</code>, the method runs while the list page renders. With <code>lazy=True</code>,
 the page shows the skeleton in the slot's place and loads the HTML from the slot's own
@@ -2427,14 +2448,14 @@ user logs out. A hidden slot does not run with the list page, with or without
 <code>lazy=True</code>. It loads from the slot URL when the user shows it.</p>
 <p>The change page has the same two slots: <code>change_top</code> between the title and the fields
 and <code>change_bottom</code> under the save bar. Each method gets the request and the object.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Ticket</span><span class="p">)</span>
-</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">TicketAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
-</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">change_top</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
-</span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>        <span class="k">return</span> <span class="n">render_to_string</span><span class="p">(</span><span class="s2">"tickets/progress.html"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"ticket"</span><span class="p">:</span> <span class="n">obj</span><span class="p">},</span> <span class="n">request</span><span class="p">)</span>
-</span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>
-</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>    <span class="nd">@admin</span><span class="o">.</span><span class="n">slot</span><span class="p">(</span><span class="n">lazy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">change_bottom</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
-</span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a>        <span class="k">return</span> <span class="n">render_to_string</span><span class="p">(</span><span class="s2">"tickets/replies_chart.html"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"replies"</span><span class="p">:</span> <span class="n">replies_by_day</span><span class="p">(</span><span class="n">obj</span><span class="p">)},</span> <span class="n">request</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Ticket</span><span class="p">)</span>
+</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">TicketAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
+</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">change_top</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
+</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>        <span class="k">return</span> <span class="n">render_to_string</span><span class="p">(</span><span class="s2">"tickets/progress.html"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"ticket"</span><span class="p">:</span> <span class="n">obj</span><span class="p">},</span> <span class="n">request</span><span class="p">)</span>
+</span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a>
+</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a>    <span class="nd">@admin</span><span class="o">.</span><span class="n">slot</span><span class="p">(</span><span class="n">lazy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">change_bottom</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
+</span><span id="__span-19-8"><a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a>        <span class="k">return</span> <span class="n">render_to_string</span><span class="p">(</span><span class="s2">"tickets/replies_chart.html"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"replies"</span><span class="p">:</span> <span class="n">replies_by_day</span><span class="p">(</span><span class="n">obj</span><span class="p">)},</span> <span class="n">request</span><span class="p">)</span>
 </span></code></pre></div>
 <p>The add page and the change page in a dialog show no slots. A lazy change slot loads
 from <code>slots/top/</code> or <code>slots/bottom/</code> under the object's URL, which needs the view
@@ -2449,12 +2470,12 @@ template or <code>format_html()</code>.</p>
 <p><code>row_details</code> gives each row of the list HTML that opens under it, such as the latest
 replies to a ticket. The method gets the request and the row's object. A click on the
 row's chevron, or anywhere on the row outside its links and inputs, opens it.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Ticket</span><span class="p">)</span>
-</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">TicketAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
-</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>    <span class="nd">@admin</span><span class="o">.</span><span class="n">slot</span><span class="p">(</span><span class="n">lazy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">row_details</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
-</span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a>        <span class="n">replies</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">replies</span><span class="o">.</span><span class="n">order_by</span><span class="p">(</span><span class="s2">"-created_at"</span><span class="p">)[:</span><span class="mi">3</span><span class="p">]</span>
-</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a>        <span class="k">return</span> <span class="n">render_to_string</span><span class="p">(</span><span class="s2">"tickets/row_details.html"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"ticket"</span><span class="p">:</span> <span class="n">obj</span><span class="p">,</span> <span class="s2">"replies"</span><span class="p">:</span> <span class="n">replies</span><span class="p">},</span> <span class="n">request</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Ticket</span><span class="p">)</span>
+</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">TicketAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
+</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>    <span class="nd">@admin</span><span class="o">.</span><span class="n">slot</span><span class="p">(</span><span class="n">lazy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">row_details</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
+</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a>        <span class="n">replies</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">replies</span><span class="o">.</span><span class="n">order_by</span><span class="p">(</span><span class="s2">"-created_at"</span><span class="p">)[:</span><span class="mi">3</span><span class="p">]</span>
+</span><span id="__span-20-6"><a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a>        <span class="k">return</span> <span class="n">render_to_string</span><span class="p">(</span><span class="s2">"tickets/row_details.html"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"ticket"</span><span class="p">:</span> <span class="n">obj</span><span class="p">,</span> <span class="s2">"replies"</span><span class="p">:</span> <span class="n">replies</span><span class="p">},</span> <span class="n">request</span><span class="p">)</span>
 </span></code></pre></div>
 <p>Without <code>@admin.slot</code>, the method runs for every row while the list renders, and a row
 whose method returns an empty string has no chevron. With <code>lazy=True</code>, every row has a
@@ -2505,13 +2526,13 @@ Shift-click selects a range. <code>@admin.action</code> takes these arguments on
 </tr>
 </tbody>
 </table>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">action</span><span class="p">(</span>
-</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">"Archive selected tickets"</span><span class="p">,</span>
-</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>    <span class="n">icon</span><span class="o">=</span><span class="s2">"archive"</span><span class="p">,</span>
-</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a>    <span class="n">danger</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a>    <span class="n">confirm</span><span class="o">=</span><span class="s2">"Archive </span><span class="si">%(count)s</span><span class="s2"> </span><span class="si">%(name)s</span><span class="s2">?"</span><span class="p">,</span>
-</span><span id="__span-20-6"><a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="p">)</span>
-</span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="k">def</span><span class="w"> </span><span class="nf">archive</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">queryset</span><span class="p">):</span> <span class="o">...</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">action</span><span class="p">(</span>
+</span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">"Archive selected tickets"</span><span class="p">,</span>
+</span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>    <span class="n">icon</span><span class="o">=</span><span class="s2">"archive"</span><span class="p">,</span>
+</span><span id="__span-21-4"><a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a>    <span class="n">danger</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-21-5"><a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a>    <span class="n">confirm</span><span class="o">=</span><span class="s2">"Archive </span><span class="si">%(count)s</span><span class="s2"> </span><span class="si">%(name)s</span><span class="s2">?"</span><span class="p">,</span>
+</span><span id="__span-21-6"><a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="p">)</span>
+</span><span id="__span-21-7"><a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="k">def</span><span class="w"> </span><span class="nf">archive</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">queryset</span><span class="p">):</span> <span class="o">...</span>
 </span></code></pre></div>
 <p>The page of an action with <code>confirm</code> or <code>form</code> names the selected rows and offers the
 action and Cancel. A question can use the model's names as Django's descriptions do
@@ -2519,14 +2540,14 @@ action and Cancel. A question can use the model's names as Django's descriptions
 the count. With <code>form</code>, the action gets the bound, valid form as <code>form</code>. An invalid form
 renders the page again with its errors. The form's fields post with the prefix
 <code>action-</code>, so they never clash with the list's own fields.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">PostponeForm</span><span class="p">(</span><span class="n">FormworkForm</span><span class="p">):</span>
-</span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>    <span class="n">days</span> <span class="o">=</span> <span class="n">forms</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">(</span><span class="n">min_value</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">max_value</span><span class="o">=</span><span class="mi">365</span><span class="p">,</span> <span class="n">initial</span><span class="o">=</span><span class="mi">7</span><span class="p">)</span>
-</span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>
-</span><span id="__span-21-4"><a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a>
-</span><span id="__span-21-5"><a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">action</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="s2">"Postpone selected events"</span><span class="p">,</span> <span class="n">icon</span><span class="o">=</span><span class="s2">"calendar-clock"</span><span class="p">,</span> <span class="n">form</span><span class="o">=</span><span class="n">PostponeForm</span><span class="p">)</span>
-</span><span id="__span-21-6"><a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="k">def</span><span class="w"> </span><span class="nf">postpone</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">queryset</span><span class="p">,</span> <span class="n">form</span><span class="p">):</span>
-</span><span id="__span-21-7"><a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a>    <span class="n">delta</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="n">form</span><span class="o">.</span><span class="n">cleaned_data</span><span class="p">[</span><span class="s2">"days"</span><span class="p">])</span>
-</span><span id="__span-21-8"><a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a>    <span class="n">queryset</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">starts_at</span><span class="o">=</span><span class="n">F</span><span class="p">(</span><span class="s2">"starts_at"</span><span class="p">)</span> <span class="o">+</span> <span class="n">delta</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">PostponeForm</span><span class="p">(</span><span class="n">FormworkForm</span><span class="p">):</span>
+</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>    <span class="n">days</span> <span class="o">=</span> <span class="n">forms</span><span class="o">.</span><span class="n">IntegerField</span><span class="p">(</span><span class="n">min_value</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">max_value</span><span class="o">=</span><span class="mi">365</span><span class="p">,</span> <span class="n">initial</span><span class="o">=</span><span class="mi">7</span><span class="p">)</span>
+</span><span id="__span-22-3"><a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>
+</span><span id="__span-22-4"><a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a>
+</span><span id="__span-22-5"><a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">action</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="s2">"Postpone selected events"</span><span class="p">,</span> <span class="n">icon</span><span class="o">=</span><span class="s2">"calendar-clock"</span><span class="p">,</span> <span class="n">form</span><span class="o">=</span><span class="n">PostponeForm</span><span class="p">)</span>
+</span><span id="__span-22-6"><a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a><span class="k">def</span><span class="w"> </span><span class="nf">postpone</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">queryset</span><span class="p">,</span> <span class="n">form</span><span class="p">):</span>
+</span><span id="__span-22-7"><a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a>    <span class="n">delta</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="n">form</span><span class="o">.</span><span class="n">cleaned_data</span><span class="p">[</span><span class="s2">"days"</span><span class="p">])</span>
+</span><span id="__span-22-8"><a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a>    <span class="n">queryset</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">starts_at</span><span class="o">=</span><span class="n">F</span><span class="p">(</span><span class="s2">"starts_at"</span><span class="p">)</span> <span class="o">+</span> <span class="n">delta</span><span class="p">)</span>
 </span></code></pre></div>
 <p>Override <code>action_confirmation_template</code> on the admin, or
 <code>formwork_admin/action_confirmation.html</code> per app or model, to change the page. The
@@ -2535,15 +2556,15 @@ its own page, which lists the related objects that the delete removes.</p>
 <p>The other arguments are Django 6.1's. <code>location</code>
 puts an action in the list, on the change form or both, and the list labels it with
 <code>description_plural</code> when given:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork.admin</span><span class="w"> </span><span class="kn">import</span> <span class="n">ActionLocation</span>
-</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>
-</span><span id="__span-22-3"><a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>
-</span><span id="__span-22-4"><a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">action</span><span class="p">(</span>
-</span><span id="__span-22-5"><a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">"Close this ticket"</span><span class="p">,</span>
-</span><span id="__span-22-6"><a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a>    <span class="n">description_plural</span><span class="o">=</span><span class="s2">"Close selected tickets"</span><span class="p">,</span>
-</span><span id="__span-22-7"><a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a>    <span class="n">location</span><span class="o">=</span><span class="p">[</span><span class="n">ActionLocation</span><span class="o">.</span><span class="n">CHANGE_LIST</span><span class="p">,</span> <span class="n">ActionLocation</span><span class="o">.</span><span class="n">CHANGE_FORM</span><span class="p">],</span>
-</span><span id="__span-22-8"><a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a><span class="p">)</span>
-</span><span id="__span-22-9"><a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a><span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">queryset</span><span class="p">):</span> <span class="o">...</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork.admin</span><span class="w"> </span><span class="kn">import</span> <span class="n">ActionLocation</span>
+</span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>
+</span><span id="__span-23-3"><a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>
+</span><span id="__span-23-4"><a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">action</span><span class="p">(</span>
+</span><span id="__span-23-5"><a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">"Close this ticket"</span><span class="p">,</span>
+</span><span id="__span-23-6"><a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a>    <span class="n">description_plural</span><span class="o">=</span><span class="s2">"Close selected tickets"</span><span class="p">,</span>
+</span><span id="__span-23-7"><a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a>    <span class="n">location</span><span class="o">=</span><span class="p">[</span><span class="n">ActionLocation</span><span class="o">.</span><span class="n">CHANGE_LIST</span><span class="p">,</span> <span class="n">ActionLocation</span><span class="o">.</span><span class="n">CHANGE_FORM</span><span class="p">],</span>
+</span><span id="__span-23-8"><a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a><span class="p">)</span>
+</span><span id="__span-23-9"><a id="__codelineno-23-9" name="__codelineno-23-9" href="#__codelineno-23-9"></a><span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">queryset</span><span class="p">):</span> <span class="o">...</span>
 </span></code></pre></div>
 <p>The change form lists its actions in an Actions menu next to its title. An action there
 runs on the saved row: the page reloads with the action's message, or shows the response
@@ -2575,7 +2596,9 @@ save keeps the rows of the other pages, and Save and continue editing comes back
 same page. The blank rows of <code>extra</code> and <code>min_num</code> go on the last page, and <code>max_num</code>
 counts the saved rows of all pages. A collapsed inline starts open at a page that the
 URL names. Save as new copies only the rows of the page on screen. With
-<code>per_page = None</code>, the inline shows all its rows, as Django's does.</p>
+<code>per_page = None</code>, the inline shows all its rows, as Django's does. So does an inline whose
+<code>formset</code> has a <code>clean()</code> of its own, as that can add up all rows. When its <code>clean()</code> does
+not need the other pages, set <code>per_page</code> on the inline to page it.</p>
 <p>The saved rows of a <code>TabularInline</code> render their selects, combo boxes and date pickers as
 stubs that load the full widget on use, as the rows of the list do. See
 <a href="#widgets-that-load-on-use">Widgets that load on use</a>.</p>
@@ -2588,10 +2611,10 @@ the error names the class to import instead.</p>
 <p>The Export menu in the search row, before the add button, writes the list as a CSV, Excel or JSON file. The
 file holds every row that the filters and the search let through, in the list's sort
 order, not only the current page.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Ticket</span><span class="p">)</span>
-</span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">TicketAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
-</span><span id="__span-23-3"><a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>    <span class="n">export_fields</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"subject"</span><span class="p">,</span> <span class="s2">"requester__email"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="s2">"opened_at"</span><span class="p">,</span> <span class="s2">"age"</span><span class="p">]</span>
-</span><span id="__span-23-4"><a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a>    <span class="n">export_formats</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"csv"</span><span class="p">,</span> <span class="s2">"xlsx"</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Ticket</span><span class="p">)</span>
+</span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">TicketAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
+</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a>    <span class="n">export_fields</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"subject"</span><span class="p">,</span> <span class="s2">"requester__email"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="s2">"opened_at"</span><span class="p">,</span> <span class="s2">"age"</span><span class="p">]</span>
+</span><span id="__span-24-4"><a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a>    <span class="n">export_formats</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"csv"</span><span class="p">,</span> <span class="s2">"xlsx"</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -2625,11 +2648,16 @@ and decimals as text, as <code>DjangoJSONEncoder</code> does. A JSON field stays
 and becomes JSON text in CSV and Excel. Excel shows
 a datetime in the site's time zone, since Excel has no time zones. The CSV file starts
 with a byte order mark, so Excel reads it as UTF-8.</p>
+<p>Excel exports keep text as text. CSV preserves the original data for re-import, so a
+spreadsheet can run a value starting with <code>=</code> as a formula. Import untrusted CSV
+columns as text in your spreadsheet.</p>
 <p>Without <code>export_fields</code>, the export of a user model leaves out the <code>password</code> field, in
 <code>UserAdmin</code> and in a plain <code>ModelAdmin</code>, because everyone who can view the list can
 export it. To export the hashes, name <code>password</code> in <code>export_fields</code> or return it from
 <code>get_export_fields()</code>.</p>
-<p>Excel files need openpyxl. Without it, the menu leaves Excel out.</p>
+<p>Excel files need openpyxl. Without it, the menu leaves Excel out. If text exceeds
+32,767 characters or contains a control character Excel cannot store, the export
+reports the row and column. Use CSV or JSON to keep the value.</p>
 <p>Whoever can see the list can export it. <code>has_export_permission()</code> changes that, and
 <code>get_export_fields()</code>, <code>get_export_queryset()</code> and <code>get_export_formats()</code> take the
 request like the other <code>get_*()</code> hooks. A new format subclasses <code>formats.FileFormat</code>,
@@ -2638,38 +2666,42 @@ implements <code>write()</code> and <code>read()</code>, and goes into <code>for
 <p>Above <code>export_background_threshold</code>, the admin saves an <code>ExportJob</code> and queues it on
 Django's task framework after the request's transaction commits. The list then shows a
 message with a link to the Exports page. That page is in the account menu. It lists the
-user's last 50 exports and refreshes while one still runs. The file goes to the default
-storage under <code>formwork_admin/exports/</code>, and only the user who started the export can
-download it.</p>
-<p>The job runs as that user with the list's filters, search and sort, so a
+user's last 50 exports and refreshes while one still runs. Only the user who started an
+export can download it through the admin. Files have random paths under
+<code>formwork_admin/exports/</code>. Define <code>formwork_exports</code> in Django's <code>STORAGES</code> to use
+private storage. Otherwise the admin uses the default storage. If it serves public
+media, anyone with the file URL can read it. Move or delete existing files before
+switching storage. Their paths stay the same.</p>
+<p>The worker checks access to the site, export permission and the available formats
+again. The job runs as that user with the list's filters, search and sort, so a
 <code>get_queryset()</code> that limits the rows per user limits the file too.</p>
 <p>Django's default task backend, <code>ImmediateBackend</code>, runs the job inside the request, so
 the file is ready when the list loads again. For a real background run, set <code>TASKS</code> to
 a backend with a worker. To use another queue, override <code>enqueue_export()</code> on your site:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">celery</span><span class="w"> </span><span class="kn">import</span> <span class="n">shared_task</span>
-</span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>
-</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork.admin</span><span class="w"> </span><span class="kn">import</span> <span class="n">AdminSite</span>
-</span><span id="__span-24-4"><a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork.admin.exports</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_export_job</span>
-</span><span id="__span-24-5"><a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a>
-</span><span id="__span-24-6"><a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a>
-</span><span id="__span-24-7"><a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a><span class="nd">@shared_task</span>
-</span><span id="__span-24-8"><a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a><span class="k">def</span><span class="w"> </span><span class="nf">run_admin_export</span><span class="p">(</span><span class="n">job_id</span><span class="p">):</span>
-</span><span id="__span-24-9"><a id="__codelineno-24-9" name="__codelineno-24-9" href="#__codelineno-24-9"></a>    <span class="n">run_export_job</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span>
-</span><span id="__span-24-10"><a id="__codelineno-24-10" name="__codelineno-24-10" href="#__codelineno-24-10"></a>
-</span><span id="__span-24-11"><a id="__codelineno-24-11" name="__codelineno-24-11" href="#__codelineno-24-11"></a>
-</span><span id="__span-24-12"><a id="__codelineno-24-12" name="__codelineno-24-12" href="#__codelineno-24-12"></a><span class="k">class</span><span class="w"> </span><span class="nc">MyAdminSite</span><span class="p">(</span><span class="n">AdminSite</span><span class="p">):</span>
-</span><span id="__span-24-13"><a id="__codelineno-24-13" name="__codelineno-24-13" href="#__codelineno-24-13"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">enqueue_export</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">):</span>
-</span><span id="__span-24-14"><a id="__codelineno-24-14" name="__codelineno-24-14" href="#__codelineno-24-14"></a>        <span class="n">run_admin_export</span><span class="o">.</span><span class="n">delay</span><span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">pk</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">celery</span><span class="w"> </span><span class="kn">import</span> <span class="n">shared_task</span>
+</span><span id="__span-25-2"><a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>
+</span><span id="__span-25-3"><a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork.admin</span><span class="w"> </span><span class="kn">import</span> <span class="n">AdminSite</span>
+</span><span id="__span-25-4"><a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork.admin.exports</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_export_job</span>
+</span><span id="__span-25-5"><a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a>
+</span><span id="__span-25-6"><a id="__codelineno-25-6" name="__codelineno-25-6" href="#__codelineno-25-6"></a>
+</span><span id="__span-25-7"><a id="__codelineno-25-7" name="__codelineno-25-7" href="#__codelineno-25-7"></a><span class="nd">@shared_task</span>
+</span><span id="__span-25-8"><a id="__codelineno-25-8" name="__codelineno-25-8" href="#__codelineno-25-8"></a><span class="k">def</span><span class="w"> </span><span class="nf">run_admin_export</span><span class="p">(</span><span class="n">job_id</span><span class="p">):</span>
+</span><span id="__span-25-9"><a id="__codelineno-25-9" name="__codelineno-25-9" href="#__codelineno-25-9"></a>    <span class="n">run_export_job</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span>
+</span><span id="__span-25-10"><a id="__codelineno-25-10" name="__codelineno-25-10" href="#__codelineno-25-10"></a>
+</span><span id="__span-25-11"><a id="__codelineno-25-11" name="__codelineno-25-11" href="#__codelineno-25-11"></a>
+</span><span id="__span-25-12"><a id="__codelineno-25-12" name="__codelineno-25-12" href="#__codelineno-25-12"></a><span class="k">class</span><span class="w"> </span><span class="nc">MyAdminSite</span><span class="p">(</span><span class="n">AdminSite</span><span class="p">):</span>
+</span><span id="__span-25-13"><a id="__codelineno-25-13" name="__codelineno-25-13" href="#__codelineno-25-13"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">enqueue_export</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">):</span>
+</span><span id="__span-25-14"><a id="__codelineno-25-14" name="__codelineno-25-14" href="#__codelineno-25-14"></a>        <span class="n">run_admin_export</span><span class="o">.</span><span class="n">delay</span><span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">pk</span><span class="p">)</span>
 </span></code></pre></div>
-<p>The admin does not delete old exports. <code>ExportJob.delete()</code> deletes the row and its
-file.</p>
+<p>Starting a background export deletes jobs that finished more than seven days ago.
+Deleting jobs, including through a queryset, removes their files after commit.</p>
 <h3 id="import">Import<a class="headerlink" href="#import" title="Permanent link">&para;</a></h3>
 <p>Import is off by default. <code>import_formats</code> turns it on and adds an Import button next
 to the list's title:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Contact</span><span class="p">)</span>
-</span><span id="__span-25-2"><a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">ContactAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
-</span><span id="__span-25-3"><a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a>    <span class="n">import_formats</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"csv"</span><span class="p">,</span> <span class="s2">"xlsx"</span><span class="p">)</span>
-</span><span id="__span-25-4"><a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a>    <span class="n">import_id_fields</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"email"</span><span class="p">]</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Contact</span><span class="p">)</span>
+</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">ContactAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
+</span><span id="__span-26-3"><a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a>    <span class="n">import_formats</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"csv"</span><span class="p">,</span> <span class="s2">"xlsx"</span><span class="p">)</span>
+</span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a>    <span class="n">import_id_fields</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"email"</span><span class="p">]</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -2709,14 +2741,17 @@ Import button stays off: fix the file and check it again.</p>
 <li>A header matches a field by its name or its label, in any case. Other columns are
   listed as ignored, so a file exported from the list imports as it is.</li>
 <li>A row whose <code>import_id_fields</code> match a record changes that record. A row without a
-  match, or with an empty key, adds a new one. Two rows for the same record are an
-  error.</li>
+  match, or with an empty key, adds a new one. Two rows for the same record or a
+  key that matches several records are errors. An import cannot set a field that
+  <code>get_exclude(request, obj)</code> hides on the record.</li>
 <li>A foreign key column holds the primary key, as the export writes it. A header such as
   <code>category__name</code> finds the record by that field instead. A many-to-many column holds
   the keys separated by commas, and <code>tags__slug</code> works the same way. A value that
   matches no record or several records is an error.</li>
 <li>A choice column takes the stored value or the label. A boolean column takes <code>true</code>
-  and <code>false</code> or <code>yes</code> and <code>no</code>.</li>
+  and <code>false</code>, <code>1</code> and <code>0</code>, or <code>yes</code> and <code>no</code>, in English or as your project translates
+  them. A German Excel writes <code>WAHR</code> and <code>FALSCH</code>, so translate <code>true</code> and <code>false</code> to
+  <code>wahr</code> and <code>falsch</code> to import its CSV files. Any other word is an error.</li>
 <li>A column the file leaves out keeps the record's value on a changed row and gets the
   field's default on a new row. Records the file does not mention stay as they are. An
   import never deletes.</li>
@@ -2730,9 +2765,11 @@ override that sets an owner still runs. Each saved row gets a history entry with
 values before and after.</p>
 <p>The formats:</p>
 <ul>
-<li>CSV in UTF-8, with or without a byte order mark, or in Windows-1252. The delimiter is
-  a comma, a semicolon or a tab, whichever the header row has most of. In a file with
-  semicolons, a number can use a decimal comma, as a German Excel saves it.</li>
+<li>CSV in UTF-8, with or without a byte order mark, or in Windows-1252. A UTF-8 file
+  with a few damaged bytes is an error. The delimiter is a comma, a semicolon or a
+  tab, whichever the header row has most of. In a file with semicolons, a number can
+  use a decimal comma, as a German Excel saves it. A row with more cells than the
+  header is an error; the cells missing at the end of a shorter row are empty.</li>
 <li>Excel reads the first sheet. It needs openpyxl.</li>
 <li>JSON reads a list of objects.</li>
 </ul>
@@ -2767,30 +2804,30 @@ as <code>django.contrib.auth.admin</code> does on Django's own site. They work a
 </ul>
 <p>When <code>AUTH_USER_MODEL</code> names another model, only <code>Group</code> is registered. For a model that
 extends <code>AbstractUser</code>, subclass <code>UserAdmin</code>:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork</span><span class="w"> </span><span class="kn">import</span> <span class="n">admin</span>
-</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork.admin.auth</span><span class="w"> </span><span class="kn">import</span> <span class="n">UserAdmin</span>
-</span><span id="__span-26-3"><a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a>
-</span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Account</span>
-</span><span id="__span-26-5"><a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a>
-</span><span id="__span-26-6"><a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a>
-</span><span id="__span-26-7"><a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Account</span><span class="p">)</span>
-</span><span id="__span-26-8"><a id="__codelineno-26-8" name="__codelineno-26-8" href="#__codelineno-26-8"></a><span class="k">class</span><span class="w"> </span><span class="nc">AccountAdmin</span><span class="p">(</span><span class="n">UserAdmin</span><span class="p">):</span>
-</span><span id="__span-26-9"><a id="__codelineno-26-9" name="__codelineno-26-9" href="#__codelineno-26-9"></a>    <span class="n">list_display</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"username"</span><span class="p">,</span> <span class="s2">"email"</span><span class="p">,</span> <span class="s2">"is_staff"</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork</span><span class="w"> </span><span class="kn">import</span> <span class="n">admin</span>
+</span><span id="__span-27-2"><a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork.admin.auth</span><span class="w"> </span><span class="kn">import</span> <span class="n">UserAdmin</span>
+</span><span id="__span-27-3"><a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a>
+</span><span id="__span-27-4"><a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Account</span>
+</span><span id="__span-27-5"><a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a>
+</span><span id="__span-27-6"><a id="__codelineno-27-6" name="__codelineno-27-6" href="#__codelineno-27-6"></a>
+</span><span id="__span-27-7"><a id="__codelineno-27-7" name="__codelineno-27-7" href="#__codelineno-27-7"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Account</span><span class="p">)</span>
+</span><span id="__span-27-8"><a id="__codelineno-27-8" name="__codelineno-27-8" href="#__codelineno-27-8"></a><span class="k">class</span><span class="w"> </span><span class="nc">AccountAdmin</span><span class="p">(</span><span class="n">UserAdmin</span><span class="p">):</span>
+</span><span id="__span-27-9"><a id="__codelineno-27-9" name="__codelineno-27-9" href="#__codelineno-27-9"></a>    <span class="n">list_display</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"username"</span><span class="p">,</span> <span class="s2">"email"</span><span class="p">,</span> <span class="s2">"is_staff"</span><span class="p">)</span>
 </span></code></pre></div>
 <p><code>User</code> and <code>Group</code> are registered before the <code>admin</code> modules of the apps are imported,
 so an app can replace them:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django.contrib.auth.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Group</span><span class="p">,</span> <span class="n">User</span>
-</span><span id="__span-27-2"><a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>
-</span><span id="__span-27-3"><a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork</span><span class="w"> </span><span class="kn">import</span> <span class="n">admin</span>
-</span><span id="__span-27-4"><a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork.admin.auth</span><span class="w"> </span><span class="kn">import</span> <span class="n">UserAdmin</span>
-</span><span id="__span-27-5"><a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a>
-</span><span id="__span-27-6"><a id="__codelineno-27-6" name="__codelineno-27-6" href="#__codelineno-27-6"></a><span class="n">admin</span><span class="o">.</span><span class="n">site</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">Group</span><span class="p">)</span>
-</span><span id="__span-27-7"><a id="__codelineno-27-7" name="__codelineno-27-7" href="#__codelineno-27-7"></a><span class="n">admin</span><span class="o">.</span><span class="n">site</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">User</span><span class="p">)</span>
-</span><span id="__span-27-8"><a id="__codelineno-27-8" name="__codelineno-27-8" href="#__codelineno-27-8"></a>
-</span><span id="__span-27-9"><a id="__codelineno-27-9" name="__codelineno-27-9" href="#__codelineno-27-9"></a>
-</span><span id="__span-27-10"><a id="__codelineno-27-10" name="__codelineno-27-10" href="#__codelineno-27-10"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">User</span><span class="p">)</span>
-</span><span id="__span-27-11"><a id="__codelineno-27-11" name="__codelineno-27-11" href="#__codelineno-27-11"></a><span class="k">class</span><span class="w"> </span><span class="nc">StaffUserAdmin</span><span class="p">(</span><span class="n">UserAdmin</span><span class="p">):</span>
-</span><span id="__span-27-12"><a id="__codelineno-27-12" name="__codelineno-27-12" href="#__codelineno-27-12"></a>    <span class="n">list_filter</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"is_active"</span><span class="p">,)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django.contrib.auth.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Group</span><span class="p">,</span> <span class="n">User</span>
+</span><span id="__span-28-2"><a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>
+</span><span id="__span-28-3"><a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork</span><span class="w"> </span><span class="kn">import</span> <span class="n">admin</span>
+</span><span id="__span-28-4"><a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork.admin.auth</span><span class="w"> </span><span class="kn">import</span> <span class="n">UserAdmin</span>
+</span><span id="__span-28-5"><a id="__codelineno-28-5" name="__codelineno-28-5" href="#__codelineno-28-5"></a>
+</span><span id="__span-28-6"><a id="__codelineno-28-6" name="__codelineno-28-6" href="#__codelineno-28-6"></a><span class="n">admin</span><span class="o">.</span><span class="n">site</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">Group</span><span class="p">)</span>
+</span><span id="__span-28-7"><a id="__codelineno-28-7" name="__codelineno-28-7" href="#__codelineno-28-7"></a><span class="n">admin</span><span class="o">.</span><span class="n">site</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">User</span><span class="p">)</span>
+</span><span id="__span-28-8"><a id="__codelineno-28-8" name="__codelineno-28-8" href="#__codelineno-28-8"></a>
+</span><span id="__span-28-9"><a id="__codelineno-28-9" name="__codelineno-28-9" href="#__codelineno-28-9"></a>
+</span><span id="__span-28-10"><a id="__codelineno-28-10" name="__codelineno-28-10" href="#__codelineno-28-10"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">User</span><span class="p">)</span>
+</span><span id="__span-28-11"><a id="__codelineno-28-11" name="__codelineno-28-11" href="#__codelineno-28-11"></a><span class="k">class</span><span class="w"> </span><span class="nc">StaffUserAdmin</span><span class="p">(</span><span class="n">UserAdmin</span><span class="p">):</span>
+</span><span id="__span-28-12"><a id="__codelineno-28-12" name="__codelineno-28-12" href="#__codelineno-28-12"></a>    <span class="n">list_filter</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"is_active"</span><span class="p">,)</span>
 </span></code></pre></div>
 <p><code>django_formwork.admin.auth</code> also has <code>UserChangeForm</code>, <code>AdminUserCreationForm</code> and
 <code>AdminPasswordChangeForm</code> for <code>form</code>, <code>add_form</code> and <code>change_password_form</code>, and
@@ -2801,19 +2838,25 @@ custom user model subclasses them, as it would subclass Django's.
 <p>The change form shows the history of the object to the right of its fields, or below
 them on a narrow page. Each entry names the user and the time, and lists the changed
 fields with their values before and after the save. A change to an inline row shows under
-the row's name. The panel loads <code>history_per_page</code> entries at a time, 20 by default, and
-its Show older button loads the next ones.</p>
+the row's name. The panel, history list and history export show only fields in the
+reader's fieldsets and rows of inlines they can view. An entry saved by formwork 0.2 or
+earlier holds the label of a field instead of its name, so its changes show only while
+the label is still the one of the model field. The panel loads <code>history_per_page</code>
+entries at a time, 20 by default, and its Show older button loads the next ones.</p>
 <p><img alt="The history next to the change form" src="../../img/admin/history.webp" /></p>
 <p>The admin writes the entries to its own table, <code>formwork_admin.HistoryEntry</code>, through
 <code>log_addition()</code>, <code>log_change()</code> and <code>log_deletions()</code>, as Django's admin writes
 <code>LogEntry</code>. The dashboard lists the last ten objects the user changed as recent actions.
 Each object shows once, with the fields its recent saves changed and the inline rows
 they added, changed or deleted.
-<code>construct_change_message()</code> returns Django's list with a <code>values</code> key added to each
+<code>construct_change_message()</code> returns Django's list with <code>names</code> and <code>values</code> added to each
 <code>changed</code> item, and <code>log_change()</code> still takes a plain text instead of the list.</p>
 <p>A value is stored as the form showed it: the name of a related object, the label of a
-choice, a localized date. A text longer than 300 characters is cut. A field with a
-<code>PasswordInput</code> widget, or with <code>password</code> in its name, shows without its values.</p>
+choice, a localized date. Text longer than 300 characters is cut. When both values
+start with the same long text, the entry shows the first difference with some context.
+The admin omits values for a <code>PasswordInput</code> or a field whose name contains
+<code>password</code>, <code>api_key</code>, <code>token</code> or <code>secret</code>, ignoring case and underscores. This does
+not remove data already stored in the history table or in pghistory events.</p>
 <h3 id="history-list">History list<a class="headerlink" href="#history-list" title="Permanent link">&para;</a></h3>
 <p>Each model also has a history list at <code>history/</code> under its list: every change of the
 model's rows, newest first. The History button above the list opens it. Show all in
@@ -2821,21 +2864,22 @@ the panel and <code>&lt;object_id&gt;/history/</code> open it for one object. It
 own list, with the columns Time, Object, User, Action and Changes, filters for the
 object, the action, the user and the time, pages, and the export. A row of a deleted
 object shows the name the object had, without a link. Each user who can view the model
-can see its history list. Nobody can change it.</p>
+can see its history list. Nobody can change it. Export needs the model's export
+permission and offers only formats the model allows.</p>
 <p>A subclass of <code>HistoryAdmin</code> sets the columns and the filters, and <code>history_admin</code> on
 the model's admin names it. <code>history_admin = None</code> turns the list off.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork</span><span class="w"> </span><span class="kn">import</span> <span class="n">admin</span>
-</span><span id="__span-28-2"><a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>
-</span><span id="__span-28-3"><a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a>
-</span><span id="__span-28-4"><a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a><span class="k">class</span><span class="w"> </span><span class="nc">CompanyHistory</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">HistoryAdmin</span><span class="p">):</span>
-</span><span id="__span-28-5"><a id="__codelineno-28-5" name="__codelineno-28-5" href="#__codelineno-28-5"></a>    <span class="n">list_display</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"time"</span><span class="p">,</span> <span class="s2">"object"</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"changes"</span><span class="p">]</span>
-</span><span id="__span-28-6"><a id="__codelineno-28-6" name="__codelineno-28-6" href="#__codelineno-28-6"></a>    <span class="n">list_filter</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"user"</span><span class="p">,</span> <span class="s2">"time"</span><span class="p">]</span>
-</span><span id="__span-28-7"><a id="__codelineno-28-7" name="__codelineno-28-7" href="#__codelineno-28-7"></a>    <span class="n">list_per_page</span> <span class="o">=</span> <span class="mi">100</span>
-</span><span id="__span-28-8"><a id="__codelineno-28-8" name="__codelineno-28-8" href="#__codelineno-28-8"></a>
-</span><span id="__span-28-9"><a id="__codelineno-28-9" name="__codelineno-28-9" href="#__codelineno-28-9"></a>
-</span><span id="__span-28-10"><a id="__codelineno-28-10" name="__codelineno-28-10" href="#__codelineno-28-10"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Company</span><span class="p">)</span>
-</span><span id="__span-28-11"><a id="__codelineno-28-11" name="__codelineno-28-11" href="#__codelineno-28-11"></a><span class="k">class</span><span class="w"> </span><span class="nc">CompanyAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
-</span><span id="__span-28-12"><a id="__codelineno-28-12" name="__codelineno-28-12" href="#__codelineno-28-12"></a>    <span class="n">history_admin</span> <span class="o">=</span> <span class="n">CompanyHistory</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork</span><span class="w"> </span><span class="kn">import</span> <span class="n">admin</span>
+</span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>
+</span><span id="__span-29-3"><a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a>
+</span><span id="__span-29-4"><a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a><span class="k">class</span><span class="w"> </span><span class="nc">CompanyHistory</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">HistoryAdmin</span><span class="p">):</span>
+</span><span id="__span-29-5"><a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a>    <span class="n">list_display</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"time"</span><span class="p">,</span> <span class="s2">"object"</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"changes"</span><span class="p">]</span>
+</span><span id="__span-29-6"><a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a>    <span class="n">list_filter</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"user"</span><span class="p">,</span> <span class="s2">"time"</span><span class="p">]</span>
+</span><span id="__span-29-7"><a id="__codelineno-29-7" name="__codelineno-29-7" href="#__codelineno-29-7"></a>    <span class="n">list_per_page</span> <span class="o">=</span> <span class="mi">100</span>
+</span><span id="__span-29-8"><a id="__codelineno-29-8" name="__codelineno-29-8" href="#__codelineno-29-8"></a>
+</span><span id="__span-29-9"><a id="__codelineno-29-9" name="__codelineno-29-9" href="#__codelineno-29-9"></a>
+</span><span id="__span-29-10"><a id="__codelineno-29-10" name="__codelineno-29-10" href="#__codelineno-29-10"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Company</span><span class="p">)</span>
+</span><span id="__span-29-11"><a id="__codelineno-29-11" name="__codelineno-29-11" href="#__codelineno-29-11"></a><span class="k">class</span><span class="w"> </span><span class="nc">CompanyAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
+</span><span id="__span-29-12"><a id="__codelineno-29-12" name="__codelineno-29-12" href="#__codelineno-29-12"></a>    <span class="n">history_admin</span> <span class="o">=</span> <span class="n">CompanyHistory</span>
 </span></code></pre></div>
 <p><code>list_display</code>, <code>list_filter</code> and <code>export_fields</code> take <code>time</code>, <code>object</code>, <code>user</code>,
 <code>action</code> and <code>changes</code>, and also the fields of the history's table and the methods of
@@ -2847,19 +2891,20 @@ time, as Django's <code>autocomplete_fields</code> do. It searches with the admi
 pages the rows and shows no search. The filter offers the rows of the admin's
 <code>get_queryset()</code>, so a deleted object has no option. The user filter works the same
 way when the user model has an admin.</p>
-<p>The list shows the changes of all rows, also of rows that the model admin's
-<code>get_queryset()</code> leaves out. To narrow it, override <code>get_queryset()</code> of the subclass,
-which returns rows of the history's table.</p>
+<p>The list includes entries for objects outside the model admin's <code>get_queryset()</code>.
+A live object the reader cannot view appears as Restricted, without its name, link
+or changes. To narrow the list, override <code>get_queryset()</code> of the subclass, which
+returns rows of the history's table.</p>
 <h3 id="pghistory">pghistory<a class="headerlink" href="#pghistory" title="Permanent link">&para;</a></h3>
 <p><a href="https://django-pghistory.readthedocs.io/">django-pghistory</a> records the changes of a
 model with database triggers, so it also sees the changes made outside the admin. To
 show its events in the panel, give the site the <code>PghistoryHistory</code> backend:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork.admin</span><span class="w"> </span><span class="kn">import</span> <span class="n">AdminSite</span>
-</span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork.admin.history</span><span class="w"> </span><span class="kn">import</span> <span class="n">PghistoryHistory</span>
-</span><span id="__span-29-3"><a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a>
-</span><span id="__span-29-4"><a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a>
-</span><span id="__span-29-5"><a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a><span class="k">class</span><span class="w"> </span><span class="nc">MyAdminSite</span><span class="p">(</span><span class="n">AdminSite</span><span class="p">):</span>
-</span><span id="__span-29-6"><a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a>    <span class="n">history</span> <span class="o">=</span> <span class="n">PghistoryHistory</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork.admin</span><span class="w"> </span><span class="kn">import</span> <span class="n">AdminSite</span>
+</span><span id="__span-30-2"><a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork.admin.history</span><span class="w"> </span><span class="kn">import</span> <span class="n">PghistoryHistory</span>
+</span><span id="__span-30-3"><a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a>
+</span><span id="__span-30-4"><a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a>
+</span><span id="__span-30-5"><a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a><span class="k">class</span><span class="w"> </span><span class="nc">MyAdminSite</span><span class="p">(</span><span class="n">AdminSite</span><span class="p">):</span>
+</span><span id="__span-30-6"><a id="__codelineno-30-6" name="__codelineno-30-6" href="#__codelineno-30-6"></a>    <span class="n">history</span> <span class="o">=</span> <span class="n">PghistoryHistory</span><span class="p">()</span>
 </span></code></pre></div>
 <p>For a model that pghistory tracks, the panel then lists the model's events with the
 fields each event changed, as pghistory's <code>pgh_diff</code> has them. A foreign key shows the
@@ -2883,7 +2928,7 @@ whole table. A model without a source has no history list.</p>
 <p>Every page is a Jinja2 template under <code>formwork_admin/</code>, loaded from the <code>jinja2/</code>
 directory of each installed app. To override one, put a template with the same path in
 an app listed before <code>django_formwork.admin</code>:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>myapp/jinja2/formwork_admin/change_list.html
+<div class="language-text highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>myapp/jinja2/formwork_admin/change_list.html
 </span></code></pre></div>
 <p><code>change_list_template</code>, <code>change_form_template</code> and the other <code>*_template</code> options name
 Jinja2 templates of the same engine.</p>
@@ -2891,37 +2936,37 @@ Jinja2 templates of the same engine.</p>
 <p>A page of your own gets the admin's layout, navigation and login check. Add its URL in
 <code>get_urls()</code>, wrap the view in <code>admin_site.admin_view()</code>, and render a Jinja2 template
 that extends <code>formwork_admin/base.html</code>:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django.urls</span><span class="w"> </span><span class="kn">import</span> <span class="n">path</span>
-</span><span id="__span-31-2"><a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>
-</span><span id="__span-31-3"><a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork</span><span class="w"> </span><span class="kn">import</span> <span class="n">admin</span>
-</span><span id="__span-31-4"><a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a>
-</span><span id="__span-31-5"><a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Author</span>
-</span><span id="__span-31-6"><a id="__codelineno-31-6" name="__codelineno-31-6" href="#__codelineno-31-6"></a>
-</span><span id="__span-31-7"><a id="__codelineno-31-7" name="__codelineno-31-7" href="#__codelineno-31-7"></a>
-</span><span id="__span-31-8"><a id="__codelineno-31-8" name="__codelineno-31-8" href="#__codelineno-31-8"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Author</span><span class="p">)</span>
-</span><span id="__span-31-9"><a id="__codelineno-31-9" name="__codelineno-31-9" href="#__codelineno-31-9"></a><span class="k">class</span><span class="w"> </span><span class="nc">AuthorAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
-</span><span id="__span-31-10"><a id="__codelineno-31-10" name="__codelineno-31-10" href="#__codelineno-31-10"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">get_urls</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-</span><span id="__span-31-11"><a id="__codelineno-31-11" name="__codelineno-31-11" href="#__codelineno-31-11"></a>        <span class="n">stats</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">admin_site</span><span class="o">.</span><span class="n">admin_view</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">stats_view</span><span class="p">)</span>
-</span><span id="__span-31-12"><a id="__codelineno-31-12" name="__codelineno-31-12" href="#__codelineno-31-12"></a>        <span class="k">return</span> <span class="p">[</span><span class="n">path</span><span class="p">(</span><span class="s2">"stats/"</span><span class="p">,</span> <span class="n">stats</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"myapp_author_stats"</span><span class="p">),</span> <span class="o">*</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">get_urls</span><span class="p">()]</span>
-</span><span id="__span-31-13"><a id="__codelineno-31-13" name="__codelineno-31-13" href="#__codelineno-31-13"></a>
-</span><span id="__span-31-14"><a id="__codelineno-31-14" name="__codelineno-31-14" href="#__codelineno-31-14"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">stats_view</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
-</span><span id="__span-31-15"><a id="__codelineno-31-15" name="__codelineno-31-15" href="#__codelineno-31-15"></a>        <span class="n">context</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">page_context</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"Author stats"</span><span class="p">,</span> <span class="n">count</span><span class="o">=</span><span class="n">Author</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">count</span><span class="p">())</span>
-</span><span id="__span-31-16"><a id="__codelineno-31-16" name="__codelineno-31-16" href="#__codelineno-31-16"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="s2">"myapp/author_stats.html"</span><span class="p">,</span> <span class="n">context</span><span class="p">)</span>
-</span></code></pre></div>
-<div class="language-jinja highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="c">{# myapp/jinja2/myapp/author_stats.html #}</span>
-</span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a><span class="cp">{%</span> <span class="k">extends</span> <span class="s2">"formwork_admin/base.html"</span> <span class="cp">%}</span>
-</span><span id="__span-32-3"><a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a><span class="cp">{%</span> <span class="k">import</span> <span class="s2">"formwork_admin/macros.html"</span> <span class="k">as</span> <span class="nv">m</span> <span class="cp">%}</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django.urls</span><span class="w"> </span><span class="kn">import</span> <span class="n">path</span>
+</span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>
+</span><span id="__span-32-3"><a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django_formwork</span><span class="w"> </span><span class="kn">import</span> <span class="n">admin</span>
 </span><span id="__span-32-4"><a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a>
-</span><span id="__span-32-5"><a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a><span class="cp">{%</span> <span class="k">block</span> <span class="nv">breadcrumbs</span> <span class="cp">%}</span>
-</span><span id="__span-32-6"><a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a><span class="cp">{{</span> <span class="nv">m.model_crumbs</span><span class="o">(</span><span class="nv">site</span><span class="o">,</span> <span class="nv">opts</span><span class="o">,</span> <span class="nv">changelist_url</span><span class="o">)</span> <span class="cp">}}</span>
-</span><span id="__span-32-7"><a id="__codelineno-32-7" name="__codelineno-32-7" href="#__codelineno-32-7"></a><span class="x">&lt;li class="font-medium"&gt;</span><span class="cp">{{</span> <span class="nv">title</span> <span class="cp">}}</span><span class="x">&lt;/li&gt;</span>
-</span><span id="__span-32-8"><a id="__codelineno-32-8" name="__codelineno-32-8" href="#__codelineno-32-8"></a><span class="cp">{%</span> <span class="k">endblock</span> <span class="cp">%}</span>
-</span><span id="__span-32-9"><a id="__codelineno-32-9" name="__codelineno-32-9" href="#__codelineno-32-9"></a>
-</span><span id="__span-32-10"><a id="__codelineno-32-10" name="__codelineno-32-10" href="#__codelineno-32-10"></a><span class="cp">{%</span> <span class="k">block</span> <span class="nv">content</span> <span class="cp">%}</span>
-</span><span id="__span-32-11"><a id="__codelineno-32-11" name="__codelineno-32-11" href="#__codelineno-32-11"></a><span class="cp">{{</span> <span class="nv">m.page_header</span><span class="o">(</span><span class="nv">title</span><span class="o">,</span> <span class="nv">icon_name</span><span class="o">=</span><span class="nv">model_admin.get_icon</span><span class="o">())</span> <span class="cp">}}</span>
-</span><span id="__span-32-12"><a id="__codelineno-32-12" name="__codelineno-32-12" href="#__codelineno-32-12"></a><span class="cp">{{</span> <span class="nv">m.message_list</span><span class="o">(</span><span class="nv">messages</span><span class="o">)</span> <span class="cp">}}</span>
-</span><span id="__span-32-13"><a id="__codelineno-32-13" name="__codelineno-32-13" href="#__codelineno-32-13"></a><span class="x">&lt;div class="card card-border border-base-300 bg-base-100 p-6"&gt;</span><span class="cp">{{</span> <span class="nv">count</span> <span class="cp">}}</span><span class="x"> authors&lt;/div&gt;</span>
-</span><span id="__span-32-14"><a id="__codelineno-32-14" name="__codelineno-32-14" href="#__codelineno-32-14"></a><span class="cp">{%</span> <span class="k">endblock</span> <span class="cp">%}</span>
+</span><span id="__span-32-5"><a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Author</span>
+</span><span id="__span-32-6"><a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a>
+</span><span id="__span-32-7"><a id="__codelineno-32-7" name="__codelineno-32-7" href="#__codelineno-32-7"></a>
+</span><span id="__span-32-8"><a id="__codelineno-32-8" name="__codelineno-32-8" href="#__codelineno-32-8"></a><span class="nd">@admin</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">Author</span><span class="p">)</span>
+</span><span id="__span-32-9"><a id="__codelineno-32-9" name="__codelineno-32-9" href="#__codelineno-32-9"></a><span class="k">class</span><span class="w"> </span><span class="nc">AuthorAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
+</span><span id="__span-32-10"><a id="__codelineno-32-10" name="__codelineno-32-10" href="#__codelineno-32-10"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">get_urls</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+</span><span id="__span-32-11"><a id="__codelineno-32-11" name="__codelineno-32-11" href="#__codelineno-32-11"></a>        <span class="n">stats</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">admin_site</span><span class="o">.</span><span class="n">admin_view</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">stats_view</span><span class="p">)</span>
+</span><span id="__span-32-12"><a id="__codelineno-32-12" name="__codelineno-32-12" href="#__codelineno-32-12"></a>        <span class="k">return</span> <span class="p">[</span><span class="n">path</span><span class="p">(</span><span class="s2">"stats/"</span><span class="p">,</span> <span class="n">stats</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"myapp_author_stats"</span><span class="p">),</span> <span class="o">*</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">get_urls</span><span class="p">()]</span>
+</span><span id="__span-32-13"><a id="__codelineno-32-13" name="__codelineno-32-13" href="#__codelineno-32-13"></a>
+</span><span id="__span-32-14"><a id="__codelineno-32-14" name="__codelineno-32-14" href="#__codelineno-32-14"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">stats_view</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+</span><span id="__span-32-15"><a id="__codelineno-32-15" name="__codelineno-32-15" href="#__codelineno-32-15"></a>        <span class="n">context</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">page_context</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"Author stats"</span><span class="p">,</span> <span class="n">count</span><span class="o">=</span><span class="n">Author</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">count</span><span class="p">())</span>
+</span><span id="__span-32-16"><a id="__codelineno-32-16" name="__codelineno-32-16" href="#__codelineno-32-16"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="s2">"myapp/author_stats.html"</span><span class="p">,</span> <span class="n">context</span><span class="p">)</span>
+</span></code></pre></div>
+<div class="language-jinja highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="c">{# myapp/jinja2/myapp/author_stats.html #}</span>
+</span><span id="__span-33-2"><a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a><span class="cp">{%</span> <span class="k">extends</span> <span class="s2">"formwork_admin/base.html"</span> <span class="cp">%}</span>
+</span><span id="__span-33-3"><a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a><span class="cp">{%</span> <span class="k">import</span> <span class="s2">"formwork_admin/macros.html"</span> <span class="k">as</span> <span class="nv">m</span> <span class="cp">%}</span>
+</span><span id="__span-33-4"><a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a>
+</span><span id="__span-33-5"><a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a><span class="cp">{%</span> <span class="k">block</span> <span class="nv">breadcrumbs</span> <span class="cp">%}</span>
+</span><span id="__span-33-6"><a id="__codelineno-33-6" name="__codelineno-33-6" href="#__codelineno-33-6"></a><span class="cp">{{</span> <span class="nv">m.model_crumbs</span><span class="o">(</span><span class="nv">site</span><span class="o">,</span> <span class="nv">opts</span><span class="o">,</span> <span class="nv">changelist_url</span><span class="o">)</span> <span class="cp">}}</span>
+</span><span id="__span-33-7"><a id="__codelineno-33-7" name="__codelineno-33-7" href="#__codelineno-33-7"></a><span class="x">&lt;li class="font-medium"&gt;</span><span class="cp">{{</span> <span class="nv">title</span> <span class="cp">}}</span><span class="x">&lt;/li&gt;</span>
+</span><span id="__span-33-8"><a id="__codelineno-33-8" name="__codelineno-33-8" href="#__codelineno-33-8"></a><span class="cp">{%</span> <span class="k">endblock</span> <span class="cp">%}</span>
+</span><span id="__span-33-9"><a id="__codelineno-33-9" name="__codelineno-33-9" href="#__codelineno-33-9"></a>
+</span><span id="__span-33-10"><a id="__codelineno-33-10" name="__codelineno-33-10" href="#__codelineno-33-10"></a><span class="cp">{%</span> <span class="k">block</span> <span class="nv">content</span> <span class="cp">%}</span>
+</span><span id="__span-33-11"><a id="__codelineno-33-11" name="__codelineno-33-11" href="#__codelineno-33-11"></a><span class="cp">{{</span> <span class="nv">m.page_header</span><span class="o">(</span><span class="nv">title</span><span class="o">,</span> <span class="nv">icon_name</span><span class="o">=</span><span class="nv">model_admin.get_icon</span><span class="o">())</span> <span class="cp">}}</span>
+</span><span id="__span-33-12"><a id="__codelineno-33-12" name="__codelineno-33-12" href="#__codelineno-33-12"></a><span class="cp">{{</span> <span class="nv">m.message_list</span><span class="o">(</span><span class="nv">messages</span><span class="o">)</span> <span class="cp">}}</span>
+</span><span id="__span-33-13"><a id="__codelineno-33-13" name="__codelineno-33-13" href="#__codelineno-33-13"></a><span class="x">&lt;div class="card card-border border-base-300 bg-base-100 p-6"&gt;</span><span class="cp">{{</span> <span class="nv">count</span> <span class="cp">}}</span><span class="x"> authors&lt;/div&gt;</span>
+</span><span id="__span-33-14"><a id="__codelineno-33-14" name="__codelineno-33-14" href="#__codelineno-33-14"></a><span class="cp">{%</span> <span class="k">endblock</span> <span class="cp">%}</span>
 </span></code></pre></div>
 <p><code>page_context()</code> returns the site's <code>each_context()</code>, the model's <code>opts</code>,
 <code>changelist_url</code> and permissions, and the keyword arguments. <code>render()</code> renders with
@@ -2933,7 +2978,7 @@ above its content.</p>
 <p>Put the page's markup in the <code>content</code> block. The links of the sidebar, the breadcrumbs,
 the list rows and the Add buttons replace that block and update the rest in place. To link
 to your page the same way, write the link with <code>m.page_link()</code>:</p>
-<div class="language-jinja highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="x">&lt;a </span><span class="cp">{{</span> <span class="nv">m.page_link</span><span class="o">(</span><span class="nv">url</span><span class="o">(</span><span class="s2">"admin:myapp_author_stats"</span><span class="o">))</span> <span class="cp">}}</span><span class="x">&gt;Author stats&lt;/a&gt;</span>
+<div class="language-jinja highlight"><pre><span></span><code><span id="__span-34-1"><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="x">&lt;a </span><span class="cp">{{</span> <span class="nv">m.page_link</span><span class="o">(</span><span class="nv">url</span><span class="o">(</span><span class="s2">"admin:myapp_author_stats"</span><span class="o">))</span> <span class="cp">}}</span><span class="x">&gt;Author stats&lt;/a&gt;</span>
 </span></code></pre></div>
 <p>When the page loads a script or a stylesheet that the page before it did not, for
 example from a <code>Media</code> class, the browser loads it as a whole instead.</p>
@@ -2952,17 +2997,24 @@ pages, override <code>formwork_admin/skeletons.html</code> and add a
   <a href="#computed-columns">Computed columns</a>.</li>
 <li>A delete page builds the name and the link of an object only when it lists the object.</li>
 <li>A relation to a model whose admin has <code>search_fields</code> pages its rows from the server.
-  The change form no longer loads the whole related table into a <code>&lt;select&gt;</code>.</li>
+  The change form no longer loads the whole related table into a <code>&lt;select&gt;</code>.
+  As in Django, a relation lists its whole table to a user without the view permission on
+  the related model, and lists the rows of a <code>queryset</code> that <code>formfield_for_foreignkey()</code>
+  or <code>formfield_for_manytomany()</code> passes. Name the field in <code>autocomplete_fields</code> to
+  search on the server all the same. The search then offers the rows of the related admin,
+  and a save still checks the value against the <code>queryset</code>.</li>
 <li>The rows of <a href="#editable-columns">editable columns</a> and of an <a href="#inlines">inline</a> load the
   choices of a relation once for all rows. See <a href="#shared-choices">Shared choices</a>.</li>
 <li>The selects, combo boxes and date pickers of editable columns render as stubs and load
   the full widget when they are first used. See
   <a href="#widgets-that-load-on-use">Widgets that load on use</a>.</li>
 <li>Without filters, the list counts a PostgreSQL table of more than 10,000 rows from the
-  planner's estimate instead of <code>COUNT(*)</code>. Any filter or search counts exactly.
+  planner's estimate instead of <code>COUNT(*)</code>. Any filter or search counts exactly, and so
+  does the last page, which the estimate can miss.
   <code>EstimatedCountPaginator.estimate_threshold</code> sets the limit.</li>
 <li>A search or filter that can return a row twice keeps the rows unique with a primary
-  key subquery instead of <code>DISTINCT</code> over every column.</li>
+  key subquery instead of <code>DISTINCT</code> over every column. A <code>get_search_results()</code> that
+  orders or annotates its rows gets the <code>DISTINCT</code>, as in Django.</li>
 <li>The filter bar, the search and the paging swap only the list, without a full page
   load. A link in the sidebar, the breadcrumbs or a list row swaps the content, and the
   sidebar keeps its scroll position. The link loads its page when the pointer rests on
@@ -2978,15 +3030,15 @@ costs one query for the page and not one for each row.</p>
 options of a relation. A column that follows a relation needs no <code>select_related()</code>.
 Relations to many rows do not load this way: a column that reads <code>obj.tags.all()</code> needs
 <code>prefetch_related()</code> in <code>get_queryset()</code>:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-34-1"><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">ArticleAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
-</span><span id="__span-34-2"><a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a>    <span class="n">list_display</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"title"</span><span class="p">,</span> <span class="s2">"author"</span><span class="p">,</span> <span class="s2">"tag_names"</span><span class="p">]</span>
-</span><span id="__span-34-3"><a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a>
-</span><span id="__span-34-4"><a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">get_queryset</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
-</span><span id="__span-34-5"><a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a>        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">get_queryset</span><span class="p">(</span><span class="n">request</span><span class="p">)</span><span class="o">.</span><span class="n">prefetch_related</span><span class="p">(</span><span class="s2">"tags"</span><span class="p">)</span>
-</span><span id="__span-34-6"><a id="__codelineno-34-6" name="__codelineno-34-6" href="#__codelineno-34-6"></a>
-</span><span id="__span-34-7"><a id="__codelineno-34-7" name="__codelineno-34-7" href="#__codelineno-34-7"></a>    <span class="nd">@admin</span><span class="o">.</span><span class="n">display</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="n">_</span><span class="p">(</span><span class="s2">"Tags"</span><span class="p">))</span>
-</span><span id="__span-34-8"><a id="__codelineno-34-8" name="__codelineno-34-8" href="#__codelineno-34-8"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">tag_names</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
-</span><span id="__span-34-9"><a id="__codelineno-34-9" name="__codelineno-34-9" href="#__codelineno-34-9"></a>        <span class="k">return</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">tag</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">obj</span><span class="o">.</span><span class="n">tags</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-35-1"><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">ArticleAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
+</span><span id="__span-35-2"><a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a>    <span class="n">list_display</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"title"</span><span class="p">,</span> <span class="s2">"author"</span><span class="p">,</span> <span class="s2">"tag_names"</span><span class="p">]</span>
+</span><span id="__span-35-3"><a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a>
+</span><span id="__span-35-4"><a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">get_queryset</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+</span><span id="__span-35-5"><a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a>        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">get_queryset</span><span class="p">(</span><span class="n">request</span><span class="p">)</span><span class="o">.</span><span class="n">prefetch_related</span><span class="p">(</span><span class="s2">"tags"</span><span class="p">)</span>
+</span><span id="__span-35-6"><a id="__codelineno-35-6" name="__codelineno-35-6" href="#__codelineno-35-6"></a>
+</span><span id="__span-35-7"><a id="__codelineno-35-7" name="__codelineno-35-7" href="#__codelineno-35-7"></a>    <span class="nd">@admin</span><span class="o">.</span><span class="n">display</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="n">_</span><span class="p">(</span><span class="s2">"Tags"</span><span class="p">))</span>
+</span><span id="__span-35-8"><a id="__codelineno-35-8" name="__codelineno-35-8" href="#__codelineno-35-8"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">tag_names</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
+</span><span id="__span-35-9"><a id="__codelineno-35-9" name="__codelineno-35-9" href="#__codelineno-35-9"></a>        <span class="k">return</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">tag</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">obj</span><span class="o">.</span><span class="n">tags</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
 </span></code></pre></div>
 <p><code>fetch_mode</code> on a <code>ModelAdmin</code> or an inline takes another of Django's fetch modes, for
 example <code>FETCH_ONE</code>, which loads a relation for each row with a query of its own, as
@@ -3000,10 +3052,10 @@ on a <code>select_related()</code> or a prefetch that the page never reads. For 
 manager that joins a relation for <code>__str__</code>, return
 <code>super().get_queryset().fetch_mode(FETCH_PEERS)</code> instead. formwork's own tests run
 this way.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-35-1"><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="c1"># settings for the tests</span>
-</span><span id="__span-35-2"><a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a><span class="n">INSTALLED_APPS</span> <span class="o">=</span> <span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="s2">"django_nplus1"</span><span class="p">]</span>
-</span><span id="__span-35-3"><a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a><span class="n">MIDDLEWARE</span> <span class="o">=</span> <span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="s2">"django_nplus1.NPlus1Middleware"</span><span class="p">]</span>
-</span><span id="__span-35-4"><a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a><span class="n">NPLUS1_RAISE</span> <span class="o">=</span> <span class="kc">True</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-36-1"><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="c1"># settings for the tests</span>
+</span><span id="__span-36-2"><a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a><span class="n">INSTALLED_APPS</span> <span class="o">=</span> <span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="s2">"django_nplus1"</span><span class="p">]</span>
+</span><span id="__span-36-3"><a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a><span class="n">MIDDLEWARE</span> <span class="o">=</span> <span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="s2">"django_nplus1.NPlus1Middleware"</span><span class="p">]</span>
+</span><span id="__span-36-4"><a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a><span class="n">NPLUS1_RAISE</span> <span class="o">=</span> <span class="kc">True</span>
 </span></code></pre></div>
 <h3 id="computed-columns">Computed columns<a class="headerlink" href="#computed-columns" title="Permanent link">&para;</a></h3>
 <p>In Django's admin, a column that shows a count annotates <code>get_queryset()</code>. The list
@@ -3012,15 +3064,15 @@ the value for each of them before it picks the page. In <code>@admin.display</co
 names the expressions of the column instead. The admin computes them for the rows of
 the page with one query for each column, and sets each value on its row under its
 name:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-36-1"><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django.db.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Count</span>
-</span><span id="__span-36-2"><a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a>
-</span><span id="__span-36-3"><a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a>
-</span><span id="__span-36-4"><a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a><span class="k">class</span><span class="w"> </span><span class="nc">VenueAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
-</span><span id="__span-36-5"><a id="__codelineno-36-5" name="__codelineno-36-5" href="#__codelineno-36-5"></a>    <span class="n">list_display</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">"city"</span><span class="p">,</span> <span class="s2">"event_count"</span><span class="p">]</span>
-</span><span id="__span-36-6"><a id="__codelineno-36-6" name="__codelineno-36-6" href="#__codelineno-36-6"></a>
-</span><span id="__span-36-7"><a id="__codelineno-36-7" name="__codelineno-36-7" href="#__codelineno-36-7"></a>    <span class="nd">@admin</span><span class="o">.</span><span class="n">display</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="n">_</span><span class="p">(</span><span class="s2">"Events"</span><span class="p">),</span> <span class="n">annotate</span><span class="o">=</span><span class="p">{</span><span class="s2">"num_events"</span><span class="p">:</span> <span class="n">Count</span><span class="p">(</span><span class="s2">"events"</span><span class="p">)})</span>
-</span><span id="__span-36-8"><a id="__codelineno-36-8" name="__codelineno-36-8" href="#__codelineno-36-8"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">event_count</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
-</span><span id="__span-36-9"><a id="__codelineno-36-9" name="__codelineno-36-9" href="#__codelineno-36-9"></a>        <span class="k">return</span> <span class="n">obj</span><span class="o">.</span><span class="n">num_events</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-37-1"><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">django.db.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Count</span>
+</span><span id="__span-37-2"><a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a>
+</span><span id="__span-37-3"><a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a>
+</span><span id="__span-37-4"><a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a><span class="k">class</span><span class="w"> </span><span class="nc">VenueAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
+</span><span id="__span-37-5"><a id="__codelineno-37-5" name="__codelineno-37-5" href="#__codelineno-37-5"></a>    <span class="n">list_display</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">"city"</span><span class="p">,</span> <span class="s2">"event_count"</span><span class="p">]</span>
+</span><span id="__span-37-6"><a id="__codelineno-37-6" name="__codelineno-37-6" href="#__codelineno-37-6"></a>
+</span><span id="__span-37-7"><a id="__codelineno-37-7" name="__codelineno-37-7" href="#__codelineno-37-7"></a>    <span class="nd">@admin</span><span class="o">.</span><span class="n">display</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="n">_</span><span class="p">(</span><span class="s2">"Events"</span><span class="p">),</span> <span class="n">annotate</span><span class="o">=</span><span class="p">{</span><span class="s2">"num_events"</span><span class="p">:</span> <span class="n">Count</span><span class="p">(</span><span class="s2">"events"</span><span class="p">)})</span>
+</span><span id="__span-37-8"><a id="__codelineno-37-8" name="__codelineno-37-8" href="#__codelineno-37-8"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">event_count</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
+</span><span id="__span-37-9"><a id="__codelineno-37-9" name="__codelineno-37-9" href="#__codelineno-37-9"></a>        <span class="k">return</span> <span class="n">obj</span><span class="o">.</span><span class="n">num_events</span>
 </span></code></pre></div>
 <p>The read-only fields of the change form and of the inline rows, and the columns of an
 export, get their values the same way. A name of <code>annotate</code> must not be a field of the
@@ -3043,12 +3095,13 @@ choices only where it sees no such hook:</p>
 <li>a callable <code>limit_choices_to</code> on the relation.</li>
 </ul>
 <p>Only the methods of your own classes count, not the ones in Django or formwork. With a
-hook, the rows load their choices one by one, and system check <code>formwork_admin.E504</code>
-asks you to set <code>share_choices</code> on the <code>ModelAdmin</code> or the inline:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-37-1"><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">EventAdmin</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">ModelAdmin</span><span class="p">):</span>
-</span><span id="__span-37-2"><a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a>    <span class="n">list_editable</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"venue"</span><span class="p">,</span> <span class="s2">"host"</span><span class="p">]</span>
-</span><span id="__span-37-3"><a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a>    <span class="n">form</span> <span class="o">=</span> <span class="n">EventForm</span>  <span class="c1"># its __init__() only sets widget attributes</span>
-</span><span id="__span-37-4"><a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a>    <span class="n">share_choices</span> <span class="o">=</span> <span class="kc">True</span>
+hook, the rows load their choices one by one. For the form and the formset of an inline
+and for a callable <code>limit_choices_to</code>, system check <code>formwork_admin.E504</code> asks you to set
+<code>share_choices</code> on the <code>ModelAdmin</code> or the inline:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-38-1"><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">SessionInline</span><span class="p">(</span><span class="n">admin</span><span class="o">.</span><span class="n">TabularInline</span><span class="p">):</span>
+</span><span id="__span-38-2"><a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a>    <span class="n">model</span> <span class="o">=</span> <span class="n">Session</span>
+</span><span id="__span-38-3"><a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a>    <span class="n">form</span> <span class="o">=</span> <span class="n">SessionForm</span>  <span class="c1"># its __init__() only sets widget attributes</span>
+</span><span id="__span-38-4"><a id="__codelineno-38-4" name="__codelineno-38-4" href="#__codelineno-38-4"></a>    <span class="n">share_choices</span> <span class="o">=</span> <span class="kc">True</span>
 </span></code></pre></div>
 <table>
 <thead>

@@ -1480,7 +1480,8 @@ instantiation:</p>
 <p>For a field the user did not change:</p>
 <ul>
 <li>field validators and the <code>clean_&lt;field&gt;</code> method do not run</li>
-<li>model field validation, unique checks, and constraint checks exclude it</li>
+<li>model field validation excludes it, and so do the unique checks and the constraints that
+  read no changed field</li>
 <li>the stored value is carried into <code>cleaned_data</code> and left untouched on the
   instance, so an unchanged relation is never re-assigned</li>
 </ul>
@@ -1488,9 +1489,9 @@ instantiation:</p>
 only its changed fields validates only those. Changed fields validate as usual,
 and the form-wide <code>clean()</code> method always runs. <code>Form.changed_data</code> decides whether a field counts as
 changed: it compares the posted value against the initial data of the form,
-and with <code>instance=</code> bound, the initial data is what the database holds. The
-model-level exclusions apply only to existing instances. On create, the
-<code>full_clean()</code> of the instance covers every field.</p>
+and with <code>instance=</code> bound, the initial data is what the database holds. A value from
+<code>initial=</code> that differs from the stored one counts as changed when the form posts it. On
+create, a <code>FormworkModelForm</code> ignores the flag and validates every field.</p>
 <p>On a <code>FormworkModelForm</code> the flag requires the model to provide
 <code>get_dirty_fields()</code>. Inherit <a href="#formworkmodel"><code>FormworkModel</code></a>, or mix
 <code>filthyfields.DirtyFieldsMixin</code> into the model directly; the form raises
@@ -1512,7 +1513,8 @@ cells, which <code>validate_dirty_only</code> skips. With <code>validate_dirty_o
 has no effect. See <a href="../formsets/#unchanged-cells">Unchanged cells</a>.</p>
 <h2 id="changed-field-highlight">Changed-field highlight<a class="headerlink" href="#changed-field-highlight" title="Permanent link">&para;</a></h2>
 <p><code>data-formwork-dirty</code> on a <code>&lt;form&gt;</code> marks each field whose value differs from
-the value the page loaded with. The field's border and focus ring take the
+the value the server sent. A value that the browser puts back after a reload or
+the Back button is marked too. The field's border and focus ring take the
 accent color, and typing the old value back removes the mark. In a group of
 checkboxes or radio buttons, only the options whose checked state changed take
 the color, through the <code>formwork-dirty-option</code> class. It works on any form,
@@ -1556,8 +1558,9 @@ and an event adapt it to markup that is not a field group:</p>
 </tr>
 </tbody>
 </table>
-<p>A morph of the form, or of an element around it, makes the new values the ones
-to compare against, and keeps only the marks that the server set. The
+<p>After a morph of the form, or of an element around it, the fields compare with
+the values of the answer. A field that the user changed while the request ran
+keeps its value and its mark. The
 <a href="../admin/#editable-columns">admin</a> marks the changed cells of a list with
 <code>list_editable</code> this way.</p>
 <p>After a failed save, the page shows the posted values and keeps the user's
@@ -1630,18 +1633,19 @@ returns the unsaved instance and exposes <code>asave_m2m</code> as an async call
 call <code>await form.asave_m2m()</code> after saving the instance. Calling the sync
 <code>save_m2m</code> hook on a form saved with <code>asave(commit=False)</code> raises
 <code>RuntimeError</code> that points to <code>asave_m2m()</code>.</p>
+<p>A <code>validate_unique()</code>, <code>validate_constraints()</code> or <code>save()</code> that the form
+overrides runs too, in a worker thread. A form that also overrides <code>asave()</code>
+runs only that one.</p>
 <p>Set <code>FORMWORK_FORCE_ASYNC = True</code> in settings to make the sync entry points
 (<code>is_valid()</code>, <code>full_clean()</code>, <code>save()</code>) raise <code>RuntimeError</code>. Use it to keep
-accidental sync calls out of an async codebase.</p>
-<p>Without the setting, a form with an async <code>clean_&lt;field&gt;()</code> or <code>clean()</code> that
-validates through the sync <code>is_valid()</code> stores the un-awaited coroutine in
-<code>cleaned_data</code> and skips the check. Enable <code>FORMWORK_FORCE_ASYNC</code> in a project
-that defines async validators and touches forms from sync code, including a
-template that reads <code>form.errors</code>. The sync call then raises <code>RuntimeError</code>.</p>
+accidental sync calls out of an async codebase. An unbound form still renders.</p>
+<p>A form with an async <code>clean_&lt;field&gt;()</code>, <code>clean()</code>, <code>validate_unique()</code> or
+<code>validate_constraints()</code> raises <code>RuntimeError</code> when sync code validates it, also
+without the setting. A template that reads <code>form.errors</code> before <code>ais_valid()</code> is
+such code.</p>
 <p>Formwork's model formsets validate their forms through the sync path, so their
 forms are exempt from the setting; see <a href="../formsets/#formwork_force_async">Formsets</a>.
-<code>FormworkRowSaveMixin</code> calls the sync <code>is_valid()</code>, so a row save fails while the
-setting is on.</p>
+So is the form of <code>FormworkRowSaveMixin</code>, whose view is sync.</p>
 <h2 id="several-forms-on-one-page">Several forms on one page<a class="headerlink" href="#several-forms-on-one-page" title="Permanent link">&para;</a></h2>
 <p>A page can show one row in several forms, each of which saves its own fields
 on change, without a submit button. The pattern needs no formwork API: a
@@ -1736,7 +1740,8 @@ or an annotation of the form's instance. It renders with the
 <p><code>source</code> is the name of an attribute or a method of the instance, or a function of the
 instance. It defaults to the field's name. A field with choices shows its label, from
 <code>get_&lt;name&gt;_display()</code>, and a relation shows its related rows. An unsaved instance
-shows no related rows. A form without an instance shows the field's <code>initial</code> value.</p>
+shows no related rows and no annotation. A form without an instance shows the field's
+<code>initial</code> value.</p>
 <p>The field reads its value when the page renders it, not when the form validates. An
 annotation that the view adds to the instance after the post therefore shows. A post
 never changes the value: <code>FormworkForm</code> and <code>FormworkModelForm</code> leave the field out of

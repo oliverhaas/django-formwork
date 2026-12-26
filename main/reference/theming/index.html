@@ -742,6 +742,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#icons-on-buttons-and-alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Icons on buttons and alerts
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -979,6 +990,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#icons-on-buttons-and-alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Icons on buttons and alerts
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1137,6 +1159,45 @@ a label wraps. <code>mb-1</code> on the button matches the padding below a field
 </span></code></pre></div>
 <p>For a table of fields, see <code>as_table()</code> and <code>as_control()</code> under
 <a href="../forms/#layouts">Layouts</a>.</p>
+<h2 id="icons-on-buttons-and-alerts">Icons on buttons and alerts<a class="headerlink" href="#icons-on-buttons-and-alerts" title="Permanent link">&para;</a></h2>
+<p>formwork's CSS has a few classes of its own for DaisyUI's <code>btn</code> and <code>alert</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>btn-icon</code>, <code>btn-icon-end</code></td>
+<td>An icon before or after the button's label, in the button's size</td>
+</tr>
+<tr>
+<td><code>alert-icon</code></td>
+<td>An icon at the start of an alert, Lucide's info unless you name another</td>
+</tr>
+<tr>
+<td><code>alert-col</code></td>
+<td>Icon, text and buttons of an alert below each other, with a large icon</td>
+</tr>
+<tr>
+<td><code>btn-loading-dots</code>, <code>-ring</code>, <code>-ball</code>, <code>-bars</code>, <code>-infinity</code></td>
+<td>Another of DaisyUI's loading animations while the button's request runs</td>
+</tr>
+<tr>
+<td><code>btn-loading-none</code></td>
+<td>No animation, for a button whose request leaves the page as it is, such as a download</td>
+</tr>
+</tbody>
+</table>
+<div class="language-html highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="p">&lt;</span><span class="nt">button</span> <span class="na">class</span><span class="o">=</span><span class="s">"btn btn-primary btn-icon icon-upload"</span><span class="p">&gt;</span>Upload<span class="p">&lt;/</span><span class="nt">button</span><span class="p">&gt;</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="p">&lt;</span><span class="nt">div</span> <span class="na">class</span><span class="o">=</span><span class="s">"alert alert-warning alert-icon icon-triangle-exclamation-point"</span><span class="p">&gt;</span>Your trial ends tomorrow.<span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span>
+</span></code></pre></div>
+<p>These classes work with <code>icon-upload</code>, <code>icon-pencil</code>, <code>icon-chevron-right</code>, <code>icon-search</code>, <code>icon-info</code>,
+<code>icon-circle-exclamation-point</code>, <code>icon-circle-check</code>, <code>icon-circle-x</code> and
+<code>icon-triangle-exclamation-point</code>. For any other icon, put <code>&lt;i class="icon icon-plus"&gt;&lt;/i&gt;</code> in the
+button.</p>
 
 
 
