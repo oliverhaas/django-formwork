@@ -432,7 +432,7 @@ phone = forms.CharField(widget=widgets.InputMask(mask="(###) ###-####"))
 One-time code of `length` digits (default 6) in a single input, drawn as one
 box per digit. One real input keeps SMS autofill and paste working. It sets
 `inputmode="numeric"`, `autocomplete="one-time-code"`, `maxlength` and a
-`pattern`, and needs no JavaScript.
+`pattern`. Its script only takes the digits out of a pasted text such as `123 456`.
 
 ```python
 code = forms.CharField(widget=widgets.OTPInput(length=6))
