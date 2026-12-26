@@ -2,9 +2,11 @@
 
 import contextlib
 import csv
+import gc
 import io
 import json
 import re
+import weakref
 from datetime import UTC, date, datetime, time
 from functools import partial
 from importlib import import_module
@@ -4557,3 +4559,48 @@ def test_autocomplete_fields_of_the_request_search_on_the_server(admin_client, m
     _, select = category_options(admin_client.get(url(Item, "add")), '[data-field="category"]')
 
     assert select.select_one("input[hx-get]") is not None
+
+
+def test_list_filters_built_per_user_filter_for_that_user(client, catalog, django_user_model, monkeypatch):
+    def own_items(request):
+        class OwnItems(admin.SimpleListFilter):
+            title = "own"
+            parameter_name = "own"
+
+            def lookups(self, request, model_admin):
+                return [("1", "Own")]
+
+            def queryset(self, _, queryset):
+                return queryset.filter(name__startswith=request.user.first_name) if self.value() else queryset
+
+        return [OwnItems]
+
+    monkeypatch.setattr(site.get_model_admin(Item), "get_list_filter", own_items)
+
+    def rows(name):
+        user = django_user_model.objects.create_superuser(name, first_name=name)
+        client.force_login(user)
+        soup = BeautifulSoup(client.get(url(Item, "changelist"), {"own": "1"}).content, "html.parser")
+        return [row["data-pk"] for row in soup.select("#changelist-table tr[data-pk]")]
+
+    assert (rows("Alpha"), rows("Beta")) == ([str(catalog.alpha.pk)], [str(catalog.beta.pk)])
+
+
+def test_filters_built_per_request_keep_their_labels_and_do_not_pile_up(admin_request):
+    labels = iter(range(40))
+
+    class LabelAdmin(admin.ModelAdmin):
+        def get_list_filter(self, request):
+            return [django_filters.CharFilter(field_name="name", label=next(labels))]
+
+    model_admin = LabelAdmin(Item, site)
+    seen, classes = [], []
+    for _request in range(40):
+        filterset_class = model_admin.get_filterset_class(admin_request)
+        seen.append(filterset_class.base_filters["name"].label)
+        classes.append(weakref.ref(filterset_class))
+    del filterset_class
+    gc.collect()
+
+    assert seen == list(range(40))
+    assert sum(ref() is not None for ref in classes) < 20

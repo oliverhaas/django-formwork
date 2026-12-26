@@ -9,7 +9,7 @@ import copy
 import io
 import json
 from contextlib import suppress
-from functools import cached_property, partial, update_wrapper
+from functools import cached_property, lru_cache, partial, update_wrapper
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 from urllib.parse import quote_plus, urlencode
@@ -863,8 +863,9 @@ class ModelAdmin(BaseModelAdmin):
         return django_options.ModelAdmin.get_search_results(self, request, queryset, search_term)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
     @cached_property
-    def _filterset_classes(self) -> dict[tuple[Any, ...], type[AdminFilterSet] | None]:
-        return {}
+    def _build_filterset(self) -> Callable[[tuple[Any, ...], tuple[str, ...]], type[AdminFilterSet] | None]:
+        # get_list_filter() can build its filters per request, so the cache has a bound.
+        return lru_cache(maxsize=16)(partial(build_filterset, self))
 
     def _reads_password_hash(self, lookup: str) -> bool:
         """Whether a lookup is on a user's password hash, which it could read out one character at a time."""
@@ -893,16 +894,15 @@ class ModelAdmin(BaseModelAdmin):
         return django_options.BaseModelAdmin.lookup_allowed(admin, lookup, value, request)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
     def get_filterset_class(self, request: HttpRequest) -> type[AdminFilterSet] | None:
-        """The filter bar's ``FilterSet``, built once per ``list_filter``, ``search_fields`` and ``date_hierarchy``."""
+        """The filter bar's ``FilterSet``, kept for the latest ``list_filter`` and ``search_fields``."""
         list_filter = list(self.get_list_filter(request))
         paths = {item[0] if isinstance(item, tuple | list) else list_filter_path(item) for item in list_filter}
         if self.date_hierarchy and self.date_hierarchy not in paths:
             list_filter.append(self.date_hierarchy)
         search_fields = tuple(self.get_search_fields(request))
-        key = (tuple(map(repr, list_filter)), search_fields)
-        if key not in self._filterset_classes:
-            self._filterset_classes[key] = build_filterset(self, list_filter, search_fields)
-        return self._filterset_classes[key]
+        return self._build_filterset(
+            tuple(tuple(item) if isinstance(item, list) else item for item in list_filter), search_fields
+        )
 
     def prepare_rows(self, request: HttpRequest, rows: list[Any]) -> None:
         """Load what the columns read for a page of the list or a chunk of an export, in a few queries."""
