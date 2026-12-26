@@ -220,6 +220,15 @@ def test_relation_search_follows_the_access_rule_of_its_site(support_client, cat
     assert response.status_code == status
 
 
+@pytest.mark.django_db
+def test_the_page_names_the_language_it_is_in(client, settings):
+    settings.LANGUAGE_CODE = "de"
+
+    soup = BeautifulSoup(client.get(reverse("admin:login")).content, "html.parser")
+
+    assert soup.html["lang"] == "de"
+
+
 def test_anonymous_request_redirects_to_login(client):
     response = client.get(url(Item, "changelist"))
 

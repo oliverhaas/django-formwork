@@ -140,6 +140,7 @@ def environment(**options: Any) -> jinja2.Environment:
             "url": url,
             "static": static,
             "icon": icon,
+            "get_language": get_language,
             "list_html": list_html,
             "number": number,
             "deleted_groups": deleted_groups,
