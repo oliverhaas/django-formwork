@@ -3654,12 +3654,12 @@ def test_relation_options_show_the_description_of_the_related_admin(admin_client
         assert list(row.stripped_strings) == ["Kitchen", "kitchen"]
 
 
-def test_relation_options_load_the_relations_their_description_reads(rf, catalog, monkeypatch):
+def test_relation_options_load_the_relations_their_description_reads(admin_request, catalog, monkeypatch):
     monkeypatch.setattr(site.get_model_admin(Item), "choice_description", ["category", "status"])
     part_admin = admin.ModelAdmin(Part, site)
 
     def load():
-        field = part_admin.formfield_for_foreignkey(Part._meta.get_field("item"), rf.get("/"))
+        field = part_admin.formfield_for_foreignkey(Part._meta.get_field("item"), admin_request)
         with CaptureQueriesContext(connection) as queries:
             descriptions = [label.description for value, label in field.choices if value]
         return len(queries), descriptions
@@ -4500,3 +4500,60 @@ def test_rows_of_the_list_take_the_form_of_get_changelist_form(rf, admin_user):
     request.user = admin_user
 
     assert issubclass(RowAdmin(Item, site).get_changelist_formset(request).form, RowForm)
+
+
+def test_relation_search_answers_for_a_model_that_only_an_inline_edits(admin_client, catalog):
+    params = {"widget": "select", "site": "admin", "model": "admin_app.part", "field": "item", "q": "alpha"}
+
+    response = admin_client.get(reverse("formwork:search", args=[RELATION_SEARCH_KEY]), params)
+
+    assert response.status_code == 200
+    assert b"Alpha kettle" in response.content
+
+
+@pytest.fixture
+def shelves():
+    names = [f"Shelf {number:02}" for number in range(SEARCH_PAGE_SIZE + 5)]
+    Category.objects.bulk_create(Category(name=name, slug=name.lower().replace(" ", "-")) for name in names)
+    return names
+
+
+def category_options(response, container):
+    select = BeautifulSoup(response.content, "html.parser").select_one(container)
+    return [button["data-label"] for button in select.select("button[data-value]") if button["data-value"]], select
+
+
+@pytest.mark.parametrize(
+    ("view", "container"),
+    [("add", '[data-field="category"]'), ("changelist", '[data-filter="category__id__exact"]')],
+)
+def test_relation_lists_every_row_for_a_user_who_may_not_view_the_related_model(staff_client, shelves, view, container):
+    response = staff_client("add_item", "view_item").get(url(Item, view))
+
+    options, select = category_options(response, container)
+    assert options == shelves
+    assert select.select_one("input[hx-get]") is None
+
+
+def test_relation_offers_the_queryset_of_formfield_for_foreignkey(admin_client, shelves, monkeypatch):
+    model_admin = site.get_model_admin(Item)
+    queryset = Category.objects.exclude(name="Shelf 03")
+    formfield = partial(admin.ModelAdmin.formfield_for_foreignkey, model_admin, queryset=queryset)
+    monkeypatch.setattr(model_admin, "formfield_for_foreignkey", formfield)
+
+    options, select = category_options(admin_client.get(url(Item, "add")), '[data-field="category"]')
+
+    assert options == [name for name in shelves if name != "Shelf 03"]
+    assert select.select_one("input[hx-get]") is None
+
+
+@pytest.mark.usefixtures("shelves")
+def test_autocomplete_fields_of_the_request_search_on_the_server(admin_client, monkeypatch):
+    model_admin = site.get_model_admin(Item)
+    monkeypatch.setattr(model_admin, "get_autocomplete_fields", lambda request: ["category"])
+    formfield = partial(admin.ModelAdmin.formfield_for_foreignkey, model_admin, queryset=Category.objects.all())
+    monkeypatch.setattr(model_admin, "formfield_for_foreignkey", formfield)
+
+    _, select = category_options(admin_client.get(url(Item, "add")), '[data-field="category"]')
+
+    assert select.select_one("input[hx-get]") is not None

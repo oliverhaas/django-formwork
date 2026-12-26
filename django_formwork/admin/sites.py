@@ -256,10 +256,14 @@ class AdminSite:
             picks[sibling] = shapes[index]
         return picks[label]
 
-    def is_searchable(self, model: type[models.Model]) -> bool:
-        """Whether a relation to ``model`` pages its rows from the server."""
+    def is_searchable(self, model: type[models.Model], request: HttpRequest | None = None) -> bool:
+        """Whether a relation to ``model`` pages its rows from the server, for the user of ``request`` if given."""
         model_admin = self._registry.get(model)
-        return model_admin is not None and bool(model_admin.search_fields)
+        if model_admin is None:
+            return False
+        if request is None:
+            return bool(model_admin.search_fields)
+        return bool(model_admin.get_search_fields(request)) and model_admin.has_view_permission(request)
 
     # Actions
 

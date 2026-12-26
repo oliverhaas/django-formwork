@@ -83,7 +83,7 @@ def relation_queryset(request: HttpRequest, *, site: str, model: str, field: str
         source_field = source._meta.get_field(field) if field else None
     except LookupError, ValueError, FieldDoesNotExist:
         raise Http404 from None
-    if not admin_site.is_registered(source) or (source_field is not None and source_field.remote_field is None):
+    if source_field is not None and source_field.remote_field is None:
         raise Http404
     try:
         model_admin = admin_site.get_model_admin(source if source_field is None else source_field.remote_field.model)

@@ -320,7 +320,7 @@ class RelatedFilter(_FieldFilterMixin, django_filters.ModelChoiceFilter):
             if ordering := related_admin.get_ordering(request):
                 queryset = queryset.order_by(*ordering)
         direct = LOOKUP_SEP not in self.field_name and isinstance(model_field, RelatedField)
-        searchable = direct and not self.related_only and model_admin.admin_site.is_searchable(related)
+        searchable = direct and not self.related_only and model_admin.admin_site.is_searchable(related, request)
         # One row, as Django's related filter picks, a many-to-many relation included.
         widget = relation_widget(
             model_field,

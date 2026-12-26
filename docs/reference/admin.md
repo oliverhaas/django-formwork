@@ -1320,6 +1320,11 @@ pages, override `formwork_admin/skeletons.html` and add a
 - A delete page builds the name and the link of an object only when it lists the object.
 - A relation to a model whose admin has `search_fields` pages its rows from the server.
   The change form no longer loads the whole related table into a `<select>`.
+  As in Django, a relation lists its whole table to a user without the view permission on
+  the related model, and lists the rows of a `queryset` that `formfield_for_foreignkey()`
+  or `formfield_for_manytomany()` passes. Name the field in `autocomplete_fields` to
+  search on the server all the same. The search then offers the rows of the related admin,
+  and a save still checks the value against the `queryset`.
 - The rows of [editable columns](#editable-columns) and of an [inline](#inlines) load the
   choices of a relation once for all rows. See [Shared choices](#shared-choices).
 - The selects, combo boxes and date pickers of editable columns render as stubs and load

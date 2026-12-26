@@ -323,11 +323,17 @@ class BaseModelAdmin(metaclass=forms.MediaDefiningClass):
             return None
         return db_field.remote_field.model._default_manager.using(db).order_by(*ordering)
 
-    def _relation_searchable(self, db_field: RelatedField[Any, Any]) -> bool:
-        # Every relation to a searchable admin pages from the server. autocomplete_fields
-        # and raw_id_fields ask for it by name, and the checks hold the target to it.
-        names = {*self.autocomplete_fields, *self.raw_id_fields}
-        return db_field.name in names or self.admin_site.is_searchable(db_field.remote_field.model)
+    def _relation_searchable(
+        self, db_field: RelatedField[Any, Any], request: HttpRequest, kwargs: dict[str, Any]
+    ) -> bool:
+        """Whether a relation pages its rows from the server.
+
+        ``autocomplete_fields`` and ``raw_id_fields`` ask for it by name, as in Django, and the checks hold the
+        target to it. The search lists the related admin's rows, so a queryset of the caller's own renders inline.
+        """
+        if db_field.name in {*self.get_autocomplete_fields(request), *self.raw_id_fields}:
+            return True
+        return "queryset" not in kwargs and self.admin_site.is_searchable(db_field.remote_field.model, request)
 
     def formfield_for_foreignkey(
         self, db_field: models.ForeignKey[Any, Any], request: HttpRequest, **kwargs: Any
@@ -341,7 +347,7 @@ class BaseModelAdmin(metaclass=forms.MediaDefiningClass):
                 kwargs["widget"] = relation_widget(
                     db_field,
                     self.admin_site,
-                    searchable=self._relation_searchable(db_field),
+                    searchable=self._relation_searchable(db_field, request, kwargs),
                     allow_clear=db_field.blank,
                 )
         if "queryset" not in kwargs:
@@ -373,7 +379,7 @@ class BaseModelAdmin(metaclass=forms.MediaDefiningClass):
         db = kwargs.get("using")
         if "widget" not in kwargs:
             kwargs["widget"] = relation_widget(
-                db_field, self.admin_site, searchable=self._relation_searchable(db_field)
+                db_field, self.admin_site, searchable=self._relation_searchable(db_field, request, kwargs)
             )
         if "queryset" not in kwargs:
             queryset = self.get_field_queryset(db, db_field, request)

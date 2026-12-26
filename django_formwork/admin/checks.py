@@ -220,7 +220,8 @@ def _row_relations(owner: Any, names: Iterable[str]) -> list[RelatedField[Any, A
             continue
         if getattr(field.remote_field, "field_name", None) not in {None, field.related_model._meta.pk.name}:
             continue
-        if owner._relation_searchable(field):
+        names = {*owner.autocomplete_fields, *owner.raw_id_fields}
+        if name in names or owner.admin_site.is_searchable(field.remote_field.model):
             relations.append(field)
     return relations
 
