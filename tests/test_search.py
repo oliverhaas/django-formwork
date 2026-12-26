@@ -116,6 +116,13 @@ class _NewestFirstUserForm(FormworkForm):
     )
 
 
+class _ManyUsersForm(FormworkForm):
+    users = forms.ModelMultipleChoiceField(
+        queryset=User.objects.order_by("pk"),
+        widget=SelectMultiple(search_fields=["email"], search_queryset=_users, search_decorator=None),
+    )
+
+
 class _OwnUserForm(FormworkForm):
     """Offers each row only the user it starts with."""
 
@@ -567,12 +574,10 @@ def test_search_serves_the_rows_of_the_bound_param(widget_class: type[Select | S
     ("group", "suffix"),
     [
         ("crew", ""),
-        ("1", "&exclude=crew"),
         ("1", "&offset=-20"),
         ("1", "&offset=next"),
         ("1", f"&offset={2**63}"),
         (str(2**63), ""),
-        ("1", f"&exclude={2**63}"),
         ("1", "&widget=table"),
     ],
 )
@@ -596,14 +601,17 @@ def test_clear_row_shows_the_placeholder_in_place_of_djangos_blank_label() -> No
 
 
 @pytest.mark.django_db
-def test_a_selected_row_past_the_widgets_page_is_listed_once() -> None:
-    oldest, *_ = _make_users(SEARCH_PAGE_SIZE + 5)
-    rendered = BeautifulSoup(str(_NewestFirstUserForm(initial={"user": oldest.pk})["user"]), "html.parser")
+def test_the_urls_of_a_searched_list_do_not_grow_with_the_selection() -> None:
+    """A server refuses a long URL, by default past some thousand characters."""
+    users = _make_users(SEARCH_PAGE_SIZE + 200)
 
-    response = Client().get(rendered.select_one("li[hx-trigger=revealed]")["hx-get"])
+    urls = []
+    for selected in ([], users):
+        soup = BeautifulSoup(str(_ManyUsersForm(initial={"users": selected})["users"]), "html.parser")
+        urls.append([row["hx-get"] for row in soup.select("li[hx-get], button[hx-get]")])
 
-    shown = [str(row["data-value"]) for row in rendered.select("li[role=option] button[data-value]")]
-    assert [*shown, *_rows(response, "button[data-value]")].count(str(oldest.pk)) == 1
+    assert len(urls[0]) == 2
+    assert urls[0] == urls[1]
 
 
 @pytest.mark.django_db

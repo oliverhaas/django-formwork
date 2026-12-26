@@ -160,7 +160,7 @@ def test_a_model_search_shows_one_page_and_a_selection_past_it(field: str) -> No
     assert more is not None
     response = Client().get(str(more["hx-get"]))
     soup = BeautifulSoup(response.content.decode(), "html.parser")
-    assert [str(el["data-value"]) for el in soup.select("li > [data-value]")] == ids[20:-1]
+    assert [str(el["data-value"]) for el in soup.select("li > [data-value]")] == ids[20:]
 
 
 @pytest.mark.django_db

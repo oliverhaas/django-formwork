@@ -96,8 +96,8 @@ The widget renders the first 20 rows itself, plus the selected rows that lie
 past them. A search returns the next 20 matches at most. When more exist, the
 list ends with a "Load more" button that fetches the next page. The
 endpoint fetches one row past the page to tell whether more exist, so it never
-runs a `COUNT`. The first "Load more" request excludes the selected rows that
-the widget already shows past the first page.
+runs a `COUNT`. A selected row that the widget already shows past the first page
+is not repeated when its own page loads.
 
 With static choices and no `search_queryset`, the widget filters in the
 browser. It shows the search box past `search_threshold` (10) options, or when
@@ -227,7 +227,7 @@ class TeamForm(FormworkForm):
 The params travel in the search URL, and the endpoint converts them to the
 declared type before it calls `search_queryset`. The widget raises
 `ImproperlyConfigured` when the params do not match the declared names, and a
-param cannot take a name the endpoint reads itself (`q`, `offset`, `exclude`,
+param cannot take a name the endpoint reads itself (`q`, `offset`, `page_only`,
 `widget`, `allow_clear`). A user can edit the params in the URL, so
 `search_queryset` must return only rows that the requesting user is allowed to see,
 whatever the params say.

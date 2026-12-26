@@ -6,7 +6,6 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import cached_property
 from typing import TYPE_CHECKING, Any, ClassVar, Concatenate, Literal
-from urllib.parse import urlencode
 
 from django import forms
 from django.core.exceptions import EmptyResultSet, ImproperlyConfigured, ValidationError
@@ -507,7 +506,6 @@ class SearchableSelectMixin(_FormworkTemplatesMixin, _SelectBase):
         self.badges = badges
         # Set per render by optgroups().
         self.truncated = False
-        self.selected_past_page: list[str] = []
         # Set by share_choices() for the rows of a formset.
         self.shared: _SharedChoices | None = None
 
@@ -614,13 +612,12 @@ class SearchableSelectMixin(_FormworkTemplatesMixin, _SelectBase):
         widget["search_url"] = search_url(
             key, self.search_params, widget=self.search_variant, allow_clear=self.allow_clear
         )
-        more = {"offset": SEARCH_PAGE_SIZE, "exclude": self.selected_past_page}
-        widget["more_url"] = f"{widget['search_url']}&{urlencode(more, doseq=True)}"
+        widget["more_url"] = f"{widget['search_url']}&offset={SEARCH_PAGE_SIZE}"
         # The first page loads when the list opens. The widget renders the blank row and the
-        # selected rows past the page. The endpoint leaves them out, as it does on the next pages.
+        # selected rows past the page. The script drops those from the pages that bring them again:
+        # many of them would make a URL that a server refuses.
         page = search_url(key, self.search_params, widget=self.search_variant)
-        first = {"page_only": 1, "exclude": self.selected_past_page}
-        return {"pending_url": f"{page}&{urlencode(first, doseq=True)}", "group": ""}
+        return {"pending_url": f"{page}&page_only=1", "group": ""}
 
     def optgroups(
         self, name: str, value: list[str], attrs: dict[str, Any] | None = None
@@ -650,7 +647,6 @@ class SearchableSelectMixin(_FormworkTemplatesMixin, _SelectBase):
                 rest = [obj for value, obj in shared.selected.items() if value in past]
             else:
                 rest = _rows_of(choices.queryset, key, past)
-            self.selected_past_page = [str(getattr(obj, key)) for obj in rest]
             if len(page) > limit:
                 # The browser loads the page of a longer list, so only its selected rows need a label.
                 first = [obj for obj in first if str(getattr(obj, key)) in chosen]
@@ -663,7 +659,6 @@ class SearchableSelectMixin(_FormworkTemplatesMixin, _SelectBase):
                 (every if str(pair[0]) else blank).append(pair)
             page = every[: limit + 1]
             beyond = [pair for pair in every[limit:] if str(pair[0]) in chosen]
-            self.selected_past_page = [str(pair[0]) for pair in beyond]
             pairs = [*blank, *every[:limit], *beyond]
             rows = len(every[:limit])
         # The endpoint caps its rows the same way, so the hint reads the same.

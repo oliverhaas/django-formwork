@@ -1,9 +1,13 @@
 """E2e tests for the behaviour Select and SelectMultiple share: placement, paging, read-only state."""
 
 import pytest
+from django import forms
+from e2e.models import SearchOption
 from playwright.sync_api import expect
 
+from django_formwork.forms import FormworkForm
 from django_formwork.search import SEARCH_PAGE_SIZE
+from django_formwork.widgets import SelectMultiple
 
 CITY_COUNT = 24
 VIEWPORT = {"width": 1280, "height": 520}
@@ -81,6 +85,39 @@ def test_attribute_search_swaps_in_rows_beyond_the_seeded_page(dropdowns_page):
     panel.locator("input[type=search]").fill("Singapore")
     expect(rows).to_have_count(1)
     expect(rows.filter(has_text="Singapore")).to_have_count(1)
+
+
+def _shades(request):
+    return SearchOption.objects.filter(kind="shade").order_by("code")
+
+
+class _ShadeForm(FormworkForm):
+    """Lists the shades last first, while the search pages them first to last."""
+
+    shades = forms.ModelMultipleChoiceField(
+        queryset=SearchOption.objects.filter(kind="shade").order_by("-code"),
+        to_field_name="code",
+        initial=[f"s{number}" for number in range(130, 190)],
+        widget=SelectMultiple(search_fields=["name"], search_queryset=_shades, search_decorator=None),
+    )
+
+
+def test_load_more_skips_the_pages_whose_rows_the_list_holds(morph_page):
+    """50 of the selected rows show from the start, and each "Load more" adds rows until the list is whole."""
+    codes = [f"s{number}" for number in range(100, 100 + 5 * SEARCH_PAGE_SIZE)]
+    SearchOption.objects.bulk_create(SearchOption(kind="shade", code=code, name=code) for code in codes)
+    morph_page.open(_ShadeForm)
+    panel = _open(morph_page.page, "id_shades")
+    rows = panel.locator("li[role=option]")
+    expect(rows).to_have_count(SEARCH_PAGE_SIZE + 50)
+    more = panel.get_by_role("button", name="Load more")
+    more.click()
+    expect(rows).to_have_count(SEARCH_PAGE_SIZE + 60)
+    more.click()
+    expect(rows).to_have_count(len(codes))
+    expect(more).to_have_count(0)
+    assert sorted(_row_values(panel)) == codes
+    expect(panel.locator("input:checked")).to_have_count(60)
 
 
 @pytest.mark.parametrize("name", ["city", "cities"])

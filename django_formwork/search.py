@@ -42,7 +42,7 @@ __all__ = [
 _registry: dict[str, forms.Field] = {}
 
 # The dispatch view reads these itself, so no search param can take their names.
-RESERVED_PARAMS = frozenset({"allow_clear", "exclude", "offset", "q", "widget"})
+RESERVED_PARAMS = frozenset({"allow_clear", "offset", "page_only", "q", "widget"})
 _PARAM_TYPES: dict[str, type] = {"int": int, "str": str}
 # Rows per search page; a searchable select renders the first page itself.
 SEARCH_PAGE_SIZE = 20

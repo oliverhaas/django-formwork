@@ -485,6 +485,7 @@ const baseData = () => ({
   // Enter waits for the answer to the current text.
   _answered: "",
   _confirmWaits: false,
+  _rowCount: 0,
   _unfollow: null,
   _panelWidth: 0,
   _unfilteredHeight: null,
@@ -842,6 +843,7 @@ const baseData = () => ({
     }
     if (!list._formworkRows) {
       list._formworkRows = new MutationObserver(() => {
+        this.dropRepeatedRows();
         this.syncRows();
         this.confirmWaiting();
       });
@@ -849,6 +851,26 @@ const baseData = () => ({
     }
     // These writes need no second pass.
     list._formworkRows.takeRecords();
+  },
+
+  // The list shows the selected rows past its first page from the start, and
+  // their own page brings them again. A page that brings nothing else loads
+  // the next one, so each "Load more" adds rows.
+  dropRepeatedRows() {
+    if (!this.hasSearchUrl) return;
+    const list = this.$refs.options;
+    const values = new Set();
+    const repeated = [];
+    for (const option of list.querySelectorAll("li[role=option] > [data-value]")) {
+      if (values.has(option.dataset.value)) repeated.push(option.closest("li"));
+      values.add(option.dataset.value);
+    }
+    const last = repeated.at(-1)?.nextElementSibling;
+    for (const row of repeated) row.remove();
+    const more = repeated.length && values.size === this._rowCount && last?.querySelector("button[hx-get]");
+    this._rowCount = values.size;
+    // htmx sets the button up after the swap.
+    if (more) setTimeout(() => more.click());
   },
 
   // The text box keeps focus while the arrows move the highlight, so it
