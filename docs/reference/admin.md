@@ -869,7 +869,9 @@ save keeps the rows of the other pages, and Save and continue editing comes back
 same page. The blank rows of `extra` and `min_num` go on the last page, and `max_num`
 counts the saved rows of all pages. A collapsed inline starts open at a page that the
 URL names. Save as new copies only the rows of the page on screen. With
-`per_page = None`, the inline shows all its rows, as Django's does.
+`per_page = None`, the inline shows all its rows, as Django's does. So does an inline whose
+`formset` has a `clean()` of its own, as that can add up all rows. When its `clean()` does
+not need the other pages, set `per_page` on the inline to page it.
 
 The saved rows of a `TabularInline` render their selects, combo boxes and date pickers as
 stubs that load the full widget on use, as the rows of the list do. See

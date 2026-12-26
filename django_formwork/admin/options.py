@@ -2426,6 +2426,7 @@ class InlineModelAdmin(BaseModelAdmin):
     #: ``"tabular"`` draws a table row per object, ``"stacked"`` a card per object.
     layout = "stacked"
     #: The saved rows a change form shows at a time, with links to the other pages; ``None`` shows all.
+    #: A formset class with a ``clean()`` of its own reads all rows, so it has pages only where a project sets this.
     per_page: int | None = 5
     #: The saved rows of a tabular inline render their selects, combo boxes and date pickers as stubs.
     #: A stub loads the full widget on use. False renders the full widgets.
@@ -2536,7 +2537,9 @@ class InlineModelAdmin(BaseModelAdmin):
 
         A posted form binds the rows it posted, as a changelist binds the rows of its page.
         """
-        if not self.per_page:
+        owner = next((cls for cls in type(self).__mro__ if "per_page" in vars(cls)), InlineModelAdmin)
+        is_default = "per_page" not in vars(self) and owner.__module__.startswith("django_formwork.")
+        if not self.per_page or (is_default and formset_class.clean is not BaseModelFormSet.clean):
             return formset_class(**kwargs)
         prefix = kwargs["prefix"]
         unbound = {key: value for key, value in kwargs.items() if key not in {"data", "files"}}
@@ -2551,7 +2554,7 @@ class InlineModelAdmin(BaseModelAdmin):
         pks = (
             list(page.object_list)
             if data is None
-            else _posted_pks(self.model, prefix, data, formset_class.absolute_max)
+            else _bound_pks(self.model, prefix, data, formset_class.absolute_max, page.object_list)
         )
         formset = formset_class(**{**kwargs, "queryset": kwargs["queryset"].filter(pk__in=pks)})
         # The rows of the other pages count against the inline's limits; the blank rows follow the
@@ -2576,8 +2579,11 @@ class InlineModelAdmin(BaseModelAdmin):
         return self.get_formset(request, obj, fields=None).form
 
 
-def _posted_pks(model: type[models.Model], prefix: str, data: Any, limit: int) -> list[Any]:
-    """The saved rows of ``model`` a formset's form posted, skipping a key it lacks or a value that is no key."""
+def _bound_pks(model: type[models.Model], prefix: str, data: Any, limit: int, shown: Iterable[Any]) -> list[Any]:
+    """The saved rows of ``model`` that a posted formset binds: those it names, and one of ``shown`` for each left out.
+
+    A value that is no key is skipped.
+    """
     name = model._meta.pk.name
     field = model._meta.pk
     while isinstance(field.remote_field, ManyToOneRel):
@@ -2586,13 +2592,15 @@ def _posted_pks(model: type[models.Model], prefix: str, data: Any, limit: int) -
         initial = int(data.get(f"{prefix}-{INITIAL_FORM_COUNT}", 0))
     except ValueError:
         return []
-    pks = []
+    pks, left_out = [], 0
     for index in range(min(initial, limit)):
         try:
             pks.append(field.to_python(data[f"{prefix}-{index}-{name}"]))
-        except KeyError, ValidationError:
+        except KeyError:
+            left_out += 1
+        except ValidationError:
             continue
-    return pks
+    return pks + [pk for pk in shown if pk not in pks][:left_out]
 
 
 def _lay_out(form_class: type[forms.ModelForm[Any]], names: Sequence[str]) -> None:

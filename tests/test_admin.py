@@ -2327,6 +2327,46 @@ def test_paged_inline_saves_the_rows_it_posted_and_keeps_the_other_pages(admin_c
     ]
 
 
+def test_a_failed_save_shows_the_rows_of_the_inline_page_that_the_post_leaves_out(admin_client, catalog, paged_parts):
+    change = url(Item, "change", catalog.beta.pk)
+    data = page_two(catalog, paged_parts) | {"parts-0-name": ""}
+    data = {name: value for name, value in data.items() if not name.startswith("parts-1-")}
+
+    response = admin_client.post(f"{change}?parts-page=2", data)
+
+    assert response.status_code == 200
+    assert shown_pks(response) == [part.pk for part in paged_parts[2:4]]
+
+
+class CountingInlineFormSet(FormworkBaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        if sum(form.cleaned_data.get("quantity", 0) for form in self.forms) > 12:
+            raise forms.ValidationError("Too many parts.")
+
+
+@pytest.mark.parametrize("per_page", [None, 10])
+def test_an_inline_whose_formset_has_a_clean_shows_all_its_rows_unless_it_sets_per_page(
+    admin_client, catalog, monkeypatch, per_page
+):
+    monkeypatch.setattr(PartInline, "formset", CountingInlineFormSet, raising=False)
+    if per_page:
+        monkeypatch.setattr(PartInline, "per_page", per_page, raising=False)
+    parts = [Part.objects.create(item=catalog.beta, name=f"Part {n}") for n in range(12)]
+    change = url(Item, "change", catalog.beta.pk)
+    shown = shown_pks(admin_client.get(change))
+    data = item_data(
+        catalog.office,
+        **management("parts", total=len(shown), initial=len(shown)),
+        **{"parts-0-id": parts[0].pk, "parts-0-name": "Part 0", "parts-0-quantity": "2"},
+    )
+
+    response = admin_client.post(change, data)
+
+    assert shown == [part.pk for part in parts][:per_page]
+    assert ("Too many parts." in response.text) is (per_page is None)
+
+
 def test_save_and_continue_comes_back_at_the_inline_page(admin_client, catalog, paged_parts):
     change = url(Item, "change", catalog.beta.pk)
 
