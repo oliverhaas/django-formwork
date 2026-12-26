@@ -909,12 +909,18 @@ and becomes JSON text in CSV and Excel. Excel shows
 a datetime in the site's time zone, since Excel has no time zones. The CSV file starts
 with a byte order mark, so Excel reads it as UTF-8.
 
+Excel exports keep text as text. CSV preserves the original data for re-import, so a
+spreadsheet can run a value starting with `=` as a formula. Import untrusted CSV
+columns as text in your spreadsheet.
+
 Without `export_fields`, the export of a user model leaves out the `password` field, in
 `UserAdmin` and in a plain `ModelAdmin`, because everyone who can view the list can
 export it. To export the hashes, name `password` in `export_fields` or return it from
 `get_export_fields()`.
 
-Excel files need openpyxl. Without it, the menu leaves Excel out.
+Excel files need openpyxl. Without it, the menu leaves Excel out. If text exceeds
+32,767 characters or contains a control character Excel cannot store, the export
+reports the row and column. Use CSV or JSON to keep the value.
 
 Whoever can see the list can export it. `has_export_permission()` changes that, and
 `get_export_fields()`, `get_export_queryset()` and `get_export_formats()` take the
@@ -926,11 +932,15 @@ implements `write()` and `read()`, and goes into `formats.FORMATS` under its `na
 Above `export_background_threshold`, the admin saves an `ExportJob` and queues it on
 Django's task framework after the request's transaction commits. The list then shows a
 message with a link to the Exports page. That page is in the account menu. It lists the
-user's last 50 exports and refreshes while one still runs. The file goes to the default
-storage under `formwork_admin/exports/`, and only the user who started the export can
-download it.
+user's last 50 exports and refreshes while one still runs. Only the user who started an
+export can download it through the admin. Files have random paths under
+`formwork_admin/exports/`. Define `formwork_exports` in Django's `STORAGES` to use
+private storage. Otherwise the admin uses the default storage. If it serves public
+media, anyone with the file URL can read it. Move or delete existing files before
+switching storage. Their paths stay the same.
 
-The job runs as that user with the list's filters, search and sort, so a
+The worker checks access to the site, export permission and the available formats
+again. The job runs as that user with the list's filters, search and sort, so a
 `get_queryset()` that limits the rows per user limits the file too.
 
 Django's default task backend, `ImmediateBackend`, runs the job inside the request, so
@@ -954,8 +964,8 @@ class MyAdminSite(AdminSite):
         run_admin_export.delay(job.pk)
 ```
 
-The admin does not delete old exports. `ExportJob.delete()` deletes the row and its
-file.
+Starting a background export deletes jobs that finished more than seven days ago.
+Deleting jobs, including through a queryset, removes their files after commit.
 
 ### Import
 
@@ -989,14 +999,17 @@ How the file maps to records:
 - A header matches a field by its name or its label, in any case. Other columns are
   listed as ignored, so a file exported from the list imports as it is.
 - A row whose `import_id_fields` match a record changes that record. A row without a
-  match, or with an empty key, adds a new one. Two rows for the same record are an
-  error.
+  match, or with an empty key, adds a new one. Two rows for the same record or a
+  key that matches several records are errors. An import cannot set a field that
+  `get_exclude(request, obj)` hides on the record.
 - A foreign key column holds the primary key, as the export writes it. A header such as
   `category__name` finds the record by that field instead. A many-to-many column holds
   the keys separated by commas, and `tags__slug` works the same way. A value that
   matches no record or several records is an error.
 - A choice column takes the stored value or the label. A boolean column takes `true`
-  and `false` or `yes` and `no`.
+  and `false`, `1` and `0`, or `yes` and `no`, in English or as your project translates
+  them. A German Excel writes `WAHR` and `FALSCH`, so translate `true` and `false` to
+  `wahr` and `falsch` to import its CSV files. Any other word is an error.
 - A column the file leaves out keeps the record's value on a changed row and gets the
   field's default on a new row. Records the file does not mention stay as they are. An
   import never deletes.
@@ -1011,9 +1024,11 @@ values before and after.
 
 The formats:
 
-- CSV in UTF-8, with or without a byte order mark, or in Windows-1252. The delimiter is
-  a comma, a semicolon or a tab, whichever the header row has most of. In a file with
-  semicolons, a number can use a decimal comma, as a German Excel saves it.
+- CSV in UTF-8, with or without a byte order mark, or in Windows-1252. A UTF-8 file
+  with a few damaged bytes is an error. The delimiter is a comma, a semicolon or a
+  tab, whichever the header row has most of. In a file with semicolons, a number can
+  use a decimal comma, as a German Excel saves it. A row with more cells than the
+  header is an error; the cells missing at the end of a shorter row are empty.
 - Excel reads the first sheet. It needs openpyxl.
 - JSON reads a list of objects.
 

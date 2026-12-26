@@ -1,21 +1,28 @@
 """The admin's own tables: the history of changes, and exports that run in the background."""
 
-from __future__ import annotations
-
+from datetime import timedelta
+from functools import partial
+from secrets import token_urlsafe
 from typing import Any
 
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
-from django.db import models
+from django.core.files.storage import Storage, default_storage, storages
+from django.db import models, transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 __all__ = ["ExportJob", "HistoryEntry"]
 
 
+def export_storage() -> Storage:
+    return storages["formwork_exports"] if "formwork_exports" in settings.STORAGES else default_storage
+
+
 def export_path(job: ExportJob, filename: str) -> str:
-    # The job id in the name keeps the file apart from other exports of the same day.
-    return f"formwork_admin/exports/{job.created_at:%Y/%m}/{job.pk}-{filename}"
+    return f"formwork_admin/exports/{job.created_at:%Y/%m}/{token_urlsafe()}/{filename}"
 
 
 class ExportJob(models.Model):
@@ -33,7 +40,7 @@ class ExportJob(models.Model):
     query = models.TextField(blank=True, help_text=_("The changelist's filters, search and ordering."))
     format = models.CharField(max_length=20)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
-    file = models.FileField(upload_to=export_path, max_length=255, blank=True)
+    file = models.FileField(upload_to=export_path, storage=export_storage, max_length=255, blank=True)
     row_count = models.PositiveIntegerField(null=True, blank=True)
     error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -52,11 +59,16 @@ class ExportJob(models.Model):
     def is_finished(self) -> bool:
         return self.status in (self.Status.DONE, self.Status.FAILED)
 
-    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
-        """Delete the row and its file."""
-        if self.file:
-            self.file.delete(save=False)
-        return super().delete(*args, **kwargs)
+    @classmethod
+    def delete_expired(cls) -> None:
+        retention = timedelta(days=7)
+        cls.objects.filter(finished_at__lt=timezone.now() - retention).delete()
+
+
+@receiver(post_delete, sender=ExportJob)
+def delete_export_file(*, instance: ExportJob, using: str, **kwargs: Any) -> None:
+    if instance.file.name:
+        transaction.on_commit(partial(instance.file.storage.delete, instance.file.name), using=using)
 
 
 class HistoryEntry(models.Model):

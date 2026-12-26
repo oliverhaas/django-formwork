@@ -2,6 +2,7 @@
 
 import io
 import json
+import zipfile
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -11,7 +12,7 @@ from bs4 import BeautifulSoup
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
-from django.test.utils import CaptureQueriesContext
+from django.test.utils import CaptureQueriesContext, override_settings
 from django.urls import reverse
 from openpyxl import Workbook
 
@@ -215,6 +216,17 @@ def test_new_rows_need_add_permission(client, django_user_model, items):
     assert result["messages"] == ["You can’t add items."]
 
 
+def test_add_only_import_hides_existing_values(client, django_user_model, items):
+    item, _ = items
+    staff(client, django_user_model, "add_item")
+
+    result = preview(check(client, f"id,name,price\n{item.pk},New,10\n"))
+
+    assert result["rows"] == ["Error"]
+    assert item.name not in result["text"]
+    assert str(item.price) not in result["text"]
+
+
 def test_changed_rows_need_change_permission(client, django_user_model, items, monkeypatch):
     kettle, lamp = items
     staff(client, django_user_model, "view_item", "change_item", "add_item")
@@ -272,9 +284,13 @@ def test_an_exported_file_imports_unchanged(admin_client, items, export_format):
 
 
 @pytest.mark.parametrize("export_format", ["csv", "xlsx", "json"])
-def test_exported_times_import_unchanged_despite_lost_microseconds(admin_client, items, export_format, monkeypatch):
+@pytest.mark.parametrize(
+    "instant", [datetime(2026, 3, 1, 9, 30, 15, 946450, tzinfo=UTC), datetime(2026, 10, 25, 1, 30, tzinfo=UTC)]
+)
+@override_settings(TIME_ZONE="Europe/Berlin")
+def test_exported_times_import_unchanged(admin_client, items, export_format, monkeypatch, instant):
     kettle, _lamp = items
-    Item.objects.filter(pk=kettle.pk).update(available_from=datetime(2026, 3, 1, 9, 30, 15, 946450, tzinfo=UTC))
+    Item.objects.filter(pk=kettle.pk).update(available_from=instant)
     monkeypatch.setattr(site.get_model_admin(Item), "import_fields", ["name", "available_from"])
     content = admin_client.post(reverse("admin:admin_app_item_export"), {"format": export_format}).content
 
@@ -400,3 +416,93 @@ def test_check_queries_stay_flat_as_the_file_grows(admin_client, kitchen):
         return len(captured)
 
     assert queries(40) == queries(4)
+
+
+def test_unknown_boolean_blocks_import(admin_client, items):
+    item, _ = items
+    result = preview(run_import(admin_client, f"id,is_featured\n{item.pk},FALSCH\n"))
+
+    assert result["rows"] == ["Error"]
+    assert "FALSCH" in result["invalid"][0]
+    item.refresh_from_db()
+    assert not item.is_featured
+
+
+def test_a_csv_row_with_more_cells_than_the_header_is_an_error(admin_client, items):
+    item, _ = items
+
+    result = preview(check(admin_client, f"id,name,notes\n{item.pk},Shelf, 80 cm,updated\n"))
+
+    assert any("Row 2 has more cells than the header." in error for error in result["errors"])
+
+
+@pytest.mark.parametrize("cells", ["Desk", "Desk,,"])
+def test_a_csv_row_may_leave_out_empty_cells_at_its_end(admin_client, kitchen, cells):
+    result = preview(check(admin_client, f"category,name,notes\n{kitchen.pk},{cells}\n"))
+
+    assert result["rows"] == ["New"]
+
+
+def test_a_windows_file_may_hold_bytes_that_are_valid_utf_8(admin_client, kitchen):
+    """The ß and the quotation mark after it are one character in UTF-8."""
+    content = f"name,category\n„Groß“,{kitchen.pk}\n".encode("cp1252")
+
+    result = preview(check(admin_client, content))
+
+    assert result["rows"] == ["New"]
+    assert "„Groß“" in result["text"]
+
+
+def test_ambiguous_import_key_cannot_update_any_match(admin_client, items, monkeypatch):
+    monkeypatch.setattr(site.get_model_admin(Item), "import_id_fields", ("category",))
+    item, _ = items
+    result = preview(run_import(admin_client, f"category,notes\n{item.category_id},Changed\n"))
+
+    assert result["rows"] == ["Error"]
+    assert "multiple" in result["text"]
+    assert not Item.objects.filter(notes="Changed").exists()
+
+
+def test_import_honors_object_exclusions(admin_client, items, monkeypatch):
+    item, _ = items
+    monkeypatch.setattr(site.get_model_admin(Item), "get_exclude", lambda request, obj=None: ["price"] if obj else [])
+
+    result = preview(run_import(admin_client, f"id,price\n{item.pk},55\n"))
+
+    assert result["rows"] == ["Error"]
+    assert str(item.price) not in result["text"]
+    item.refresh_from_db()
+    assert item.price == Decimal("19.90")
+
+
+@pytest.mark.parametrize("broken", [True, False], ids=["truncated", "wrong-dimensions"])
+def test_excel_reads_the_entire_sheet_or_reports_an_error(admin_client, kitchen, broken):
+    workbook = Workbook()
+    workbook.active.append(["name", "category"])
+    workbook.active.append(["One", kitchen.pk])
+    workbook.active.append(["Two", kitchen.pk])
+    original = io.BytesIO()
+    workbook.save(original)
+    edited = io.BytesIO()
+    with zipfile.ZipFile(original) as source, zipfile.ZipFile(edited, "w") as target:
+        for name in source.namelist():
+            data = source.read(name)
+            if name.endswith("sheet1.xml"):
+                data = data[:-20] if broken else data.replace(b"A1:B3", b"A1:B2")
+            target.writestr(name, data)
+
+    admin_client.raise_request_exception = False
+    result = preview(check(admin_client, edited.getvalue(), "items.xlsx"))
+
+    if broken:
+        assert any("Excel" in error for error in result["errors"])
+    else:
+        assert result["rows"] == ["New", "New"]
+
+
+def test_bad_byte_does_not_change_utf8_names(admin_client, kitchen):
+    content = f"name,category\nKüche für Gäste,{kitchen.pk}\n".encode() + b"bad\xff,1\n"
+
+    result = preview(check(admin_client, content))
+
+    assert any("UTF-8" in error for error in result.get("errors", []))

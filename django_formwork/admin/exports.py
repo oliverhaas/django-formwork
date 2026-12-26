@@ -1,7 +1,5 @@
 """Changelist exports: the columns and the background job; ``formats`` writes the files."""
 
-from __future__ import annotations
-
 import dataclasses
 import io
 import itertools
@@ -16,9 +14,10 @@ from django.db import models
 from django.http import HttpRequest, QueryDict
 from django.utils import timezone
 from django.utils.text import slugify
+from django.utils.translation import gettext as _
 
 from django_formwork.admin.cells import annotate_rows, display_attr
-from django_formwork.admin.formats import FORMATS, FileFormat
+from django_formwork.admin.formats import FileError, FileFormat
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator
@@ -157,7 +156,12 @@ def run_export_job(job_id: int) -> None:
             raise LookupError(msg)  # noqa: TRY301
         request = job_request(job)
         request.path = model_admin.changelist_url(request)
-        export_format = FORMATS[job.format]
+        if not model_admin.admin_site.has_permission(request) or not model_admin.has_export_permission(request):
+            raise FileError(_("You no longer have permission to export this list."))  # noqa: TRY301
+        offered = {fmt.name: fmt for fmt in model_admin.get_export_formats(request)}
+        if job.format not in offered:
+            raise FileError(_("This export format is no longer available."))  # noqa: TRY301
+        export_format = offered[job.format]
         columns = model_admin.get_export_columns(request)
         rows = export_rows(
             columns, model_admin.get_export_queryset(request), partial(model_admin.prepare_rows, request)
@@ -170,9 +174,11 @@ def run_export_job(job_id: int) -> None:
         )
     except Exception as exc:
         job.status = ExportJob.Status.FAILED
-        job.error = f"{type(exc).__name__}: {exc}"
+        job.error = str(exc) if isinstance(exc, FileError) else f"{type(exc).__name__}: {exc}"
         job.finished_at = timezone.now()
         job.save(update_fields=["status", "error", "finished_at"])
+        if isinstance(exc, FileError):
+            return
         raise
     job.status = ExportJob.Status.DONE
     job.row_count = counter.count

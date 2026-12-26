@@ -270,7 +270,18 @@ def _form_value(value: Any, form_field: forms.Field, table: Table, choices: dict
 def _choice_aliases(form_field: forms.Field) -> dict[str, str] | None:
     """Labels and yes/no words a cell can hold, by their folded text, with the value each stands for."""
     if isinstance(form_field, forms.BooleanField):
-        return {_("yes").casefold(): "true", _("no").casefold(): "false", "yes": "true", "no": "false"}
+        return {
+            "1": "true",
+            "true": "true",
+            _("true").casefold(): "true",
+            "yes": "true",
+            _("yes").casefold(): "true",
+            "0": "false",
+            "false": "false",
+            _("false").casefold(): "false",
+            "no": "false",
+            _("no").casefold(): "false",
+        }
     if isinstance(form_field, forms.ChoiceField) and not isinstance(form_field, forms.ModelChoiceField):
         aliases: dict[str, str] = {}
         for value, label in _flat_choices(form_field.choices):
@@ -470,10 +481,9 @@ def _match_records(
     # The values the form starts from, and the cells the preview compares.
     many = {column.name for column in mapping.columns if isinstance(column.model_field, models.ManyToManyField)}
     many.update(initial_many_to_many(form_class))
-    if many:
-        queryset = queryset.prefetch_related(*sorted(many))
     attnames = [key_field.attname for key_field in fields]
     found: dict[tuple[Any, ...], models.Model] = {}
+    ambiguous = set()
     wanted = list(first)
     size = CHUNK_SIZE if len(fields) == 1 else COMPOUND_CHUNK_SIZE
     for start in range(0, len(wanted), size):
@@ -485,8 +495,16 @@ def _match_records(
             for key_values in chunk:
                 condition |= Q(**dict(zip(attnames, key_values, strict=True)))
         for obj in queryset.filter(condition):
-            found[tuple(make_hashable(getattr(obj, attname)) for attname in attnames)] = obj
+            identity = tuple(make_hashable(getattr(obj, attname)) for attname in attnames)
+            if found.setdefault(identity, obj).pk != obj.pk:
+                ambiguous.add(identity)
+    if many:
+        models.prefetch_related_objects([obj for key, obj in found.items() if key not in ambiguous], *sorted(many))
     for row in rows:
+        if row.key in ambiguous:
+            row.add_error("", _("The import key matches multiple records."))
+            row.denied = True
+            continue
         obj = found.get(row.key) if row.key is not None else None
         if obj is not None:
             # A second row for the same record checks against its own copy.
@@ -509,16 +527,20 @@ def _keep_record_times(rows: list[Row], mapping: Mapping, form: Any) -> None:
                 continue
             try:
                 value = form_field.to_python(row.data[name])
-            except ValidationError:
+            except ValidationError as error:
+                if getattr(error, "code", None) == "ambiguous_timezone" and error.params:
+                    local = form_field.prepare_value(current)
+                    if abs(error.params["datetime"] - local) < TIME_PRECISION:
+                        row.data[name] = current
                 continue
             if type(value) is type(current) and abs(_naive(value) - _naive(current)) < TIME_PRECISION:
-                row.data[name] = form_field.prepare_value(current)
+                row.data[name] = current
 
 
 def _naive(value: dt.datetime | dt.time) -> dt.datetime:
     if isinstance(value, dt.time):
         return dt.datetime.combine(dt.date.min, value.replace(tzinfo=None))
-    return timezone.make_naive(value) if timezone.is_aware(value) else value
+    return timezone.make_naive(value, dt.UTC) if timezone.is_aware(value) else value
 
 
 # Forms
@@ -727,7 +749,10 @@ def check_import(model_admin: Any, request: HttpRequest, table: Table, content: 
             row.raw[column.name] = _text(cell)
             if column.name not in relations:
                 form_field = probe.fields[column.name]
-                row.data[column.name] = _form_value(cell, form_field, table, aliases[column.name])
+                value = _form_value(cell, form_field, table, aliases[column.name])
+                if isinstance(form_field, forms.BooleanField) and value not in ("", "true", "false"):
+                    row.add_error(column.name, _("Enter true or false."))
+                row.data[column.name] = value
     for relation in relations.values():
         _resolve(relation, rows)
     _match_records(model_admin, request, mapping, rows, form_class)
@@ -755,15 +780,20 @@ def check_import(model_admin: Any, request: HttpRequest, table: Table, content: 
                 row.denied = True
                 row.add_error("", _("You can’t add %(name)s.") % {"name": opts.verbose_name_plural})
             continue
-        # Before validation, which writes the row's values into the record.
-        row.current = {column.name: _current(row.obj, form, column) for column in mapping.columns}
-        row.changed = list(form.changed_data)
-        if not row.changed:
-            continue
-        if not model_admin.has_change_permission(request, row.obj):
+        if not model_admin.has_change_permission(request, row.obj) and (
+            not model_admin.has_view_permission(request, row.obj) or form.has_changed()
+        ):
             row.denied = True
             row.add_error("", _("You can’t change this %(name)s.") % {"name": opts.verbose_name})
             continue
+        excluded = set(model_admin.get_exclude(request, row.obj) or ())
+        for name in excluded.intersection(row.data):
+            row.add_error(name, _("This field can’t be imported."))
+        # Before validation, which writes the row's values into the record.
+        row.changed = [name for name in form.changed_data if name not in excluded]
+        row.current = {
+            column.name: _current(row.obj, form, column) for column in mapping.columns if column.name not in excluded
+        }
         for name in set(model_admin.get_readonly_fields(request, row.obj)).intersection(row.changed):
             row.add_error(name, _("This field can’t be changed."))
     formset.is_valid()
@@ -880,7 +910,7 @@ def preview_rows(model_admin: Any, result: ImportResult) -> list[PreviewRow]:
             for error in errors
         ]
         url = ""
-        if row.obj is not None and row.obj.pk is not None:
+        if not row.denied and row.obj is not None and row.obj.pk is not None:
             url = reverse(
                 model_admin.url_name("change"), args=(quote(row.obj.pk),), current_app=model_admin.admin_site.name
             )
@@ -892,7 +922,7 @@ def _preview_cell(
     row: Row, column: Column, relation: _Relation | None, errors: list[str], empty: str, colors: dict[str, str] | None
 ) -> PreviewCell:
     name = column.name
-    if errors:
+    if row.denied or errors:
         return PreviewCell(cell_for_value(row.raw.get(name) or None, empty), errors=errors)
     if row.obj is not None and name not in row.changed:
         return PreviewCell(_display(row.current.get(name), column, empty, colors))

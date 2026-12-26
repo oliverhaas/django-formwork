@@ -3,8 +3,9 @@
 import csv
 import io
 import json
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import PurePosixPath
 
 import pytest
 from admin_app.models import Category, Item, Part, Tag
@@ -17,6 +18,7 @@ from django.db import connection, models
 from django.db.models import Count
 from django.test.utils import CaptureQueriesContext, isolate_apps
 from django.urls import reverse
+from django.utils import timezone
 from openpyxl import load_workbook
 
 from django_formwork.admin import ModelAdmin, display, site
@@ -333,6 +335,33 @@ def make_job(user, **fields):
     return ExportJob.objects.create(user=user, content_type=ContentType.objects.get_for_model(Item), **fields)
 
 
+def test_export_path_changes_for_the_same_job_and_filename(admin_user):
+    job = make_job(admin_user)
+    field = job._meta.get_field("file")
+    first = field.generate_filename(job, "records.csv")
+    second = field.generate_filename(job, "records.csv")
+
+    assert first != second
+    assert PurePosixPath(first).name == "records.csv"
+
+
+def test_next_background_export_removes_expired_jobs_and_files(
+    admin_user, admin_client, items, monkeypatch, django_capture_on_commit_callbacks
+):
+    expired = make_job(admin_user)
+    run_export_job(expired.pk)
+    expired.refresh_from_db()
+    ExportJob.objects.filter(pk=expired.pk).update(finished_at=timezone.now() - timedelta(days=8))
+    monkeypatch.setattr(site.get_model_admin(Item), "export_background_threshold", 1)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        export(admin_client, "csv")
+
+    assert not ExportJob.objects.filter(pk=expired.pk).exists()
+    assert not expired.file.storage.exists(expired.file.name)
+    assert ExportJob.objects.get().file
+
+
 def test_exports_page_polls_while_a_job_runs(admin_client, admin_user):
     job = make_job(admin_user)
 
@@ -363,3 +392,46 @@ def test_job_without_its_admin_fails_with_the_reason(admin_user):
     job.refresh_from_db()
     assert job.status == ExportJob.Status.FAILED
     assert "gone" in job.error
+
+
+def test_excel_keeps_formula_like_text(admin_client, items):
+    item, _ = items
+    Item.objects.filter(pk=item.pk).update(notes="=see page 3")
+
+    content = export(admin_client, "xlsx", "status=archived").content
+    headers, values = load_workbook(io.BytesIO(content), data_only=True).active.values
+
+    assert dict(zip(headers, values, strict=True))["notes"] == "=see page 3"
+    assert csv_rows(export(admin_client, "csv", "status=archived"))[0]["notes"] == "=see page 3"
+
+
+@pytest.mark.parametrize("notes", ["before\x0bafter", "a" * 32768], ids=["control", "too-long"])
+def test_excel_refuses_text_it_cannot_preserve(admin_client, items, notes):
+    item, _ = items
+    Item.objects.filter(pk=item.pk).update(notes=notes)
+    admin_client.raise_request_exception = False
+
+    response = export(admin_client, "xlsx")
+
+    assert response.status_code == 400
+    assert b"Excel" in response.content
+    assert b"notes" in response.content
+
+
+@pytest.mark.parametrize("revoked", ["site", "permission", "format"])
+def test_worker_rechecks_export_access(admin_user, monkeypatch, revoked):
+    job = make_job(admin_user)
+    model_admin = site.get_model_admin(Item)
+    if revoked == "site":
+        admin_user.is_active = False
+        admin_user.save()
+    elif revoked == "permission":
+        monkeypatch.setattr(model_admin, "has_export_permission", lambda request: False)
+    else:
+        monkeypatch.setattr(model_admin, "export_formats", ())
+
+    run_export_job(job.pk)
+
+    job.refresh_from_db()
+    assert job.status == ExportJob.Status.FAILED
+    assert not job.file

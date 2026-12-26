@@ -923,9 +923,12 @@ class ModelAdmin(BaseModelAdmin):
             return HttpResponseRedirect(f"{changelist_url}?{query}" if query else changelist_url)
         columns = self.get_export_columns(list_request)
         buffer = io.BytesIO()
-        export_format.write(
-            columns, exports.export_rows(columns, queryset, partial(self.prepare_rows, list_request)), buffer
-        )
+        try:
+            export_format.write(
+                columns, exports.export_rows(columns, queryset, partial(self.prepare_rows, list_request)), buffer
+            )
+        except formats.FileError as error:
+            return HttpResponseBadRequest(str(error), content_type="text/plain")
         response = HttpResponse(buffer.getvalue(), content_type=export_format.content_type)
         filename = exports.export_filename(self.export_name(), export_format)
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
@@ -937,6 +940,7 @@ class ModelAdmin(BaseModelAdmin):
 
         from django_formwork.admin.models import ExportJob
 
+        ExportJob.delete_expired()
         job = ExportJob.objects.create(
             user_id=cast("int | str", request.user.pk),
             site_name=self.admin_site.name,

@@ -1,7 +1,6 @@
 """The file types a list exports to and imports from: CSV, Excel and JSON."""
 
-from __future__ import annotations
-
+import codecs
 import csv
 import datetime as dt
 import decimal
@@ -12,6 +11,7 @@ import zipfile
 from dataclasses import dataclass, field
 from importlib.util import find_spec
 from typing import TYPE_CHECKING, Any, BinaryIO, ClassVar
+from xml.etree.ElementTree import ParseError
 
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
@@ -37,7 +37,7 @@ MISSING: Any = _Missing()
 
 
 class FileError(ValueError):
-    """A file that can't be read as a table; the message says why, for the user."""
+    """A user-facing error reading or writing a table."""
 
 
 @dataclass(slots=True)
@@ -124,6 +124,11 @@ class CsvFormat(FileFormat):
         try:
             text = data.decode("utf-8-sig")
         except UnicodeDecodeError:
+            # Windows-1252 text has few bytes that happen to be valid UTF-8, such as the end of „groß“.
+            valid = sum(not char.isascii() for char in data.decode("utf-8", errors="ignore"))
+            invalid = data.decode("utf-8", errors="replace").count("\N{REPLACEMENT CHARACTER}")
+            if valid > invalid or data.startswith(codecs.BOM_UTF8):
+                raise FileError(_("The file isn’t valid UTF-8 text.")) from None
             # What Excel on Windows saves as "CSV" without the UTF-8 option.
             try:
                 text = data.decode("cp1252")
@@ -139,11 +144,14 @@ class CsvFormat(FileFormat):
         if not records or _blank(records[0]):
             raise FileError(_("The file is empty."))
         headers = [header.strip() for header in records[0]]
-        rows = [
-            (number, (cells + [""] * len(headers))[: len(headers)])
-            for number, cells in enumerate(records[1:], start=2)
-            if not _blank(cells)
-        ]
+        rows = []
+        for number, cells in enumerate(records[1:], start=2):
+            if _blank(cells):
+                continue
+            if not _blank(cells[len(headers) :]):
+                raise FileError(_("Row %(row)s has more cells than the header.") % {"row": number})
+            # Excel leaves out the empty cells at the end of some rows.
+            rows.append((number, (cells + [""] * len(headers))[: len(headers)]))
         return Table(headers, rows, decimal_comma=delimiter == ";")
 
 
@@ -198,13 +206,40 @@ class XlsxFormat(FileFormat):
 
     def write(self, columns: list[Column], rows: Iterable[list[Any]], stream: BinaryIO) -> None:
         from openpyxl import Workbook
+        from openpyxl.cell import WriteOnlyCell
+        from openpyxl.utils.exceptions import IllegalCharacterError
 
+        max_cell_length = 32_767
         workbook = Workbook(write_only=True)
         sheet = workbook.create_sheet()
-        sheet.append([column.name for column in columns])
-        for row in rows:
-            sheet.append([self.cell(value, column.structured) for column, value in zip(columns, row, strict=True)])
-        workbook.save(stream)
+
+        def text_cell(value: Any, column: Column, number: int) -> Any:
+            if not isinstance(value, str):
+                return value
+            location = {"row": number, "column": column.name}
+            if len(value) > max_cell_length:
+                raise FileError(_("Text in row %(row)s, column %(column)s exceeds Excel’s cell limit.") % location)
+            try:
+                result = WriteOnlyCell(sheet, value=value)
+            except IllegalCharacterError:
+                raise FileError(
+                    _("Excel cannot store a character in row %(row)s, column %(column)s.") % location
+                ) from None
+            result.data_type = "s"
+            return result
+
+        try:
+            sheet.append([text_cell(column.name, column, 1) for column in columns])
+            for number, row in enumerate(rows, start=2):
+                sheet.append(
+                    [
+                        text_cell(self.cell(value, column.structured), column, number)
+                        for column, value in zip(columns, row, strict=True)
+                    ]
+                )
+        finally:
+            # Saving closes the write-only sheet and removes its temporary file.
+            workbook.save(stream)
 
     @staticmethod
     def cell(value: Any, structured: bool) -> Any:
@@ -222,10 +257,13 @@ class XlsxFormat(FileFormat):
 
         try:
             workbook = load_workbook(stream, read_only=True, data_only=True)
-        except InvalidFileException, zipfile.BadZipFile, KeyError, ValueError, OSError:
+        except InvalidFileException, zipfile.BadZipFile, KeyError, ValueError, OSError, ParseError:
             raise FileError(_("The file isn’t an Excel workbook.")) from None
         try:
+            if not workbook.worksheets:
+                raise FileError(_("The Excel workbook has no worksheets."))
             sheet = workbook.worksheets[0]
+            sheet.reset_dimensions()
             records = sheet.iter_rows(values_only=True)
             first = next(records, None)
             if first is None or _blank(first):
@@ -239,6 +277,8 @@ class XlsxFormat(FileFormat):
                 for number, cells in enumerate(records, start=2)
                 if not _blank(cells[: len(headers)])
             ]
+        except ParseError, zipfile.BadZipFile:
+            raise FileError(_("The Excel worksheet is damaged.")) from None
         finally:
             workbook.close()
         return Table(headers, rows)
