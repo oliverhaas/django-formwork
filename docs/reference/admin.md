@@ -121,7 +121,8 @@ FORMWORK_ADMIN_SITE = "myproject.admin_site.MyAdminSite"
 
 Rebuild the CSS after each upgrade of django-formwork, as newer templates can use classes
 the old build lacks. `admin.css` marks the build with its version, and the system check
-`formwork_admin.W501` warns while a site's stylesheets carry another one.
+`formwork_admin.W501` warns while a site's stylesheets carry another one. `W505` names a
+stylesheet that is not built yet.
 
 The navigation and the actions use Lucide icons, so run `manage.py formwork install`
 once, as for the widgets.

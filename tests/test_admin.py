@@ -4521,7 +4521,8 @@ def test_view_on_site_redirects_to_the_object(admin_client, catalog):
     assert response["Location"].endswith(f"/items/{catalog.alpha.pk}/")
 
 
-def test_registered_admins_pass_the_checks():
+def test_registered_admins_pass_the_checks(monkeypatch):
+    monkeypatch.setattr(admin.AdminSite, "stylesheets", ())
     assert checks.run_checks(tags=[checks.Tags.admin]) == []
 
 
@@ -4531,10 +4532,14 @@ def test_registered_admins_pass_the_checks():
         (f':root{{--formwork-admin-css:"{__version__}"}}', []),
         (':root{--formwork-admin-css:"0.0.1"}', ["formwork_admin.W501"]),
         ("body{color:red}", ["formwork_admin.W501"]),
+        (None, ["formwork_admin.W505"]),
     ],
 )
-def test_check_warns_while_a_site_css_comes_from_another_version(tmp_path, settings, monkeypatch, css, warnings):
-    (tmp_path / "site.css").write_text(css)
+def test_check_warns_about_a_site_css_that_is_missing_or_from_another_version(
+    tmp_path, settings, monkeypatch, css, warnings
+):
+    if css is not None:
+        (tmp_path / "site.css").write_text(css)
     settings.STATICFILES_DIRS = [str(tmp_path)]
     monkeypatch.setattr("django_formwork.admin.sites._sites", {})
     monkeypatch.setattr("django_formwork.admin.sites._all_sites", set())
@@ -4547,6 +4552,7 @@ def test_check_warns_while_a_site_css_comes_from_another_version(tmp_path, setti
 def test_check_reports_two_sites_with_the_same_name(monkeypatch):
     monkeypatch.setattr("django_formwork.admin.sites._sites", {})
     monkeypatch.setattr("django_formwork.admin.sites._all_sites", set())
+    monkeypatch.setattr(admin.AdminSite, "stylesheets", ())
     for name in ("shared", "shared", "other"):
         admin.AdminSite(name=name)
 

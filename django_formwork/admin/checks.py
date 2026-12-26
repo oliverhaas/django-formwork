@@ -113,10 +113,23 @@ def check_stylesheets(app_configs: Sequence[AppConfig] | None, **kwargs: Any) ->
     seen = set()
     for admin_site in list(_sites.values()):
         local = [href for href in admin_site.stylesheets if "//" not in href]
-        paths = [path for href in local if isinstance(path := finders.find(href), str)]
-        if not paths or tuple(local) in seen:
+        if tuple(local) in seen:
             continue
         seen.add(tuple(local))
+        found = {href: finders.find(href) for href in local}
+        warnings += [
+            checks.Warning(
+                f"The admin site '{admin_site.name}' links the stylesheet '{href}', which no static files finder finds.",
+                hint="Build it with your Tailwind step, and name its static path in the stylesheets of the site.",
+                obj=type(admin_site),
+                id="formwork_admin.W505",
+            )
+            for href, path in found.items()
+            if not path
+        ]
+        paths = [path for path in found.values() if isinstance(path, str)]
+        if not paths:
+            continue
         built = {match[2] for path in paths for match in _CSS_VERSION.finditer(Path(path).read_text(errors="replace"))}
         if __version__ not in built:
             warnings.append(
