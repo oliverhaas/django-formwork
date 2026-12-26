@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import inspect
 import re
 import shutil
 import subprocess
@@ -15,7 +16,7 @@ from django.core.management import call_command
 import django_formwork
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from playwright.sync_api import Locator
 
@@ -46,6 +47,24 @@ def django_db_setup(django_db_setup, django_db_blocker):
     yield
     with django_db_blocker.unblock():
         asyncio.run(sync_to_async(connections.close_all)())
+
+
+@pytest.fixture(autouse=True)
+def _roll_back_the_rows_of_async_tests(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Async tests query from asgiref's executor thread, whose connection the transaction of ``django_db`` leaves out."""
+    if not inspect.iscoroutinefunction(request.function) or not request.node.get_closest_marker("django_db"):
+        yield
+        return
+    from asgiref.sync import SyncToAsync
+    from django.db import transaction
+
+    request.getfixturevalue("db")
+    run = SyncToAsync.single_thread_executor.submit
+    atomic = transaction.atomic()
+    run(atomic.__enter__).result()
+    yield
+    run(transaction.set_rollback, True).result()  # noqa: FBT003
+    run(atomic.__exit__, None, None, None).result()
 
 
 def extract_messages(package: Path) -> str:
