@@ -57,11 +57,16 @@ One query covers all rows for:
   `violation_error_message` and `nulls_distinct` not set to `False`.
 - Every `CheckConstraint`.
 
-These still run per row, through Django's own `constraint.validate()`:
+These still run per row, through Django's own code or yours:
 
 - A `UniqueConstraint` with a `condition`, expressions, a custom message or
   `nulls_distinct=False`.
-- A `UniqueConstraint` over a `GeneratedField` or a field with a `db_collation`.
+- A `UniqueConstraint` over a `GeneratedField`, a `JSONField` or a field with a
+  `db_collation`.
+- `unique` and `unique_together` over a `JSONField`.
+- A constraint class that overrides `validate()`.
+- Every check of a form or a model that overrides `validate_unique()` or
+  `validate_constraints()`.
 
 The database checks run in the formset's `full_clean()`, before `validate_max` and
 `clean()`, as Django runs them in each form's `full_clean()`. A `clean()` override

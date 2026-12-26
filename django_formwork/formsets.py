@@ -20,8 +20,10 @@ tableless query ``Q.check`` runs, wrapped as side-by-side scalar subqueries).
 The only constraints still replayed per form with Django's own
 ``constraint.validate()`` are the ones neither pass can batch: conditional or
 expression unique constraints, custom message uniques, and unique constraints
-touching a ``GeneratedField`` or a field with a custom ``db_collation``.  The
-validation outcome is identical to stock Django: same errors, same messages,
+touching a ``GeneratedField``, a ``JSONField`` or a field with a custom
+``db_collation``.  A constraint class with a ``validate()`` of its own, and a
+form or a model that overrides ``validate_unique()`` or
+``validate_constraints()``, keep their own code too.  The validation outcome is identical to stock Django: same errors, same messages,
 same placement (field key vs ``__all__``); only the query count changes.
 
 Two known divergences remain, both Python-side replays of a comparison the
@@ -49,7 +51,7 @@ from functools import cached_property, partial
 from typing import TYPE_CHECKING, Any, TypeGuard, cast
 from uuid import UUID
 
-from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, EmptyResultSet, ValidationError
 from django.db import DatabaseError, connection, connections, router, transaction
 from django.db.models import (
     BooleanField,
@@ -58,6 +60,7 @@ from django.db.models import (
     Field,
     ForeignKey,
     IntegerField,
+    JSONField,
     Model,
     Q,
     UniqueConstraint,
@@ -127,8 +130,8 @@ class _BatchedUniquenessMixin:
     every ``CheckConstraint`` (all forms in one round trip).  What stays on
     Django's per-form ``constraint.validate()`` path is only what cannot share a
     batched query: conditional or expression ``UniqueConstraint`` s, custom
-    violation messages, and constraints touching a ``GeneratedField`` or a
-    custom ``db_collation``.  Either way the result is identical to stock; see
+    violation messages, and constraints touching a ``GeneratedField``, a
+    ``JSONField`` or a custom ``db_collation``.  Either way the result is identical to stock; see
     the module docstring for the known collation and time-zone divergences.
     """
 
@@ -184,6 +187,7 @@ class _BatchedUniquenessMixin:
         """
         if not (
             isinstance(constraint, UniqueConstraint)
+            and type(constraint).validate is UniqueConstraint.validate
             and constraint.condition is None
             and not constraint.contains_expressions
             and constraint.nulls_distinct is not False
@@ -302,7 +306,11 @@ class _BatchedUniquenessMixin:
         errors: dict[str, list[ValidationError]] = {}
         for model_class, constraints in instance.get_constraints():
             for constraint in constraints:
-                if taken is not None and self._is_batchable_unique(constraint, model_class):
+                if (
+                    taken is not None
+                    and self._is_batchable_unique(constraint, model_class)
+                    and self._compares_in_python(instance, model_class, tuple(constraint.fields))
+                ):
                     # validate() early-returns on an excluded field; mirror that,
                     # otherwise consult the prefetched existence set in this
                     # constraint's Meta position.
@@ -366,6 +374,8 @@ class _BatchedUniquenessMixin:
                 for constraint in constraints:
                     if not isinstance(constraint, CheckConstraint):
                         continue
+                    if type(constraint).validate is not CheckConstraint.validate:
+                        continue
                     if exclude and constraint._expression_refs_exclude(model_class, constraint.condition, exclude):  # type: ignore[attr-defined]  # noqa: SLF001
                         continue
                     against = instance._get_field_expression_map(meta=model_class._meta, exclude=exclude)  # noqa: SLF001
@@ -395,7 +405,11 @@ class _BatchedUniquenessMixin:
         fragments: list[str] = []
         params: list[Any] = []
         for condition, against in items:
-            sql, sql_params = self._build_check_query(condition, against, using).get_compiler(using=using).as_sql()
+            try:
+                sql, sql_params = self._build_check_query(condition, against, using).get_compiler(using=using).as_sql()
+            except EmptyResultSet:
+                # A condition that no row can meet, such as an empty ``__in``. Q.check() fails the row without a query.
+                sql, sql_params = "NULL", ()
             fragments.append(f"({sql})")
             params.extend(sql_params)
         # FROM-less SELECT: valid on PostgreSQL/SQLite, not Oracle. The caller
@@ -452,6 +466,19 @@ class _BatchedUniquenessMixin:
             values.append(value)
         return tuple(values)
 
+    def _compares_in_python(self, instance: Model, model_class: type[Model], fields: tuple[str, ...]) -> bool:
+        """Whether Python can compare the values of ``fields`` with stored ones, for a set lookup.
+
+        It cannot for JSON, where ``1`` equals ``True``, and for a value without a hash, such as an array's list.
+        """
+        if any(isinstance(instance._meta.get_field(name), JSONField) for name in fields):  # noqa: SLF001
+            return False
+        try:
+            hash(self._unique_lookup(instance, model_class, fields))
+        except TypeError:
+            return False
+        return True
+
     def _prefetch_unique(
         self,
         forms: list[Any],
@@ -474,7 +501,7 @@ class _BatchedUniquenessMixin:
             using = router.db_for_write(instance.__class__, instance=instance) if for_write else None
             for model_class, fields in unique_by_form[form]:
                 lookup = self._unique_lookup(instance, model_class, fields)
-                if lookup is None:
+                if lookup is None or not self._compares_in_python(instance, model_class, fields):
                     continue
                 key = (id(model_class), fields, using)
                 wanted[key] = (model_class, fields, using)
@@ -515,6 +542,10 @@ class _BatchedUniquenessMixin:
         for model_class, fields in checks:
             lookup = self._unique_lookup(instance, model_class, fields)
             if lookup is None:
+                continue
+            if not self._compares_in_python(instance, model_class, fields):
+                for key, messages in instance._perform_unique_checks([(model_class, fields)]).items():  # noqa: SLF001
+                    errors.setdefault(key, []).extend(messages)
                 continue
             pks = set(taken.get((id(model_class), fields, using), {}).get(lookup, set()))
             if not instance._state.adding and instance._is_pk_set(model_class._meta):  # noqa: SLF001

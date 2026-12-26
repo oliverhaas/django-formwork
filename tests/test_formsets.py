@@ -18,6 +18,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from admin_app.models import Category, Item
 from django import forms
 from django.db import DatabaseError, connection, models
 from django.db.models import QuerySet
@@ -556,6 +557,84 @@ class TestCustomMessageUniqueParity:
 # ---------------------------------------------------------------------------
 # Efficiency: Meta UniqueConstraint is batched too
 # ---------------------------------------------------------------------------
+
+
+class LenientForm(forms.ModelForm):
+    def validate_unique(self):
+        pass
+
+
+class LenientFormworkForm(FormworkModelForm):
+    def validate_unique(self):
+        pass
+
+
+class NamedCheck(models.CheckConstraint):
+    def validate(self, model, instance, exclude=None, using="default"):
+        if instance.note == "BAD":
+            raise forms.ValidationError(f"{instance.left} is bad.")
+
+
+class NamedUnique(models.UniqueConstraint):
+    def validate(self, model, instance, exclude=None, using="default"):
+        raise forms.ValidationError(f"{instance.left} is taken.")
+
+
+class TestOwnChecksParity:
+    """The checks that a project writes itself run as Django runs them."""
+
+    ROWS = _data([{"left": "a", "right": "b", "note": "BAD"}, {"left": "c", "right": "d", "note": ""}])
+    FIELDS = ("left", "right", "note")
+
+    def test_overridden_checks_of_the_model(self, monkeypatch):
+        def validate_unique(self, exclude=None):
+            raise forms.ValidationError({"right": f"{self.left} is taken."})
+
+        def validate_constraints(self, exclude=None):
+            raise forms.ValidationError(f"{self.left} is not allowed.")
+
+        monkeypatch.setattr(CheckThenUnique, "validate_unique", validate_unique)
+        monkeypatch.setattr(CheckThenUnique, "validate_constraints", validate_constraints)
+
+        _assert_parity(CheckThenUnique, self.FIELDS, self.ROWS)
+
+    def test_overridden_check_of_the_form(self):
+        UniqueCode.objects.create(code="TAKEN")
+        data = _data([{"code": "TAKEN"}, {"code": "FREE"}])
+
+        for form, factory in [
+            (LenientForm, modelformset_factory),
+            (LenientFormworkForm, formwork_modelformset_factory),
+        ]:
+            assert factory(UniqueCode, form=form, fields=["code"], extra=0)(data).is_valid()
+
+    @pytest.mark.parametrize(
+        "constraint",
+        [
+            NamedCheck(condition=~models.Q(note="BAD"), name="named_check"),
+            NamedUnique(fields=["left", "right"], name="named_unique"),
+            models.CheckConstraint(condition=models.Q(note__in=[]), name="no_note"),
+            models.CheckConstraint(condition=~models.Q(note__in=[]), name="any_note"),
+        ],
+        ids=lambda constraint: constraint.name,
+    )
+    def test_constraint(self, monkeypatch, constraint):
+        monkeypatch.setattr(CheckThenUnique._meta, "constraints", [constraint])
+
+        _assert_parity(CheckThenUnique, self.FIELDS, self.ROWS)
+
+    @pytest.mark.parametrize("kind", ["unique", "constraint"])
+    def test_unique_json(self, monkeypatch, kind):
+        """``1`` and ``true`` are two JSON values that Python counts as equal."""
+        Item.objects.create(name="Lamp", category=Category.objects.create(name="Kitchen"), data={"on": 1})
+        if kind == "constraint":
+            constraint = models.UniqueConstraint(fields=["data"], name="unique_data")
+            monkeypatch.setattr(Item._meta, "constraints", [constraint])
+        else:
+            monkeypatch.setattr(Item._meta.get_field("data"), "_unique", True)
+        rows = [{"name": "Kettle", "data": data} for data in ('{"on": 1}', '{"on": true}', '{"on": 2}', "")]
+
+        _assert_parity(Item, ["name", "data"], _data(rows))
 
 
 class TestMetaConstraintEfficiency:

@@ -37,6 +37,7 @@ from django.forms import FileField, Form, ModelForm, MultiValueField
 from django.forms.forms import DeclarativeFieldsMetaclass
 from django.forms.formsets import DELETION_FIELD_NAME
 from django.forms.models import (
+    BaseModelForm,
     InlineForeignKeyField,
     ModelChoiceField,
     ModelChoiceIteratorValue,
@@ -776,13 +777,24 @@ class _DirtyOnlyModelFormMixin(StoredRowMixin, _DirtyOnlyFormMixin):
         except ValidationError as e:
             self._update_errors(e)
 
+    def _defers_checks(self) -> bool:
+        """Whether the formset runs the uniqueness and constraint checks of this form.
+
+        A method that the form or the model overrides runs per form, as the formset stands in for Django's own only.
+        """
+        return getattr(self, "_defer_unique_to_formset", False) and all(
+            getattr(getattr(owner, name), "__func__", None) is getattr(base, name)
+            for owner, base in ((self, BaseModelForm), (self.instance, Model))
+            for name in ("validate_unique", "validate_constraints")
+        )
+
     def _post_clean(self) -> None:
         self._clean_instance()
         # A FormworkBaseModelFormSet runs every child's against-the-database
         # uniqueness and constraint checks once, in a batched pass on the formset
         # (see django_formwork.formsets). When so instructed, skip both here and
         # record that we deferred so the formset knows to cover this form.
-        if getattr(self, "_defer_unique_to_formset", False):
+        if self._defers_checks():
             self._uniqueness_deferred = True
         else:
             if self._validate_unique:
@@ -794,7 +806,7 @@ class _DirtyOnlyModelFormMixin(StoredRowMixin, _DirtyOnlyFormMixin):
         await sync_to_async(self._clean_instance)()
         # See _post_clean(): the formset batches the uniqueness and constraint
         # checks; skip both here and record that we deferred when instructed.
-        if getattr(self, "_defer_unique_to_formset", False):
+        if self._defers_checks():
             self._uniqueness_deferred = True
         else:
             if self._validate_unique:
