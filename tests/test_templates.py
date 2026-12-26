@@ -868,6 +868,16 @@ def test_as_control_names_a_choice_group_and_a_dropdown_trigger():
     assert role.find(id=label_id).get_text() == "Role"
 
 
+def test_as_control_describes_a_choice_group_by_its_help_text_and_its_error():
+    class LevelForm(FormworkForm):
+        level = forms.ChoiceField(choices=[("junior", "Junior")], widget=forms.RadioSelect, help_text="Now.")
+
+    soup = BeautifulSoup(str(LevelForm({})["level"].as_control()), "html.parser")
+
+    ids = soup.select_one("[role=group]")["aria-describedby"].split()
+    assert [soup.find(id=name).get_text(strip=True) for name in ids] == ["Now.", "This field is required."]
+
+
 def test_as_control_shows_the_error_and_the_changed_mark():
     form = _ControlForm(data={"name": "", "level": "senior", "role": "dev"})
     form.is_valid()

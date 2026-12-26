@@ -12,8 +12,11 @@
 <div class="card overflow-hidden card-border border-base-300 bg-base-100 shadow-sm">
   {% block toolbar %}
   {% if filter_form %}
+  {% set filters = filter_form.get_context() %}
   <form method="get" role="search" class="flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-base-300 px-4 py-3 [&_.fieldset]:py-0">
-    {% for field in filter_form %}
+    {% if filters.errors %}<div class="w-full">{% with errors = filters.errors %}{% include "formwork/forms/errors.html" %}{% endwith %}</div>{% endif %}
+    {% for field in filters.hidden_fields %}{{ field }}{% endfor %}
+    {% for field, _errors in filters.fields %}
     <div class="min-w-0 flex-1 basis-48">{{ field.as_field_group() }}</div>
     {% endfor %}
     <div class="flex gap-2">

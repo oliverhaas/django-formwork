@@ -147,7 +147,7 @@ and the cells of a row. The row has the object as `object`:
 ```
 
 A `filter_form` in the context shows above the table as a GET form, so the
-filters go in the URL. Clear shows while a filter has a value. With
+filters go in the URL. Errors that belong to no field show above them. Clear shows while a filter has a value. With
 `paginate_by`, the count and the page links show below the table, and the
 links keep the filters. A list without rows shows "Nothing here yet"; the
 `empty` block changes that.
@@ -175,8 +175,11 @@ The example's company list (`examples/full/crm`) is a page of this kind; see
 
 `formwork/pages/form.html` is the page of a `CreateView` or an `UpdateView`. It
 shows the form in a card, with Save and Cancel below it. Cancel goes to
-`cancel_url` from the context, or else to the view's `success_url`. The `form`
-block changes what the card holds, and `form_actions` changes the buttons.
+`cancel_url` from the context, or else to the view's `success_url`. A
+`success_url` with a placeholder, such as `/projects/{id}/`, is filled from the
+object; a `CreateView` has no object yet, so it then needs a `cancel_url` to show
+Cancel. The `form` block changes what the card holds, and `form_actions` changes
+the buttons.
 
 ### Detail
 

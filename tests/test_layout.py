@@ -12,6 +12,7 @@ from django.contrib.auth.models import User
 from django.contrib.messages import constants
 from django.contrib.messages.storage.base import Message
 from django.contrib.messages.storage.session import SessionStorage
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.http import HttpResponse
 from django.template import engines
@@ -218,6 +219,23 @@ def test_list_shell_offers_clear_while_a_filter_is_on(rf, data, clear):
 
 
 @pytest.mark.integration
+def test_list_shell_shows_a_filter_error_that_belongs_to_no_field(rf):
+    class RangeFilter(ProjectFilter):
+        sort = forms.CharField(widget=forms.HiddenInput)
+
+        def clean(self):
+            raise ValidationError("Pick an earlier start.")
+
+    data = {"q": "oak", "sort": "name"}
+    soup = _page(
+        "formwork/pages/list.html", {"filter_form": RangeFilter(data), "object_list": []}, rf.get("/projects/", data)
+    )
+    form = soup.select_one("form[role=search]")
+    assert "Pick an earlier start." in form.get_text()
+    assert [field["value"] for field in form.select("input[name=sort]")] == ["name"]
+
+
+@pytest.mark.integration
 def test_list_shell_puts_the_table_block_between_the_filters_and_the_pages(rf):
     source = '{% extends "formwork/pages/list.html" %}{% block table %}<table id="rows"></table>{% endblock %}'
     context = {
@@ -237,6 +255,8 @@ def test_list_shell_puts_the_table_block_between_the_filters_and_the_pages(rf):
         ({"cancel_url": "/back/"}, ["/back/"]),
         ({"view": SimpleNamespace(success_url="/projects/")}, ["/projects/"]),
         ({"cancel_url": "/back/", "view": SimpleNamespace(success_url="/projects/")}, ["/back/"]),
+        ({"view": SimpleNamespace(success_url="/teams/{id}/", object=SimpleNamespace(id=7))}, ["/teams/7/"]),
+        ({"view": SimpleNamespace(success_url="/teams/{id}/", object=None)}, []),
         ({}, []),
     ],
 )
