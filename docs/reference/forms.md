@@ -254,7 +254,8 @@ form = TicketEditForm(request.POST, instance=ticket, validate_dirty_only=True)
 For a field the user did not change:
 
 - field validators and the `clean_<field>` method do not run
-- model field validation, unique checks, and constraint checks exclude it
+- model field validation excludes it, and so do the unique checks and the constraints that
+  read no changed field
 - the stored value is carried into `cleaned_data` and left untouched on the
   instance, so an unchanged relation is never re-assigned
 
@@ -262,9 +263,9 @@ A field that the post leaves out counts as unchanged, so a form that posts
 only its changed fields validates only those. Changed fields validate as usual,
 and the form-wide `clean()` method always runs. `Form.changed_data` decides whether a field counts as
 changed: it compares the posted value against the initial data of the form,
-and with `instance=` bound, the initial data is what the database holds. The
-model-level exclusions apply only to existing instances. On create, the
-`full_clean()` of the instance covers every field.
+and with `instance=` bound, the initial data is what the database holds. A value from
+`initial=` that differs from the stored one counts as changed when the form posts it. On
+create, a `FormworkModelForm` ignores the flag and validates every field.
 
 On a `FormworkModelForm` the flag requires the model to provide
 `get_dirty_fields()`. Inherit [`FormworkModel`](#formworkmodel), or mix

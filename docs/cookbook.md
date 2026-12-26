@@ -304,10 +304,10 @@ def cookbook_step6(request):
 ```
 
 Editing only the description of the LEGACY ticket now validates and saves.
-Unchanged fields skip their field validators, `clean_<field>` methods,
-model-level validation, and unique and constraint checks; their stored values
-carry through untouched. On create, the model's `full_clean()` covers every
-field as usual. See the [forms reference](reference/forms.md#validate_dirty_only)
+Unchanged fields skip their field validators, `clean_<field>` methods and
+model-level validation, and their stored values carry through untouched. A unique
+check or a constraint runs when it reads a changed field. On create, the form
+validates every field as usual. See the [forms reference](reference/forms.md#validate_dirty_only)
 for the exact rules.
 
 On this form, `data-formwork-dirty` from step 3 highlights the fields you

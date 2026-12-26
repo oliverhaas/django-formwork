@@ -9,9 +9,11 @@ skip every validator that could fail on legacy data: field validators,
 from __future__ import annotations
 
 import pytest
+from admin_app.models import Category, Item
 from django import forms
 from django.core.exceptions import ImproperlyConfigured, ValidationError
-from e2e.models import BasicFormData, DirtyTrackedData, DirtyUniquePair
+from django.db import models
+from e2e.models import BasicFormData, DirtyTrackedData, DirtyUniquePair, Region
 
 from django_formwork.forms import FormworkForm, FormworkModelForm
 from django_formwork.widgets import SelectMultiple
@@ -568,3 +570,97 @@ def test_changed_slug_without_collision_stays_valid():
     form.save()
     obj.refresh_from_db()
     assert obj.slug == "gamma"
+
+
+@pytest.mark.parametrize(
+    "constraint",
+    [
+        models.CheckConstraint(condition=~models.Q(name=models.F("note")), name="other_note"),
+        models.UniqueConstraint(fields=["note"], condition=models.Q(name="Ada"), name="unique_note_of_ada"),
+        models.UniqueConstraint(models.functions.Lower("name"), "note", name="unique_name_and_note"),
+    ],
+    ids=lambda constraint: constraint.name,
+)
+def test_a_constraint_that_reads_a_changed_and_an_unchanged_field_runs(monkeypatch, constraint):
+    monkeypatch.setattr(DirtyTrackedData._meta, "constraints", [constraint])
+    DirtyTrackedData.objects.create(name="Ada", email="ada@example.com", note="Ada")
+    # The email is no longer valid. No constraint reads it, so it does not block the change.
+    pk = DirtyTrackedData.objects.create(name="Ada", email="LEGACY", note="Called").pk
+
+    def is_valid(note):
+        data = {"name": "Ada", "email": "LEGACY", "note": note}
+        return DirtyTrackedFormOn(data, instance=DirtyTrackedData.objects.get(pk=pk)).is_valid()
+
+    assert is_valid("Mailed")
+    assert not is_valid("Ada")
+
+
+class TrackedProxy(DirtyTrackedData):
+    class Meta:
+        app_label = "e2e"
+        proxy = True
+
+
+def test_the_unique_together_of_a_parent_model_runs_with_a_changed_field(monkeypatch):
+    monkeypatch.setattr(DirtyTrackedData._meta, "unique_together", [("name", "note")])
+    DirtyTrackedData.objects.create(name="Ada", email="ada@example.com", note="Called")
+    pk = DirtyTrackedData.objects.create(name="Ada", email="ada@example.com").pk
+    data = {"name": "Ada", "email": "ada@example.com", "note": "Called"}
+
+    form = DirtyTrackedFormOn(data, instance=TrackedProxy.objects.get(pk=pk))
+
+    assert not form.is_valid()
+
+
+def test_an_unchanged_field_that_a_constraint_reads_keeps_its_stored_value():
+    """The name fails its own validator, and the unique check of the pair still reads it."""
+    region = Region.objects.create(name="North")
+    pair = _seed_pair(region, "x" * 60)
+    other = Region.objects.create(name="South")
+
+    form = DirtyPairForm({"region": other.pk, "slug": "x" * 60}, instance=pair)
+
+    assert form.is_valid(), form.errors
+    _seed_pair(other, "x" * 60)
+    assert not DirtyPairForm({"region": other.pk, "slug": "x" * 60}, instance=pair).is_valid()
+
+
+def test_a_form_that_creates_an_object_validates_and_saves_every_field(monkeypatch):
+    monkeypatch.setattr(Item, "get_dirty_fields", dict, raising=False)
+
+    class NewItemForm(FormworkModelForm):
+        reason = forms.CharField()
+
+        class Meta:
+            model = Item
+            fields = ["name", "category", "tags", "notes", "is_featured"]
+            validate_dirty_only = True
+
+    kitchen = Category.objects.create(name="Kitchen")
+    data = {"name": "Kettle", "category": kitchen.pk, "notes": "", "reason": "Restocked"}
+
+    form = NewItemForm(data)
+    assert form.is_valid(), form.errors
+    item = form.save()
+
+    assert (item.category, item.notes, item.is_featured, list(item.tags.all())) == (kitchen, "", False, [])
+    assert NewItemForm(data | {"reason": ""}).errors == {"reason": ["This field is required."]}
+
+
+def test_an_initial_value_that_differs_from_the_stored_one_saves_when_it_is_posted():
+    north, south = (Region.objects.create(name=name) for name in ("North", "South"))
+    row = DirtyTrackedData.objects.create(name="LEGACY_BAD", email="ada@example.com", note="Called", region=north)
+    initial = {"note": "Mailed", "region": south}
+    data = {"name": "LEGACY_BAD", "email": "ada@example.com", "note": "Mailed", "region": south.pk}
+
+    form = DirtyTrackedFKForm(data, instance=DirtyTrackedData.objects.get(pk=row.pk), initial=initial)
+    assert form.is_valid(), form.errors
+    form.save()
+    row.refresh_from_db()
+    assert (row.note, row.region) == ("Mailed", south)
+
+    form = DirtyTrackedFKForm({"note": "Mailed"}, instance=row, initial={"region": north})
+    assert form.is_valid(), form.errors
+    form.save()
+    row.refresh_from_db()
+    assert row.region == south

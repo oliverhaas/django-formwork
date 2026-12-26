@@ -138,7 +138,7 @@ class FormworkBoundField(forms.BoundField):
         if form.is_bound and (
             self.name in getattr(form, "_unchanged_fields", ())
             or (
-                getattr(form, "_validate_dirty_only", False)
+                getattr(form, "_skips_unchanged", False)
                 and self.field.widget.value_omitted_from_data(form.data, form.files, self.html_name)
             )
         ):

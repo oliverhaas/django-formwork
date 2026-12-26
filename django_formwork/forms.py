@@ -31,7 +31,7 @@ from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured, ObjectDoesNotExist, ValidationError
 from django.core.files import File
-from django.db.models import JSONField, Model, QuerySet, UniqueConstraint
+from django.db.models import F, JSONField, Model, QuerySet
 from django.db.models import fields as model_fields
 from django.forms import FileField, Form, ModelForm, MultiValueField
 from django.forms.forms import DeclarativeFieldsMetaclass
@@ -42,7 +42,6 @@ from django.forms.models import (
     ModelChoiceField,
     ModelChoiceIteratorValue,
     ModelFormMetaclass,
-    ModelMultipleChoiceField,
     construct_instance,
 )
 from django.utils.formats import localize
@@ -103,6 +102,25 @@ def _holds_password(widget: Widget) -> bool:
     """Whether ``widget`` is a password input or wraps one."""
     parts = [getattr(widget, "widget", None), *getattr(widget, "widgets", ())]
     return getattr(widget, "input_type", None) == "password" or any(_holds_password(part) for part in parts if part)
+
+
+def _constraint_fields(model: Any, constraint: Any) -> set[str]:  # noqa: ANN401
+    """The names of the model fields that ``constraint`` reads."""
+    expressions = [
+        # An ExclusionConstraint pairs each expression with its operator.
+        expression[0] if isinstance(expression, list | tuple) else expression
+        for expression in getattr(constraint, "expressions", ())
+    ]
+    expressions += [*getattr(constraint, "fields", ()), getattr(constraint, "condition", None)]
+    names: set[str] = set()
+    while expressions:
+        expression = expressions.pop()
+        for name, *_lookups in model._get_expr_references(F(expression) if isinstance(expression, str) else expression):  # noqa: SLF001
+            field = model._meta.pk if name == "pk" else model._meta.get_field(name)  # noqa: SLF001
+            if field.name not in names:
+                names.add(field.name)
+                expressions += [field.expression] if field.generated else []
+    return names
 
 
 def _check_meta(cls: type) -> None:
@@ -215,10 +233,9 @@ class _DirtyOnlyFormMixin:
     the related instance there.  On an edit this does not affect saving: the
     model-form mixin excludes unchanged fields from ``construct_instance``
     (see ``_dirty_construct_exclude``), so the stored relation is left
-    untouched.  On a create every field is assigned, so an unchanged foreign
-    key's initial pk is resolved to its instance (see ``_resolves_initial``).
-    Otherwise expect a pk in ``cleaned_data[<relation>]`` for a field the user
-    left alone, not an instance.
+    untouched.  Expect a pk in ``cleaned_data[<relation>]`` for a field the
+    user left alone, not an instance.  A model form that creates an object
+    ignores the flag: it has no stored values to keep.
 
     Without the flag, a saved table row still names its unchanged cells in
     ``UNCHANGED_INPUT_NAME``.  A model form cleans their stored values like
@@ -241,6 +258,11 @@ class _DirtyOnlyFormMixin:
             validate_dirty_only = bool(getattr(meta, "validate_dirty_only", False))
         self._validate_dirty_only: bool = validate_dirty_only
         super().__init__(*args, **kwargs)
+
+    @property
+    def _skips_unchanged(self) -> bool:
+        """Whether ``validate_dirty_only`` applies to this form."""
+        return self._validate_dirty_only
 
     def _keepable_fields(self) -> frozenset[str]:
         """The fields a post can name as unchanged and leave out. A plain form has no stored values to keep."""
@@ -270,10 +292,6 @@ class _DirtyOnlyFormMixin:
         omitted = bf.field.widget.value_omitted_from_data(self.data, self.files, bf.html_name)
         return omitted or not bf._has_changed()  # type: ignore[attr-defined]  # noqa: SLF001
 
-    def _resolves_initial(self, bf: BoundField) -> bool:  # noqa: ARG002
-        """True when an unchanged field's initial goes through ``to_python()`` into ``cleaned_data``."""
-        return False
-
     def _clean_field(self, bf: BoundField) -> Any:  # noqa: ANN401
         """The field's cleaned value, before ``clean_<name>()``."""
         field: Any = bf.field
@@ -285,7 +303,7 @@ class _DirtyOnlyFormMixin:
                 self.cleaned_data.pop(name, None)
 
     def _clean_fields(self) -> None:
-        if not self._validate_dirty_only and not self._unchanged_fields:
+        if not self._skips_unchanged and not self._unchanged_fields:
             super()._clean_fields()  # type: ignore[misc]
             self._drop_display_fields()
             return
@@ -293,12 +311,8 @@ class _DirtyOnlyFormMixin:
             field = bf.field
             if isinstance(field, DisplayField):
                 continue
-            if self._validate_dirty_only and self._unchanged(bf):
-                try:
-                    resolve = self._resolves_initial(bf)
-                    self.cleaned_data[name] = field.to_python(bf.initial) if resolve else bf.initial
-                except ValidationError as e:
-                    self.add_error(name, e)
+            if self._skips_unchanged and self._unchanged(bf):
+                self.cleaned_data[name] = bf.initial
                 continue
             try:
                 self.cleaned_data[name] = self._clean_field(bf)
@@ -309,7 +323,7 @@ class _DirtyOnlyFormMixin:
                 self.add_error(name, e)
 
     async def _aclean_fields(self) -> None:
-        if not self._validate_dirty_only and not self._unchanged_fields:
+        if not self._skips_unchanged and not self._unchanged_fields:
             await super()._aclean_fields()  # type: ignore[misc]
             self._drop_display_fields()
             return
@@ -317,14 +331,8 @@ class _DirtyOnlyFormMixin:
             field = bf.field
             if isinstance(field, DisplayField):
                 continue
-            if self._validate_dirty_only and self._unchanged(bf):
-                try:
-                    resolve = self._resolves_initial(bf)
-                    self.cleaned_data[name] = (
-                        await sync_to_async(field.to_python)(bf.initial) if resolve else bf.initial
-                    )
-                except ValidationError as e:
-                    self.add_error(name, e)
+            if self._skips_unchanged and self._unchanged(bf):
+                self.cleaned_data[name] = bf.initial
                 continue
             try:
                 # A field's clean() may hit the ORM (e.g. ModelChoiceField
@@ -443,6 +451,7 @@ class _DirtyOnlyModelFormMixin(StoredRowMixin, _DirtyOnlyFormMixin):
 
     if TYPE_CHECKING:
         errors: Any
+        initial: Any
         instance: Any
         fields: Any
         _meta: Any
@@ -470,22 +479,45 @@ class _DirtyOnlyModelFormMixin(StoredRowMixin, _DirtyOnlyFormMixin):
             )
             raise ImproperlyConfigured(msg)
 
+    @property
+    def _skips_unchanged(self) -> bool:
+        return self._validate_dirty_only and not self.instance._state.adding  # noqa: SLF001
+
+    def _unchanged(self, bf: BoundField) -> bool:
+        return super()._unchanged(bf) and not self._is_suggested(bf)
+
+    def _is_suggested(self, bf: BoundField) -> bool:
+        """Whether the post holds the form's own ``initial`` for a model field, which differs from the stored value."""
+        if bf.name not in self._assigned_fields() or bf.name not in self.initial:
+            return False
+        if not bf.field.disabled and bf.field.widget.value_omitted_from_data(self.data, self.files, bf.html_name):
+            return False
+        # Not bf.initial, which drops the microseconds that the widget does not show.
+        initial = self.initial[bf.name]
+        if callable(initial):
+            initial = bf.initial
+        stored = self.instance._meta.get_field(bf.name).value_from_object(self.instance)  # noqa: SLF001
+        initial = initial.pk if isinstance(initial, Model) else initial
+        return bool(self._comparable(bf.name, initial) != self._comparable(bf.name, stored))
+
+    def _undirty_fields(self) -> tuple[set[str], set[str]]:
+        """With ``validate_dirty_only``, the fields whose stored value stays, and those of them that a check reads."""
+        if not self._skips_unchanged:
+            return set(), set()
+        dirty = set(self.instance.get_dirty_fields(check_relationship=True))
+        undirty = {f.name for f in self.instance._meta.fields if not f.primary_key} - dirty  # noqa: SLF001
+        return undirty, undirty & self._check_members(dirty)
+
     def _get_validation_exclusions(self) -> set[str]:
         """Django's exclusions, and with ``validate_dirty_only`` every unchanged field.
 
-        Unchanged members of a compound uniqueness check that a dirty field
-        participates in are kept validatable: Django drops such a check
-        entirely when any member is excluded, and the collision would then
-        surface as a database IntegrityError instead of a form error.
+        An unchanged field that shares a uniqueness check or a constraint with
+        a dirty one is kept: Django drops such a check entirely when any member
+        is excluded, and the save would then raise an IntegrityError.
         """
         exclude: set[str] = super()._get_validation_exclusions()  # type: ignore[misc]
-        if self._validate_dirty_only and not self.instance._state.adding:  # noqa: SLF001
-            dirty = set(self.instance.get_dirty_fields(check_relationship=True))
-            keep = self._compound_check_members(dirty)
-            for f in self.instance._meta.fields:  # noqa: SLF001
-                if not f.primary_key and f.name not in dirty and f.name not in keep:
-                    exclude.add(f.name)
-        return exclude
+        undirty, checked = self._undirty_fields()
+        return exclude | (undirty - checked)
 
     def _keepable_fields(self) -> frozenset[str]:
         """The model fields of a formset's saved row, whose stored values the server knows.
@@ -502,35 +534,26 @@ class _DirtyOnlyModelFormMixin(StoredRowMixin, _DirtyOnlyFormMixin):
             if name in assigned and not field.disabled and not field.widget.is_hidden
         )
 
-    def _compound_check_members(self, dirty: set[str]) -> set[str]:
-        """Fields sharing a multi-field uniqueness check with a dirty field."""
+    def _check_members(self, dirty: set[str]) -> set[str]:
+        """The fields that a uniqueness check or a constraint reads together with a dirty field."""
         opts = self.instance._meta  # noqa: SLF001
-        groups: list[tuple[str, ...]] = [tuple(group) for group in opts.unique_together]
-        groups += [
-            tuple(constraint.fields)
-            for constraint in opts.constraints
-            if isinstance(constraint, UniqueConstraint) and len(constraint.fields) > 1
+        groups: list[set[str]] = [
+            set(group)
+            for model in (type(self.instance), *opts.all_parents)
+            for group in model._meta.unique_together  # noqa: SLF001
         ]
-        for f in opts.fields:
-            for date_kind in ("unique_for_date", "unique_for_month", "unique_for_year"):
-                paired = getattr(f, date_kind, None)
-                if paired:
-                    groups.append((f.name, paired))
-        members: set[str] = set()
-        for group in groups:
-            if len(group) > 1 and dirty.intersection(group):
-                members.update(group)
-        return members
-
-    def _resolves_initial(self, bf: BoundField) -> bool:
-        # On a create construct_instance() assigns every field, and a foreign key takes an instance.
-        field = bf.field
-        return (
-            self.instance._state.adding  # noqa: SLF001
-            and isinstance(field, ModelChoiceField)
-            and not isinstance(field, ModelMultipleChoiceField)
-            and bf.initial not in field.empty_values
-        )
+        groups += [
+            _constraint_fields(model, constraint)
+            for model, constraints in self.instance.get_constraints()
+            for constraint in constraints
+        ]
+        groups += [
+            {f.name, paired}
+            for f in opts.fields
+            for paired in (f.unique_for_date, f.unique_for_month, f.unique_for_year)
+            if paired
+        ]
+        return set().union(*(group for group in groups if group & dirty))
 
     def _dirty_construct_exclude(self) -> set[str]:
         """The unchanged fields of a stored instance, which ``construct_instance()`` leaves at their stored values.
@@ -538,7 +561,7 @@ class _DirtyOnlyModelFormMixin(StoredRowMixin, _DirtyOnlyFormMixin):
         The FK descriptor rejects the raw pk that an unchanged relation holds.
         """
         exclude: set[str] = set(self._meta.exclude or ()) | self._unchanged_fields
-        if self._validate_dirty_only and not self.instance._state.adding:  # noqa: SLF001
+        if self._skips_unchanged:
             exclude.update(name for name, bf in self._bound_items() if self._unchanged(bf))
         return exclude
 
@@ -762,7 +785,8 @@ class _DirtyOnlyModelFormMixin(StoredRowMixin, _DirtyOnlyFormMixin):
         except ValidationError as e:
             self._update_errors(e)
 
-        exclude = self._get_validation_exclusions()
+        # The fields' own checks skip every unchanged field, also one that a constraint reads.
+        exclude = self._get_validation_exclusions() | self._undirty_fields()[0]
         for name, field in self.fields.items():
             if isinstance(field, InlineForeignKeyField):
                 exclude.add(name)
@@ -1001,9 +1025,8 @@ class FormworkModelForm(
     With ``Meta.validate_dirty_only = True`` (or the matching ``__init__``
     kwarg), field validation, model field validation, unique checks and
     constraint checks are all skipped for fields the user did not change.
-    Exception: an unchanged field that shares a multi-field uniqueness check
-    (``unique_together``, multi-field ``UniqueConstraint``, ``unique_for_*``)
-    with a changed field stays validated, so the compound check still runs.
+    A uniqueness check or a constraint that also reads a changed field runs.
+    A form that creates an object validates every field.
     Requires the bound model to inherit :class:`~django_formwork.FormworkModel`.
 
     ``Meta.unchanged_cells`` is for the rows of a formset, whose post leaves
