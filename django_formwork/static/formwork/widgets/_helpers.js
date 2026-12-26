@@ -262,6 +262,9 @@ const unfilteredHeight = (panel, list) => {
 
 let anchorSeq = 0;
 
+// Letters typed within this time (ms) of each other form one text.
+const TYPE_AHEAD_PAUSE = 700;
+
 const FOCUSABLE = "input, button, select, textarea, a[href], summary, [tabindex]";
 
 // Whether focus that leaves root moved to another control. A move to an
@@ -486,6 +489,8 @@ const baseData = () => ({
   // The option value of the row the arrow keys highlight, and that row's id.
   highlighted: null,
   highlightId: "",
+  _typed: "",
+  _typedAt: 0,
   dropUp: false,
   hasError: false,
   // The search text that the rows of a searched list answer, and whether an
@@ -893,20 +898,55 @@ const baseData = () => ({
     let idx = visible.findIndex((el) => el.dataset.value === this.highlighted);
     if (idx === -1) idx = dir > 0 ? 0 : visible.length - 1;
     else idx = (idx + dir + visible.length) % visible.length;
+    this.highlight(visible[idx]);
+  },
+
+  highlight(option) {
     // A new id for each step, so a screen reader announces the move.
     this.highlightId = `formwork-option-${++highlightIds}`;
-    this.highlighted = visible[idx].dataset.value;
+    this.highlighted = option.dataset.value;
     // The row scrolls clear of the sticky search box, and the first row of a
     // group brings its heading along. A morph strips the inline padding, and
     // the next step puts it back.
     const panel = this.$refs.panel;
     const searchBox = this.$refs.search?.closest(".sticky");
     if (panel) panel.style.scrollPaddingTop = searchBox?.offsetHeight ? `${searchBox.offsetHeight}px` : "";
-    const row = visible[idx].closest("li");
+    const row = option.closest("li");
     let heading = row.previousElementSibling;
     while (heading?.style.display === "none") heading = heading.previousElementSibling;
     if (heading && "group" in heading.dataset) heading.scrollIntoView({ block: "nearest" });
     row.scrollIntoView({ block: "nearest" });
+  },
+
+  // The keys of a native <select>, for a list without a search box: Home and
+  // End, and letters, which also open the list.
+  onKey(event) {
+    const letter = event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.metaKey && !event.altKey;
+    const edge = this.isOpen && ["Home", "End"].includes(event.key);
+    if (this.showSearch || composing(event) || !(letter || edge)) return;
+    event.preventDefault();
+    if (letter) {
+      const now = performance.now();
+      this._typed = (now - this._typedAt < TYPE_AHEAD_PAUSE ? this._typed : "") + event.key.toLowerCase();
+      this._typedAt = now;
+      this.$root.open = true;
+    }
+    this.afterShow(() => {
+      const option = letter ? this.typedAhead(this._typed) : visibleOptions(this).at(event.key === "Home" ? 0 : -1);
+      if (option) this.highlight(option);
+    });
+  },
+
+  // The same letter again goes to the next option that starts with it.
+  typedAhead(typed) {
+    const options = visibleOptions(this);
+    const from = options.findIndex((el) => el.dataset.value === this.highlighted);
+    const again = [...typed].every((letter) => letter === typed[0]);
+    const text = again ? typed[0] : typed;
+    const start = again ? from + 1 : Math.max(from, 0);
+    return [...options.slice(start), ...options.slice(0, start)].find((el) =>
+      el.closest("li").dataset.label.toLowerCase().startsWith(text),
+    );
   },
 
   highlightedOption() {

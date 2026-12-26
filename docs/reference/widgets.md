@@ -212,7 +212,9 @@ selected. A disabled field greys the trigger out.
 
 A search box appears past `search_threshold` (10) options and filters the list
 in the browser. With a `search_queryset`, the widget searches on the server
-instead; see [Server-side search](views.md#server-side-search).
+instead; see [Server-side search](views.md#server-side-search). Without a search
+box, letters open the list and move to the option that starts with them, as in a
+native select.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|

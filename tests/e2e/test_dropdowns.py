@@ -298,3 +298,33 @@ def test_widgets_start_on_first_use_without_a_shift(request, gallery):
     assert not any(widget["started"] for widget in before)
     assert all(widget["started"] for widget in after)
     assert [{**widget, "started": True} for widget in before] == after
+
+
+_FRUIT = [("a", "Apple"), ("b", "Banana"), ("bl", "Blueberry"), ("c", "Cherry"), ("p", "Peach")]
+
+
+class _FruitForm(FormworkForm):
+    one = forms.ChoiceField(choices=_FRUIT, widget=Select)
+    many = forms.MultipleChoiceField(choices=_FRUIT, widget=SelectMultiple)
+
+
+@pytest.mark.parametrize("name", ["one", "many"])
+def test_letters_home_and_end_move_in_a_list_without_a_search(morph_page, name):
+    morph_page.open(_FruitForm)
+    keyboard = morph_page.page.keyboard
+    trigger = morph_page.page.locator(f"summary#id_{name}")
+    active = morph_page.page.locator(f"#id_{name}_wrapper li.highlighted")
+    trigger.focus()
+    keyboard.press("b")
+    expect(active).to_have_text("Banana")
+    keyboard.press("b")
+    expect(active).to_have_text("Blueberry")
+    keyboard.press("End")
+    expect(active).to_have_text("Peach")
+    keyboard.press("Home")
+    expect(active).to_have_text("Apple")
+    morph_page.page.wait_for_timeout(800)
+    keyboard.type("bl")
+    expect(active).to_have_text("Blueberry")
+    keyboard.press("Enter")
+    expect(trigger).to_contain_text("Blueberry")
