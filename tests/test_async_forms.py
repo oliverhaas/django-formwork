@@ -621,6 +621,19 @@ class TestForceAsync:
         assert form.is_valid() is True
 
 
+@pytest.mark.parametrize("method", ["clean_name", "clean", "validate_unique", "validate_constraints"])
+def test_sync_validation_names_the_async_check_it_cannot_run(method):
+    async def check(self):
+        raise AssertionError
+
+    form_class = type("CheckedForm", (BasicModelForm,), {method: check})
+    form = form_class({"name": "alice", "email": "a@b.com", "message": "hi"})
+
+    with pytest.raises(RuntimeError, match=rf"CheckedForm\.{method}\(\) is async\. Use ais_valid\(\)"):
+        form.is_valid()
+    assert 'name="email"' in str(form_class())
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("validate_dirty_only", [False, True])
 async def test_ais_valid_leaves_out_a_display_field_and_never_reads_its_value(validate_dirty_only):

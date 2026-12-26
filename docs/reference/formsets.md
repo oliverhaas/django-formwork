@@ -469,7 +469,7 @@ if await sync_to_async(formset.is_valid)():
 ```
 
 Because these forms validate through the sync path, an async `clean_<field>()` or
-`clean()` on them is not awaited. Keep those methods sync on a formset's form.
+`clean()` on them raises `RuntimeError`. Keep those methods sync on a formset's form.
 
 A Django formset (`modelformset_factory`) with a `FormworkModelForm` gets no
 exemption: with the setting on, its `is_valid()` raises `RuntimeError`. Build it

@@ -48,6 +48,14 @@ def _check_force_async(form: object, sync_name: str, async_name: str) -> None:
         raise RuntimeError(msg)
 
 
+def _check_sync_validation(form: Any) -> None:  # noqa: ANN401
+    """Raise when a check of ``form`` is async, as the sync validation would drop its coroutine unawaited."""
+    for name in (*(f"clean_{field}" for field in form.fields), "clean", "validate_unique", "validate_constraints"):
+        if inspect.iscoroutinefunction(getattr(form, name, None)):
+            msg = f"{type(form).__name__}.{name}() is async. Use ais_valid(), or make it sync for a formset."
+            raise RuntimeError(msg)
+
+
 class AsyncFormMixin:
     """Adds async validation to FormworkForm.
 
@@ -59,6 +67,7 @@ class AsyncFormMixin:
         # A template reads form.errors of an unbound form too, which has nothing to validate.
         if self.is_bound:
             _check_force_async(self, "full_clean", "afull_clean")
+            _check_sync_validation(self)
         super().full_clean()  # type: ignore[misc]
 
     def is_valid(self: Any) -> bool:

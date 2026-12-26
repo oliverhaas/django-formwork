@@ -394,11 +394,10 @@ Set `FORMWORK_FORCE_ASYNC = True` in settings to make the sync entry points
 (`is_valid()`, `full_clean()`, `save()`) raise `RuntimeError`. Use it to keep
 accidental sync calls out of an async codebase. An unbound form still renders.
 
-Without the setting, a form with an async `clean_<field>()` or `clean()` that
-validates through the sync `is_valid()` stores the un-awaited coroutine in
-`cleaned_data` and skips the check. Enable `FORMWORK_FORCE_ASYNC` in a project
-that defines async validators and touches forms from sync code, including a
-template that reads `form.errors`. The sync call then raises `RuntimeError`.
+A form with an async `clean_<field>()`, `clean()`, `validate_unique()` or
+`validate_constraints()` raises `RuntimeError` when sync code validates it, also
+without the setting. A template that reads `form.errors` before `ais_valid()` is
+such code.
 
 Formwork's model formsets validate their forms through the sync path, so their
 forms are exempt from the setting; see [Formsets](formsets.md#formwork_force_async).
