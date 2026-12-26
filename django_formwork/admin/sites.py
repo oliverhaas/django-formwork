@@ -357,7 +357,7 @@ class AdminSite:
 
     @property
     def urls(self) -> tuple[list[URLPattern | URLResolver], str, str]:
-        return self.get_urls(), "formwork_admin", self.name
+        return self.get_urls(), "admin", self.name
 
     def reverse(self, name: str, *args: Any, **kwargs: Any) -> str:
         return reverse(f"{self.name}:{name}", args=args or None, kwargs=kwargs or None, current_app=self.name)

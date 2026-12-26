@@ -265,6 +265,25 @@ def test_switched_off_catch_all_answers_404_to_a_signed_out_visitor(client, monk
     assert client.get("/admin/admin_app/nope/").status_code == 404
 
 
+@pytest.mark.parametrize("django_first", [True, False])
+def test_the_admin_runs_next_to_a_renamed_django_admin(admin_client, catalog, settings, django_first):
+    old_site = django_admin.AdminSite(name="old_admin")
+    old_site.register(Item, django_admin.ModelAdmin)
+    urls = [path("old/", old_site.urls), path("admin/", site.urls)]
+    urlconf = ModuleType("admin_urls_next_to_django")
+    urlconf.urlpatterns = urls if django_first else urls[::-1]
+    settings.ROOT_URLCONF = urlconf
+
+    pages = [
+        BeautifulSoup(admin_client.get(address).content, "html.parser")
+        for address in ("/admin/", "/admin/admin_app/item/", f"/admin/admin_app/item/{catalog.alpha.pk}/change/")
+    ]
+
+    assert all(page.select('a[href^="/admin/admin_app/item/"]') for page in pages)
+    assert not any(page.select('a[href^="/old/"]') for page in pages)
+    assert reverse("old_admin:admin_app_item_changelist") == "/old/admin_app/item/"
+
+
 @pytest.mark.parametrize(("is_staff", "admitted"), [(True, True), (False, False)])
 def test_login_admits_staff_only(client, django_user_model, is_staff, admitted):
     django_user_model.objects.create_user("ada", password="pw-12345", is_staff=is_staff)

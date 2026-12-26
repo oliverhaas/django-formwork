@@ -85,8 +85,9 @@ urlpatterns = [
 
 `django_formwork.urls` serves the relation search of the dropdowns. The site's URL
 names match Django's, so `reverse("admin:helpdesk_ticket_change", args=[ticket.pk])` works as
-before. To run Django's admin next to this one, give one of the two sites another
-`name`, since both use the `admin` namespace by default.
+before. To run Django's admin next to this one, give either site another `name`, since
+both are named `admin` by default. `reverse("admin:...")` without a `current_app` then
+goes to the site that kept the name.
 
 ### 4. CSS
 
