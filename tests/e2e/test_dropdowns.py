@@ -10,7 +10,7 @@ from playwright.sync_api import expect
 
 from django_formwork.forms import FormworkForm
 from django_formwork.search import SEARCH_PAGE_SIZE
-from django_formwork.widgets import Select, SelectMultiple
+from django_formwork.widgets import ComboBox, Select, SelectMultiple
 
 CITY_COUNT = 24
 VIEWPORT = {"width": 1280, "height": 520}
@@ -343,3 +343,25 @@ def test_an_option_named_like_an_object_method_starts_unselected(morph_page):
     panel.get_by_text("To string").click()
     expect(panel.locator("input:checked")).to_have_count(1)
     expect(morph_page.page.locator("summary#id_methods")).to_contain_text("To string")
+
+
+_LONG = [("long", "A label that is a good deal longer than the screen of a phone is wide"), ("b", "Short")]
+
+
+class _LongForm(FormworkForm):
+    select = forms.ChoiceField(choices=_LONG, widget=Select)
+    multiple = forms.MultipleChoiceField(choices=_LONG, widget=SelectMultiple)
+    combo = forms.CharField(widget=ComboBox(suggestions=[label for _, label in _LONG]))
+    floating = forms.ChoiceField(choices=_LONG, widget=Select(attrs={"placeholder": "Kind"}, floating=True))
+
+
+def test_a_long_option_does_not_make_a_widget_wider_than_its_field(morph_page):
+    morph_page.open(_LongForm)
+    morph_page.page.set_viewport_size({"width": 320, "height": 700})
+    morph_page.page.locator("form").evaluate("el => { el.style.width = '260px'; }")
+    for name in ("select", "multiple", "combo", "floating"):
+        widget = morph_page.page.locator(f"#id_{name}")
+        too_wide = widget.evaluate(
+            "el => el.getBoundingClientRect().right - el.closest('fieldset').getBoundingClientRect().right"
+        )
+        assert too_wide <= 0.5, name

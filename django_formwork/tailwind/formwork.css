@@ -2305,6 +2305,11 @@ input.combobox-input[aria-invalid="true"] {
         max-width: 100%;
     }
 
+    /* A field gives them its width, so there the minimum could only push them past it. */
+    fieldset.fieldset > :is(.formwork-select-multiple, .formwork-select, .formwork-combobox, .formwork-floating-select) {
+        min-width: 0;
+    }
+
     /* A native select has no hidden copy of its labels to measure, so it
        gets a fixed floor. Firefox sizes it to its widest option, Chrome to
        the picked one. */
