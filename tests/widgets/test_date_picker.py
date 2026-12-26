@@ -217,6 +217,18 @@ def test_date_picker_shows_a_submitted_date_in_its_format(text):
     assert inp["value"] == "13.07.2026"
 
 
+@pytest.mark.unit
+@pytest.mark.parametrize("text", ["2026-11-28", "28.11.2026"])
+def test_date_picker_date_reaches_a_field_whose_input_formats_lack_iso(text):
+    class OwnFormatForm(FormworkForm):
+        day = forms.DateField(input_formats=["%d.%m.%Y"], widget=DatePicker())
+
+    form = OwnFormatForm({"day": text})
+
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["day"] == dt.date(2026, 11, 28)
+
+
 @pytest.mark.e2e
 def test_date_picker_input_is_named_by_its_label_alone(new_widgets_page):
     """The calendar toggle's name stays out of the input's name; a click on the box still focuses the input."""

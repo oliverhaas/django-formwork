@@ -40,8 +40,8 @@ class DatePicker(_StubMixin, forms.DateInput):
     """Text date input with a calendar dropdown, opt-in where the native ``DateInput`` does not fit.
 
     ``format`` sets how the input shows the date, both from the server and after a pick in the
-    calendar. The widget reads that format back and hands the field an ISO date, so the field
-    needs no matching ``input_formats``.
+    calendar. The widget reads that format and ISO back into a date, so the field needs no
+    matching ``input_formats``.
     """
 
     template_name = "formwork/widgets/date_picker.html"
@@ -77,24 +77,26 @@ class DatePicker(_StubMixin, forms.DateInput):
         return context
 
     def value_from_datadict(self, data: Any, files: Any, name: str) -> Any:  # noqa: ANN401 (widget data)
-        # The language's DATE_INPUT_FORMATS can lack ``format``, but every DateField reads ISO.
+        # A date, not its text: the field's input_formats can lack both ``format`` and ISO.
         value = super().value_from_datadict(data, files, name)
-        return self._iso_value(value) or value
+        return self._date(value) or value
 
     def format_value(self, value: Any) -> str | None:  # noqa: ANN401 (widget data)
-        # Bound data is ISO text from value_from_datadict; show it in ``format`` again.
-        if isinstance(value, str) and (iso_value := self._iso_value(value)):
-            value = dt.date.fromisoformat(iso_value)
-        return super().format_value(value)
+        # ISO text, such as an initial value, shows in ``format`` too.
+        return super().format_value(self._date(value) or value)
 
     def _iso_value(self, value: object) -> str:
         """The calendar parses only ``YYYY-MM-DD``, whatever ``format`` renders."""
+        date = self._date(value)
+        return date.strftime("%Y-%m-%d") if date else ""
+
+    def _date(self, value: object) -> dt.date | None:
         if isinstance(value, dt.date):
-            return value.strftime("%Y-%m-%d")
+            return value
         if isinstance(value, str):
             for date_format in (self.format or "%Y-%m-%d", "%Y-%m-%d"):
                 try:
-                    return dt.datetime.strptime(value, date_format).date().isoformat()  # noqa: DTZ007
+                    return dt.datetime.strptime(value, date_format).date()  # noqa: DTZ007
                 except ValueError:
                     continue
-        return ""
+        return None
