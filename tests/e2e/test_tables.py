@@ -771,7 +771,9 @@ def test_a_row_that_saves_by_itself_saves_a_picked_file(rows_page, settings, tmp
     assert rows_page.errors == []
 
 
-@pytest.mark.parametrize("widget", [ClearableFileInput, FileDropzoneInput, ImageDropzoneInput])
+@pytest.mark.parametrize(
+    "widget", [ClearableFileInput, FileDropzoneInput, ImageDropzoneInput, forms.ClearableFileInput]
+)
 def test_a_picked_file_is_stored_once_when_the_row_saves_again(rows_page, settings, tmp_path, widget):
     settings.MEDIA_ROOT = tmp_path
     AutoSaveFormData.objects.create(name="Lamp")
@@ -786,7 +788,7 @@ def test_a_picked_file_is_stored_once_when_the_row_saves_again(rows_page, settin
     page.locator("#id_form-0-attachment").set_input_files(
         {"name": "manual.txt", "mimeType": "text/plain", "buffer": b"Plug it in."}
     )
-    expect(page.locator("[data-stored]")).to_have_count(1)
+    expect(page.locator("[data-stored], td > a")).to_have_count(1)
     with page.expect_response("**/rows/save/"):
         _change(page, "#id_form-0-name", "Floor lamp")
 
@@ -865,3 +867,103 @@ def test_a_row_added_while_the_table_saves_stays_below_the_rows_of_the_answer(ro
     add.click()
     expect(page.locator("#id_form-6-name")).to_be_focused()
     assert rows_page.errors == []
+
+
+def test_a_row_added_while_the_table_saves_takes_no_index_of_a_row_that_the_answer_leaves_out(rows_page, items):
+    formset_class = formwork_modelformset_factory(Item, form=NameForm, extra=0)
+    left_out = []
+
+    def formset():
+        table = formset_class(queryset=Item.objects.order_by("pk"))
+        for index in left_out:
+            del table.forms[index]
+        return table
+
+    rows_page.open(formset, form=True)
+    page = rows_page.page
+    held = []
+    page.route("**/rows/?save", lambda route: held.append(route))  # noqa: PLW0108 (Playwright reads the handler's signature, which a builtin lacks)
+    page.locator("form").evaluate(
+        "form => { for (const [name, value] of Object.entries({'hx-post': '/rows/?save', 'hx-target': 'this',"
+        " 'hx-swap': 'outerMorph', 'hx-select': 'form'})) form.setAttribute(name, value); htmx.process(form); }"
+    )
+    page.evaluate("document.querySelector('form').requestSubmit()")
+    page.wait_for_function("document._formworkRequests > 0")
+    page.get_by_role("button", name="Add another").click()
+    page.locator("#id_form-3-name").fill("Blender")
+    left_out.append(1)
+
+    held[0].fallback()
+
+    expect(page.locator("#formwork-row-form-1")).to_have_count(0)
+    names = page.locator("input[name$=-name]")
+    assert names.evaluate_all("inputs => inputs.map((input) => [input.name, input.value])") == [
+        ["form-0-name", "Kettle"],
+        ["form-2-name", "Toaster"],
+        ["form-3-name", "Blender"],
+    ]
+    expect(page.locator("[name=form-TOTAL_FORMS]")).to_have_value("4")
+    assert rows_page.errors == []
+
+
+@pytest.mark.parametrize("widget", [ClearableFileInput, forms.ClearableFileInput])
+def test_a_save_that_waits_does_not_store_a_picked_file_again(rows_page, settings, tmp_path, widget):
+    settings.MEDIA_ROOT = tmp_path
+    AutoSaveFormData.objects.create(name="Lamp")
+    form_class = forms.modelform_factory(AutoSaveFormData, form=AttachmentForm, widgets={"attachment": widget})
+    formset_class = formwork_modelformset_factory(AutoSaveFormData, form=form_class, extra=0)
+    save_view = type("Save", (AttachmentSave,), {"form_class": form_class})
+    rows_page.open(lambda: formset_class(queryset=AutoSaveFormData.objects.all()), save_view=save_view)
+    rows_page.hold_saves()
+    page = rows_page.page
+    page.locator("#id_form-0-attachment").set_input_files(
+        {"name": "manual.txt", "mimeType": "text/plain", "buffer": b"Plug it in."}
+    )
+    page.wait_for_function("document._formworkRequests > 0")
+    _change(page, "#id_form-0-name", "Floor lamp")
+
+    with page.expect_response(lambda response: b"Floor lamp" in (response.request.post_data_buffer or b"")):
+        rows_page.release_saves()
+
+    assert AutoSaveFormData.objects.get().name == "Floor lamp"
+    assert [path.name for path in tmp_path.rglob("*") if path.is_file()] == ["manual.txt"]
+    assert rows_page.errors == []
+
+
+def test_a_row_with_a_table_in_its_details_posts_its_own_changes(rows_page, items):
+    inner_class = formwork_modelformset_factory(Item, form=NameForm, extra=0)
+
+    class NestedNames(formwork_modelformset_factory(Item, form=NameForm, extra=0)):
+        def row_details(self, form):
+            return inner_class(queryset=Item.objects.filter(name="Toaster"), prefix="inner").as_rows()
+
+    kettle = Item.objects.filter(name="Kettle")
+    rows_page.open(lambda: NestedNames(queryset=kettle), form=True)
+    page = rows_page.page
+    page.locator("#id_form-0-name").fill("Teapot")
+    page.locator("summary[aria-controls]").click()
+    page.locator("#id_inner-0-slug").fill("bread")
+
+    posted = _posted(rows_page)
+
+    assert (posted.get("form-0-name"), posted.get("form-0-slug")) == ("Teapot", None)
+    assert (posted.get("inner-0-name"), posted.get("inner-0-slug")) == (None, "bread")
+    assert posted[f"form-0-{UNCHANGED_INPUT_NAME}"] == "slug"
+
+
+class BlankChoiceForm(FormworkModelForm):
+    sizes = forms.MultipleChoiceField(choices=[("", "None"), ("s", "Small")], widget=forms.SelectMultiple())
+
+    class Meta:
+        model = Item
+        fields = ["name"]
+
+
+def test_a_blank_option_of_a_multiple_select_counts_as_a_change(rows_page, items):
+    formset_class = formwork_modelformset_factory(Item, form=BlankChoiceForm, extra=0)
+    rows_page.open(lambda: formset_class(queryset=Item.objects.filter(name="Lamp")), form=True)
+
+    rows_page.page.locator("#id_form-0-sizes").select_option("")
+
+    expect(rows_page.page.locator(".formwork-dirty")).to_have_count(1)
+    assert _posted(rows_page).getlist("form-0-sizes") == [""]

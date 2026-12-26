@@ -3,7 +3,7 @@
 {% set can_delete = formset.can_delete and inline.has_delete_permission %}
 
 {% macro item(admin_form, inline, can_delete) %}
-<div id="{{ admin_form.form.prefix }}" class="px-6 pt-4 pb-5" data-formset-row="{{ admin_form.form.prefix }}"{% if admin_form.original is none %} data-formset-new{% endif %}>
+<div id="{{ admin_form.form.prefix }}" class="px-6 pt-4 pb-5" data-formset-row="{{ admin_form.form.prefix }}" data-formwork-pk="{{ admin_form.original.pk if admin_form.original is not none else "" }}"{% if admin_form.original is none %} data-formset-new{% endif %}>
   <div class="flex items-center gap-2">
     {% if admin_form.original is not none %}
     <h3 class="min-w-0 flex-1 truncate text-sm font-medium">{{ admin_form.original }}</h3>

@@ -61,8 +61,8 @@ document.addEventListener("htmx:after:swap", disableNativeValidation);
 const SELECT_MULTIPLE = "details.formwork-select-multiple";
 const isCheckable = (el) => el.type === "checkbox" || el.type === "radio";
 
-// A value can contain a comma, but no HTML attribute holds a NUL.
-const joinValues = (values) => values.join("\0");
+// No value and one blank value differ, and a value can contain a comma.
+const joinValues = (values) => JSON.stringify(values);
 
 // The options picked in a SelectMultiple: the hidden inputs that Alpine renders plus the checked boxes. The empty
 // hidden input only marks the field as submitted.
@@ -80,7 +80,7 @@ const attributeValue = (el) => {
     try {
       return joinValues(JSON.parse(el.dataset.selected).map(([value]) => String(value)).sort());
     } catch {
-      return "";
+      return joinValues([]);
     }
   }
   if (el instanceof HTMLOptionElement) return el.defaultSelected;
@@ -241,10 +241,12 @@ const initDirtyTracking = (form) => {
 
 const rowOf = (marker) => marker.closest("tbody") ?? marker.closest("tr");
 const rowPrefix = (marker) => marker.name.slice(0, -UNCHANGED_INPUT.length);
-const rowCells = (row) => row.querySelectorAll("td[data-field][data-formwork-field]");
+// The details of a row can hold a table of their own, whose cells have their own marker.
+const rowCells = (row) =>
+  [...row.querySelectorAll("td[data-field][data-formwork-field]")].filter((cell) => rowOf(cell) === row);
 
-// A request that already carries a cell's new value may still run. If the user puts the old value back meanwhile, the
-// cell equals what the server sent, but not what it will have saved.
+// A request that already carries a cell's new value may still run, or may have saved it without an answer. If the user
+// puts the old value back meanwhile, the cell equals what the server sent, but not what it will have saved.
 const mustPost = (field, form) => field._formworkPosted !== undefined || isDirty(field, form);
 
 const leaveOutUnchanged = (marker, data, { wholeRow = true } = {}) => {
@@ -582,13 +584,32 @@ document.addEventListener("htmx:config:request", (e) => {
     if (!source.matches("form")) leaveOutUnchanged(marker, body, { wholeRow: false });
     const unchanged = new Set(body.get(marker.name).split(" "));
     for (const cell of rowCells(rowOf(marker) ?? marker.parentElement)) {
-      if (!unchanged.has(cell.dataset.field)) cell._formworkPosted = ctx.formworkRequest;
+      if (unchanged.has(cell.dataset.field)) continue;
+      (ctx.formworkPosted ??= []).push([cell, cell._formworkPosted]);
+      cell._formworkPosted = ctx.formworkRequest;
     }
   }
+  // A listener after this one may cancel the request.
+  queueMicrotask(() => e.defaultPrevented && takeBackPosted(ctx));
+});
+
+// The request saved nothing: its cells are as they were before it.
+const takeBackPosted = (ctx) => {
+  for (const [cell, before] of ctx.formworkPosted ?? []) {
+    if (cell._formworkPosted === ctx.formworkRequest) cell._formworkPosted = before;
+  }
+};
+
+// The server refused the request, or a listener stopped it before it was sent. After a server error or without an
+// answer, the save may have gone through.
+document.addEventListener("htmx:finally:request", (e) => {
+  const { ctx } = e.detail;
+  const status = ctx.response?.status;
+  if (status ? status >= 400 && status < 500 : ctx.status === "issuing") takeBackPosted(ctx);
 });
 
 const HOLDS_VALUE = `input, textarea, option, ${SELECT_MULTIPLE}`;
-const SWAPPED = `${HOLDS_VALUE}, select, [x-data^="formwork"]`;
+const SWAPPED = `${HOLDS_VALUE}, select, [x-data^="formwork"], [data-formwork-stub]`;
 
 // The user's edits and focus stay with their record: the row that takes the place of `row` shows another one.
 const releaseRow = (row, newRow) => {
@@ -610,6 +631,10 @@ const releaseRow = (row, newRow) => {
   for (const el of newRow.querySelectorAll(SWAPPED)) el._formworkRequest = Infinity;
 };
 
+// Whether an answer puts another record into a row. A new row that a save turns into a stored one stays the same.
+const showsAnother = (oldPk, newPk, ctx) =>
+  oldPk !== newPk && (oldPk !== "" || ctx?.request?.method?.toUpperCase() === "GET");
+
 // Capturing, as the widgets' own listeners ask what the user edited.
 document.addEventListener(
   "htmx:before:swap",
@@ -617,6 +642,7 @@ document.addEventListener(
     const { ctx, tasks } = e.detail;
     const request = ctx?.formworkRequest;
     const forms = new Set();
+    const released = new Set();
     for (const task of tasks ?? []) {
       task.formworkRequest = request;
       const { fragment } = task;
@@ -630,9 +656,21 @@ document.addEventListener(
         const row = old && rowOf(old);
         const newRow = rowOf(marker);
         if (!row || !newRow) continue;
-        if (old.dataset.formworkPk !== marker.dataset.formworkPk) releaseRow(row, newRow);
+        if (old.dataset.formworkPk !== marker.dataset.formworkPk) {
+          releaseRow(row, newRow);
+          released.add(row);
+        }
         for (const cell of rowCells(row)) if (cell._formworkPosted <= request) delete cell._formworkPosted;
       }
+      // Not every row of a formset has a marker: a stacked form has none, and neither does a new row.
+      for (const newRow of fragment.querySelectorAll("[data-formset-row][data-formwork-pk]")) {
+        const row = newRow.id && document.getElementById(newRow.id);
+        const pk = row?.dataset.formworkPk;
+        // A row that the user added after the request moves below the answer's rows (tables.js).
+        if (pk === undefined || released.has(row) || row._formworkAddedAfter >= request) continue;
+        if (showsAnother(pk, newRow.dataset.formworkPk, ctx)) releaseRow(row, newRow);
+      }
+      for (const input of fragment.querySelectorAll("input[type=file][id]")) forgetStoredPick(input, request);
       const target = typeof task.target === "string" ? document.querySelector(task.target) : task.target;
       if (!(target instanceof Element)) continue;
       const around = target.closest("form[data-formwork-dirty]");
@@ -650,7 +688,8 @@ document.addEventListener(
 const noteEdit = (e) => {
   const control = e.target;
   const widget = control.closest?.("[data-formwork-lazy]");
-  if (widget && (control === widget || control.name)) widget._formworkEditedAfter = document._formworkRequests;
+  // Not its search box. The options of a list from the server are boxes without a name.
+  if (widget && (control === widget || control.name || control.type === "checkbox")) widget._formworkEditedAfter = document._formworkRequests;
   if (!(control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement || control instanceof HTMLSelectElement)) {
     return;
   }
@@ -689,10 +728,38 @@ document.addEventListener("htmx:config:request", (e) => {
   queueMicrotask(() => e.defaultPrevented && waiting.delete(ctx));
 });
 document.addEventListener("htmx:finally:request", forgetSent);
+
+// An answer brought the files of a file input as stored ones. The saves that wait collected them before, and would
+// store them again.
+const dropStoredFiles = (input) => {
+  forgetSent();
+  const stored = [...(input?.files ?? [])];
+  const isStored = (value) =>
+    value instanceof File &&
+    stored.some((file) => file.name === value.name && file.size === value.size && file.lastModified === value.lastModified);
+  for (const { request } of waiting) {
+    if (!(request.body instanceof FormData)) continue;
+    const values = request.body.getAll(input.name);
+    if (!values.some(isStored)) continue;
+    request.body.delete(input.name);
+    for (const value of values) if (!isStored(value)) request.body.append(input.name, value);
+  }
+};
 window.addEventListener("beforeunload", (e) => {
   forgetSent();
   if (waiting.size) e.preventDefault();
 });
+
+// Django's own file widget keeps its pick after a save. It names the stored file in a link before the input.
+const forgetStoredPick = (newInput, request) => {
+  const input = document.getElementById(newInput.id);
+  if (!input?.files?.length) return;
+  const storedName = (el) => el.parentElement?.querySelector(":scope > a")?.textContent;
+  const name = storedName(newInput);
+  if (!name || name === storedName(input) || editedSince(input, request)) return;
+  dropStoredFiles(input);
+  input.value = "";
+};
 
 // --- htmx 4 morph configuration ---
 
@@ -829,7 +896,9 @@ if (typeof htmx !== "undefined") {
 
       // The answer names another stored file: the save took the picked one, and the next save would store it again.
       const { stored } = newNode.dataset;
-      if (stored && stored !== oldNode.dataset.stored && !editedSince(oldNode.querySelector("input[type=file]"), request)) {
+      const fileInput = stored && oldNode.querySelector("input[type=file]");
+      if (stored && stored !== oldNode.dataset.stored && !editedSince(fileInput, request)) {
+        if (fileInput) dropStoredFiles(fileInput);
         window.Alpine?.$data(oldNode)?.forgetPick?.();
       }
 

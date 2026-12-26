@@ -1,6 +1,6 @@
 {#- A template that extends this one can change the attributes of the row and its cells, a value's cell,
     the cells before and after the fields, and the row's details. -#}
-<tbody id="{{ row_id }}"{% block row_attrs %} class="[&:not(:first-of-type)>tr:first-child>td]:border-t [&:not(:first-of-type)>tr:first-child>td]:border-base-content/5" data-formset-row="{{ form.prefix if form.prefix is not none else '' }}"{% if new %} data-formset-new{% endif %}{% if save_url %} hx-post="{{ save_url }}" hx-trigger="change" hx-sync="this:queue all" hx-target="this" hx-swap="outerMorph" hx-include="closest tbody"{% if form.is_multipart() %} hx-encoding="multipart/form-data"{% endif %}{% endif %}{% endblock %}>
+<tbody id="{{ row_id }}"{% block row_attrs %} class="[&:not(:first-of-type)>tr:first-child>td]:border-t [&:not(:first-of-type)>tr:first-child>td]:border-base-content/5" data-formset-row="{{ form.prefix if form.prefix is not none else '' }}" data-formwork-pk="{{ record }}"{% if new %} data-formset-new{% endif %}{% if save_url %} hx-post="{{ save_url }}" hx-trigger="change" hx-sync="this:queue all" hx-target="this" hx-swap="outerMorph" hx-include="closest tbody"{% if form.is_multipart() %} hx-encoding="multipart/form-data"{% endif %}{% endif %}{% endblock %}>
   {% set row_errors = form.row_errors %}
   {% if row_errors %}
   <tr{% block errors_attrs %}{% endblock %}>

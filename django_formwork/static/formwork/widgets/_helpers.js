@@ -356,15 +356,24 @@ if (typeof document !== "undefined") {
     if (active) twin(widget, stub, active)?.focus();
     if (stub._formworkPress) twin(widget, stub, stub._formworkPress)?.click();
   };
+  // A sort or a page can put another record into the row, and its stub into this one.
+  const contentOf = (stub) =>
+    JSON.stringify([stub.dataset.formworkStub, ...[...stub.querySelectorAll("[name]")].map((input) => input.defaultValue)]);
   const load = (stub) => {
     if (!loading.has(stub)) {
       // The stub's inputs, which hold the value that the full widget shows.
       const query = new URLSearchParams();
       for (const input of stub.querySelectorAll("[name]")) query.append(input.name, input.value);
       const url = `${stub.dataset.formworkStub}&${query}`;
+      const content = contentOf(stub);
       const done = fetch(url, { credentials: "same-origin" })
         .then((response) => (response.ok ? response.text() : Promise.reject(new Error(response.statusText))))
-        .then((html) => swapIn(stub, html))
+        .then((html) => {
+          if (contentOf(stub) === content) return swapIn(stub, html);
+          loading.delete(stub);
+          delete stub._formworkPress;
+          if (stub.contains(document.activeElement)) load(stub);
+        })
         // The next hover, focus or press tries again.
         .catch(() => loading.delete(stub));
       loading.set(stub, done);

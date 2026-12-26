@@ -926,9 +926,12 @@ class RowRenderMixin:
         deletion_field = None
         if can_delete and not new and DELETION_FIELD_NAME in self.fields:
             deletion_field = self[DELETION_FIELD_NAME]
+        instance = getattr(self, "instance", None)
         return {
             "form": self,
             "row_id": self.row_id,
+            # A new object can have its key already, such as a UUID.
+            "record": "" if instance is None or instance._state.adding else instance.pk,  # noqa: SLF001
             "cells": [bound_field for bound_field in self.visible_fields() if bound_field.name != DELETION_FIELD_NAME],
             "hidden": hidden,
             "new": new,

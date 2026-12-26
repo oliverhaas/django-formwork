@@ -20,6 +20,7 @@ const TEXT_ATTRIBUTES = new Set([
   "aria-description",
   "aria-label",
   "data-chip",
+  "data-formwork-pk",
   "data-icon",
   "data-icons",
   "data-initial",
@@ -147,7 +148,8 @@ document.addEventListener("alpine:init", () => {
         const list = root?.querySelector("[x-ref=rows]");
         const total = root?.querySelector(`input[name="${CSS.escape(this.prefix)}-TOTAL_FORMS"]`);
         if (!list || !total || !(swapSpec?.style ?? swapSpec)?.endsWith?.("Morph")) continue;
-        let index = list.querySelectorAll(":scope > [data-formset-row]").length;
+        // The answer counts a row that it leaves out, such as one that someone else deleted.
+        let index = Math.max(list.querySelectorAll(":scope > [data-formset-row]").length, Number(total.value));
         for (const row of added) {
           this.setIndex(row, index++);
           row._formworkRowId = row.id;
