@@ -77,8 +77,8 @@ def filter_lookups(queryset: QuerySet[Any], params: dict[str, list[str]]) -> Que
         raise IncorrectLookupParameters(error) from error
 
 
-def _floating(label: object) -> dict[str, Any]:
-    return {"attrs": {"placeholder": capfirst(str(label))}, "allow_clear": True, "floating": True}
+def _floating(label: object, *, allow_clear: bool = True) -> dict[str, Any]:
+    return {"attrs": {"placeholder": capfirst(str(label))}, "allow_clear": allow_clear, "floating": True}
 
 
 def _truthy(value: str) -> bool:
@@ -555,17 +555,40 @@ class SimpleFilter(django_filters.ChoiceFilter):
     def __init__(self, list_filter: type[SimpleListFilter], **kwargs: Any) -> None:
         self.list_filter = list_filter
         self.instance: SimpleListFilter
+        self.default: str | None = None
         super().__init__(field_name=list_filter.parameter_name, label=list_filter.title, **kwargs)
 
     def bind(self, request: HttpRequest, data: QueryDict, model_admin: Any) -> None:
-        params = {key: data.getlist(key) for key in data if key == self.field_name}
+        # The form posts a blank value where Django's links leave the parameter out.
+        name = str(self.field_name)
+        params = {name: data.getlist(name)} if data.get(name) else {}
         self.instance = self.list_filter(request, params, model_admin.model, model_admin)
-        label = str(self.label)
+        titles: dict[Any, Any] = dict(self.instance.lookup_choices)
+        choices = [(str(value), title) for value, title in titles.items() if value is not None]
+        # An option for None is the list without the parameter.
+        empty_label = titles.get(None, _("All"))
+        self.default = self._default()
         self.extra.update(
-            choices=[(str(value), title) for value, title in self.instance.lookup_choices],
-            empty_label=_("All"),
-            widget=Select(**_floating(label)),
+            choices=choices,
+            # Without the parameter the default filters the rows, so there is no option for all of them.
+            empty_label=empty_label if self.default is None else None,
+            widget=Select(**_floating(str(self.label), allow_clear=self.default is None)),
         )
+
+    def _default(self) -> str | None:
+        """What an overridden ``value()`` falls back to without the parameter, None when no option has that value."""
+        used, self.instance.used_parameters = self.instance.used_parameters, {}
+        value = self.instance.value()
+        self.instance.used_parameters = used
+        offered = {str(choice) for choice, _title in self.instance.lookup_choices if choice is not None}
+        return str(value) if str(value) in offered else None
+
+    def read_params(self, name: str, data: QueryDict, form_data: QueryDict) -> None:
+        if not data.get(name) and self.default is not None:
+            form_data[name] = self.default
+
+    def written_params(self, name: str, form_data: QueryDict) -> list[tuple[str, str]]:
+        return [(name, value) for value in form_data.getlist(name) if value not in {"", self.default}]
 
     @property
     def field(self) -> forms.Field:

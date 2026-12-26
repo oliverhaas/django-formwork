@@ -485,7 +485,8 @@ An entry can be:
   `empty_value_display` when empty rows exist), dates a range picker.
   Its calendar has the ranges of Django's date filter: Today, Past 7 days, This month
   and This year. A nullable date adds No date and Has date.
-- a `SimpleListFilter` subclass, as in Django.
+- a `SimpleListFilter` subclass, as in Django. When its `value()` returns a default for a
+  URL without the parameter, the filter shows that option and has no All.
 - a tuple such as `("field", admin.EmptyFieldListFilter)` or
   `("category", admin.RelatedOnlyFieldListFilter)`.
 - a `django_filters.Filter` with its `field_name` set, for any lookup django-filter

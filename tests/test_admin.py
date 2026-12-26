@@ -666,6 +666,63 @@ def test_facet_counts_apply_the_other_filters(admin_client, catalog, monkeypatch
     assert expected(catalog).items() <= option_texts(BeautifulSoup(response.content, "html.parser"), name).items()
 
 
+class DraftsFirstFilter(admin.SimpleListFilter):
+    title = "stage"
+    parameter_name = "stage"
+
+    def lookups(self, request, model_admin):
+        return [("draft", "Drafts"), ("all", "Every stage")]
+
+    def value(self):
+        return super().value() or "draft"
+
+    def queryset(self, request, queryset):
+        return queryset if self.value() == "all" else queryset.filter(status=self.value())
+
+
+@pytest.mark.usefixtures("catalog")
+@pytest.mark.parametrize(
+    ("query", "rows", "expected"),
+    [
+        ("", ["Beta lamp"], ("draft", "", False)),
+        ("stage=", ["Beta lamp"], ("draft", "", False)),
+        ("stage=draft", ["Beta lamp"], ("draft", "", False)),
+        ("stage=all", ["Alpha kettle", "Beta lamp"], ("all", "stage=all", True)),
+    ],
+    ids=["no_parameter", "blank", "default", "other"],
+)
+def test_a_filter_with_a_default_shows_the_option_that_filters_the_rows(
+    admin_request, monkeypatch, query, rows, expected
+):
+    monkeypatch.setattr(site.get_model_admin(Item), "list_filter", [DraftsFirstFilter])
+    admin_request.GET = QueryDict(query)
+
+    cl = site.get_model_admin(Item).get_changelist_instance(admin_request)
+    soup = BeautifulSoup(str(cl.filter_form["stage"]), "html.parser")
+
+    chosen = soup.find("input", attrs={"name": "stage"})["value"]
+    assert (chosen, cl.encoded_params, cl.has_active_filters) == expected
+    assert option_texts(soup, "stage") == {"draft": "Drafts", "all": "Every stage"}
+    assert sorted(item.name for item in cl.result_list) == rows
+    assert cl.is_filtered
+
+
+def test_an_option_without_a_value_names_the_unfiltered_choice(admin_request, monkeypatch):
+    class DraftsUnlessAll(DraftsFirstFilter):
+        def lookups(self, request, model_admin):
+            return [(None, "Drafts"), ("all", "Every stage")]
+
+        def value(self):
+            return self.used_parameters.get("stage")
+
+    monkeypatch.setattr(site.get_model_admin(Item), "list_filter", [DraftsUnlessAll])
+
+    cl = site.get_model_admin(Item).get_changelist_instance(admin_request)
+
+    soup = BeautifulSoup(str(cl.filter_form["stage"]), "html.parser")
+    assert option_texts(soup, "stage") == {"": "Drafts", "all": "Every stage"}
+
+
 @pytest.mark.usefixtures("catalog")
 @pytest.mark.parametrize("name", ["category__id__exact", "tags__id__exact"])
 def test_relation_filters_name_their_empty_option_as_the_others_do(admin_client, monkeypatch, name):

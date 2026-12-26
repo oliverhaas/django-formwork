@@ -295,7 +295,8 @@ class ChangeList:
                 name=field.name,
                 label=capfirst(str(filters[field.name].label)),
                 field=field,
-                active=field.name in form.errors or form.cleaned_data.get(field.name) not in _EMPTY,
+                active=field.name in form.errors
+                or form.cleaned_data.get(field.name) not in (*_EMPTY, getattr(filters[field.name], "default", None)),
                 invalid=field.name in form.errors,
             )
             for field in fields
@@ -320,8 +321,14 @@ class ChangeList:
 
     @property
     def is_filtered(self) -> bool:
-        """Whether the list shows fewer rows than the admin has: a filter, the search or another lookup narrows it."""
-        return self.has_active_filters or bool(self.query) or bool(self.remaining_lookups)
+        """Whether the list can show fewer rows than the admin has: a filter, the search or another lookup narrows it."""
+        filters = self.filterset.filters.values() if self.filterset is not None else ()
+        return (
+            self.has_active_filters
+            or bool(self.query)
+            or bool(self.remaining_lookups)
+            or any(getattr(filter_, "default", None) is not None for filter_ in filters)
+        )
 
     @cached_property
     def export_query(self) -> str:
