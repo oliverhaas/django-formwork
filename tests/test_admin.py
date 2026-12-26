@@ -3877,6 +3877,39 @@ def test_popup_list_has_no_row_details(admin_client, catalog, monkeypatch):
     assert soup.select("[data-row-toggle], [data-row-details]") == []
 
 
+@pytest.mark.parametrize(
+    ("name", "args"),
+    [("change", ()), ("history", ()), ("change_slot", ("top",)), ("row_details", ())],
+)
+def test_an_object_the_admin_hides_from_the_user_is_refused(staff_client, catalog, monkeypatch, name, args):
+    monkeypatch.setattr(ItemAdmin, "change_top", object_slot(lazy=True))
+    monkeypatch.setattr(ItemAdmin, "row_details", object_slot(lazy=True))
+    for permission in ("has_view_permission", "has_change_permission"):
+        monkeypatch.setattr(ItemAdmin, permission, lambda self, request, obj=None: obj != catalog.beta)
+    client = staff_client("change_item")
+
+    assert client.get(url(Item, name, catalog.beta.pk, *args)).status_code == 403
+    assert client.get(url(Item, name, catalog.alpha.pk, *args), follow=True).status_code == 200
+
+
+def test_a_row_the_user_may_not_change_opens_read_only_with_the_change_permission_alone(
+    staff_client, catalog, monkeypatch
+):
+    monkeypatch.setattr(
+        ItemAdmin,
+        "has_change_permission",
+        lambda self, request, obj=None: request.user.has_perm("admin_app.change_item") and obj != catalog.beta,
+    )
+    client = staff_client("change_item")
+
+    response = client.get(url(Item, "change", catalog.beta.pk))
+
+    assert response.status_code == 200
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert soup.select("[name=name], [name=_save]") == []
+    assert client.post(url(Item, "change", catalog.beta.pk), {"name": "Lamp"}).status_code == 403
+
+
 @pytest.mark.parametrize(("codenames", "status"), [((), 403), (("view_item",), 200)], ids=["none", "view"])
 def test_row_details_view_needs_view_permission(staff_client, catalog, monkeypatch, codenames, status):
     monkeypatch.setattr(ItemAdmin, "row_details", object_slot(lazy=True))
@@ -4444,6 +4477,14 @@ def test_a_cell_is_refused_to_a_user_who_cannot_change_the_rows(staff_client, st
     response = client.get(url(Item, "cell", "category"), {"pk": stub_list.alpha.pk, "prefix": "form-0"})
 
     assert response.status_code == 403
+
+
+def test_a_cell_of_a_row_the_user_may_not_change_is_refused(admin_client, stub_list, monkeypatch):
+    monkeypatch.setattr(ItemAdmin, "has_change_permission", lambda self, request, obj=None: obj != stub_list.alpha)
+    address = url(Item, "cell", "category")
+
+    assert admin_client.get(address, {"pk": stub_list.alpha.pk, "prefix": "form-0"}).status_code == 403
+    assert admin_client.get(address, {"pk": stub_list.beta.pk, "prefix": "form-0"}).status_code == 200
 
 
 class _ItemRowsInline(admin.TabularInline):

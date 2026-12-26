@@ -473,7 +473,9 @@ class BaseModelAdmin(metaclass=forms.MediaDefiningClass):
         return self._has_perm(request, "delete", obj)
 
     def has_view_permission(self, request: HttpRequest, obj: models.Model | None = None) -> bool:
-        return self._has_perm(request, "view", obj) or self.has_change_permission(request, obj)
+        # As in Django, the change permission of the model is enough, also for an object that has_change_permission()
+        # locks: its page opens read-only.
+        return self._has_perm(request, "view", obj) or self._has_perm(request, "change", obj)
 
     def has_view_or_change_permission(self, request: HttpRequest, obj: models.Model | None = None) -> bool:
         return self.has_view_permission(request, obj) or self.has_change_permission(request, obj)
