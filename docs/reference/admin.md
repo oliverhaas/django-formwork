@@ -544,7 +544,8 @@ both admins:
 | `SimpleListFilter` | its `parameter_name` |
 
 A date filter also reads `__lte` and the `__year`, `__month` and `__day` of
-`date_hierarchy`. A parameter that no filter reads narrows the list as in Django, such as
+`date_hierarchy`. A link with a time, such as `created__gte=2026-01-01T12:00`, filters by
+that time while the control shows the day. A parameter that no filter reads narrows the list as in Django, such as
 `?name__startswith=A`, and stays while the filters change. `lookup_allowed()` refuses a
 lookup through a relation that `list_filter` does not name, and any lookup on a user
 model's password hash, with a 400 response. A lookup that the list cannot apply returns

@@ -6,6 +6,7 @@ The filters read and write the query parameters of Django's list filters, such a
 from __future__ import annotations
 
 import copy
+from calendar import monthrange
 from datetime import date, datetime, time, timedelta
 from functools import partial
 from types import SimpleNamespace
@@ -53,7 +54,7 @@ from django_formwork.forms import FormworkForm
 from django_formwork.widgets import ChoiceLabel, DateRangePicker, SearchInput, Select
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Sequence
 
     from django.db.models import QuerySet
     from django.http import HttpRequest, QueryDict
@@ -427,19 +428,13 @@ class EmptyFilter(_FieldFilterMixin, django_filters.ChoiceFilter):
         return {"1": counts["empty"], "0": counts["filled"]}
 
 
-def _day(value: str, *, exclusive: bool = False) -> date | None:
-    """The local day of a date or a moment in the query; an exclusive bound at midnight ends the day before."""
+def _moment(value: str) -> datetime | None:
+    """A date or a moment in the query as local time, None for text that is neither."""
     try:
         moment = parse_datetime(value.strip())
-    except ValueError:
+        return timezone.localtime(moment) if moment is not None and timezone.is_aware(moment) else moment
+    except ValueError, OverflowError:
         return None
-    if moment is None:
-        return None
-    if timezone.is_aware(moment):
-        moment = timezone.localtime(moment)
-    if exclusive and moment.time() == time.min:
-        return moment.date() - timedelta(days=1)
-    return moment.date()
 
 
 def _hierarchy(data: QueryDict, name: str) -> tuple[date, date] | None:
@@ -450,12 +445,12 @@ def _hierarchy(data: QueryDict, name: str) -> tuple[date, date] | None:
     month, day = data.get(f"{name}__month"), data.get(f"{name}__day")
     try:
         start = date(int(year), int(month or 1), int(day or 1))
-    except ValueError:
+    except ValueError, OverflowError:
         return None
     if day:
         return start, start
     if month:
-        return start, (start + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+        return start, start.replace(day=monthrange(start.year, start.month)[1])
     return start, start.replace(month=12, day=31)
 
 
@@ -490,6 +485,8 @@ class DateRangeFilter(_FieldFilterMixin, django_filters.DateFromToRangeFilter):
     """
 
     field_class = _DateFilterField
+    # The lookups of the query with a time of day.
+    timed: Sequence[tuple[str, str]] = ()
 
     def field_defaults(self, model_field: Any) -> dict[str, Any]:
         choices = [("True", _("No date")), ("False", _("Has date"))] if self.null_param else []
@@ -511,31 +508,54 @@ class DateRangeFilter(_FieldFilterMixin, django_filters.DateFromToRangeFilter):
         return keys & set(data)
 
     def read_params(self, name: str, data: QueryDict, form_data: QueryDict) -> None:
-        starts = [_day(value) for value in data.getlist(f"{name}__gte") if value]
-        ends = [_day(value, exclusive=True) for value in data.getlist(f"{name}__lt") if value]
-        ends += [_day(value) for value in data.getlist(f"{name}__lte") if value]
-        if f"{name}__year" in data:
-            start, end = _hierarchy(data, name) or (None, None)
-            starts.append(start)
-            ends.append(end)
-        if None in starts or None in ends:
+        bounds = [
+            (lookup, value, _moment(value))
+            for lookup in ("gte", "lt", "lte")
+            for value in data.getlist(f"{name}__{lookup}")
+            if value
+        ]
+        hierarchy = _hierarchy(data, name) if f"{name}__year" in data else (None, None)
+        if hierarchy is None or any(moment is None for _lookup, _value, moment in bounds):
             # No day: the form rejects the value, so the filter shows that it is invalid.
             form_data.setlist(f"{name}__gte", ["invalid"])
             return
+        # The form has days. A moment within a day goes in as its day, and narrows the rows and the links by itself.
+        days: dict[str, list[date]] = {"gte": [], "lte": []}
+        timed: list[tuple[str, str, date]] = []
+        for lookup, value, moment in cast("list[tuple[str, str, datetime]]", bounds):
+            day, side = moment.date(), "gte" if lookup == "gte" else "lte"
+            if lookup == "lt" and moment.time() == time.min and day > date.min:
+                day -= timedelta(days=1)
+            elif parse_date(value) is None and (lookup == "lte" or moment.time() != time.min):
+                timed.append((lookup, value, day))
+            days[side].append(day)
+        for side, limit in zip(days, hierarchy, strict=True):
+            if limit is not None:
+                days[side].append(limit)
         # Every bound applies, as Django's lookups do.
-        start = max((day for day in starts if day), default=None)
-        end = min((day for day in ends if day), default=None)
+        start, end = max(days["gte"], default=None), min(days["lte"], default=None)
         form_data.setlist(f"{name}__gte", [start.isoformat()] if start else [])
         form_data.setlist(f"{name}__lte", [end.isoformat()] if end else [])
+        if isinstance(self.model_field, models.DateTimeField):
+            self.timed = [(lookup, value) for lookup, value, day in timed if day == (start if lookup == "gte" else end)]
         if self.null_param and (isnull := data.get(self.null_param)) is not None:
             form_data[self.null_param] = str(_truthy(isnull))
 
+    def bounds(self, start: date | None, end: date | None) -> list[tuple[str, object]]:
+        """The lookups that keep the days from ``start`` to ``end``, or the moments the query has in their place."""
+        bounds: list[tuple[str, object]] = [*self.timed]
+        timed = {lookup for lookup, _value in self.timed}
+        if start is not None and "gte" not in timed:
+            bounds.append(("gte", self.bound(start)))
+        if end is not None and not timed & {"lt", "lte"}:
+            # The last day of the calendar has no day after it.
+            last = end == date.max
+            bounds.append(("lte", self.bound(end)) if last else ("lt", self.bound(end + timedelta(days=1))))
+        return bounds
+
     def written_params(self, name: str, form_data: QueryDict) -> list[tuple[str, str]]:
-        pairs = []
-        if start := parse_date(form_data.get(f"{name}__gte") or ""):
-            pairs.append((f"{name}__gte", str(self.bound(start))))
-        if end := parse_date(form_data.get(f"{name}__lte") or ""):
-            pairs.append((f"{name}__lt", str(self.bound(end + timedelta(days=1)))))
+        start, end = (parse_date(form_data.get(f"{name}__{lookup}") or "") for lookup in ("gte", "lte"))
+        pairs = [(f"{name}__{lookup}", str(value)) for lookup, value in self.bounds(start, end)]
         if self.null_param and (isnull := form_data.get(self.null_param)):
             pairs.append((self.null_param, isnull))
         return pairs
@@ -543,14 +563,10 @@ class DateRangeFilter(_FieldFilterMixin, django_filters.DateFromToRangeFilter):
     def filter(self, qs: QuerySet[Any], value: _DateFilterValue | None) -> QuerySet[Any]:
         if not value:
             return qs
-        lookups: dict[str, object] = {}
-        if value.start is not None:
-            lookups[f"{self.field_name}__gte"] = self.bound(value.start)
-        if value.end is not None:
-            lookups[f"{self.field_name}__lt"] = self.bound(value.end + timedelta(days=1))
+        lookups = self.bounds(value.start, value.end)
         if value.isnull is not None:
-            lookups[f"{self.field_name}__isnull"] = value.isnull
-        return qs.filter(**lookups)
+            lookups.append(("isnull", value.isnull))
+        return qs.filter(*(models.Q((f"{self.field_name}__{lookup}", bound)) for lookup, bound in lookups))
 
 
 class _ListFilter(django_filters.ChoiceFilter):

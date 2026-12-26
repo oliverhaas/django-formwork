@@ -558,6 +558,46 @@ def test_filter_value_the_field_cannot_read_starts_over_with_the_error_flag(admi
     assert response["Location"] == f"{url(Item, 'changelist')}?e=1"
 
 
+@pytest.mark.parametrize(
+    ("params", "rows"),
+    [
+        ({"available_from__gte": "2026-01-10T12:00:00Z"}, ["Beta lamp"]),
+        ({"available_from__lt": "2026-01-10T12:00:00Z"}, ["Alpha kettle"]),
+        ({"available_from__lte": "2026-01-10T08:00:00Z"}, ["Alpha kettle"]),
+        (
+            {"available_from__gte": "2026-01-10T07:00:00Z", "available_from__lt": "2026-01-10T09:00:00Z"},
+            ["Alpha kettle"],
+        ),
+        ({"available_from__gte": "2026-01-10"}, ["Alpha kettle", "Beta lamp"]),
+        ({"available_from__lte": "9999-12-31"}, ["Alpha kettle", "Beta lamp"]),
+        ({"available_from__gte": "0001-01-01"}, ["Alpha kettle", "Beta lamp"]),
+        ({"available_from__year": "9999", "available_from__month": "12"}, []),
+        ({"released__lte": "9999-12-31"}, ["Alpha kettle"]),
+        ({"released__year": "9999"}, []),
+    ],
+)
+def test_date_filter_keeps_the_time_and_the_ends_of_the_calendar(admin_client, catalog, monkeypatch, params, rows):
+    monkeypatch.setattr(site.get_model_admin(Item), "list_filter", ["available_from", "released"])
+    for item, hour in ((catalog.alpha, 8), (catalog.beta, 20)):
+        Item.objects.filter(pk=item.pk).update(available_from=datetime(2026, 1, 10, hour, tzinfo=UTC))
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "changelist"), params).content, "html.parser")
+
+    found = {row["data-pk"] for row in soup.select("#changelist-table tr[data-pk]")}
+    assert found == {str(pk) for pk in Item.objects.filter(name__in=rows).values_list("pk", flat=True)}
+
+
+def test_links_of_the_list_keep_the_time_of_a_date_filter(admin_client, catalog, monkeypatch):
+    monkeypatch.setattr(site.get_model_admin(Item), "list_filter", ["available_from", "status"])
+    params = {"available_from__gte": "2026-01-10T12:00:00Z", "available_from__lt": "2026-01-12"}
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "changelist"), params).content, "html.parser")
+
+    query = parse_qs(urlsplit(soup.select_one("#changelist-table th a[href]")["href"]).query)
+    assert query["available_from__gte"] == ["2026-01-10T12:00:00Z"]
+    assert soup.find("input", attrs={"name": "available_from__gte"})["value"] == "2026-01-10"
+
+
 def test_action_on_all_rows_keeps_to_a_filter_value_that_is_not_offered(admin_client, catalog):
     data = {"action": "mark_active", "select_across": "1", "_selected_action": [catalog.alpha.pk]}
 
