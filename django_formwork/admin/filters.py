@@ -66,8 +66,8 @@ __all__ = ["NULL_VALUE", "SEARCH_VAR", "AdminFilterSet", "ObjectFilter", "build_
 
 SEARCH_VAR = "q"
 
-# The option that picks rows without a value; the URL carries Django's "__isnull=True" instead.
-NULL_VALUE = "null"
+# The option that picks rows without a value; the URL carries Django's "__isnull=True" instead. No stored text is this.
+NULL_VALUE = "__null__"
 
 
 def filter_lookups(queryset: QuerySet[Any], params: dict[str, list[str]]) -> QuerySet[Any]:
@@ -176,6 +176,11 @@ class _FieldFilterMixin:
     null_param: str | None
     spawns_duplicates: bool
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        if isinstance(self, django_filters.ChoiceFilter):
+            self.null_value = self.extra["null_value"] = NULL_VALUE
+
     @property
     def model_field(self) -> Any:
         return get_fields_from_path(self.model, self.field_name)[-1]
@@ -216,9 +221,7 @@ class BooleanFilter(_FieldFilterMixin, django_filters.ChoiceFilter):
         }
 
     def read_params(self, name: str, data: QueryDict, form_data: QueryDict) -> None:
-        value = data.get(name)
-        if value in self._VALUES:
-            form_data[name] = self._VALUES[value]
+        form_data.setlist(name, [self._VALUES.get(value, value) for value in form_data.getlist(name)])
 
     def facet_counts(self, qs: QuerySet[Any]) -> dict[str, int]:
         rows = qs.order_by().values_list(self.field_name).annotate(count=_count())
@@ -779,6 +782,16 @@ class AdminFilterSet(django_filters.FilterSet):
                 if type(field.widget) is RangeWidget:
                     field.widget = _FloatingRangeWidget(field.label)
                     field.label = ""
+                elif field.widget.template_name == RangeWidget.template_name:
+                    # Django's own template, as django-filter need not be in INSTALLED_APPS.
+                    field.widget.template_name = forms.MultiWidget.template_name
+            for name, filter_ in self.filters.items():
+                values = {value for value in self.data.getlist(name) if value}
+                if filter_.null_param and _truthy(self.data.get(filter_.null_param, "")):
+                    values.add(NULL_VALUE)
+                if isinstance(filter_, _FieldFilterMixin) and len(values) > 1:
+                    # The control shows one value; the rows match them all, as in Django.
+                    form.add_error(name, _("Select one value."))
         return self._form
 
     def filter_queryset(self, queryset: QuerySet[Any], *, exclude: str | None = None) -> QuerySet[Any]:
@@ -897,6 +910,9 @@ def _field_filter(model: type[models.Model], path: str, own: type[FieldListFilte
 def _declared(filter_: Any, model: type[models.Model]) -> tuple[str, Any]:
     """A django-filter ``Filter``, named by its lookup; its inputs carry the widget's suffixes."""
     path = filter_.field_name
+    if not path:
+        msg = f"list_filter: {type(filter_).__name__} needs a field_name."
+        raise TypeError(msg)
     name = path if filter_.lookup_expr == "exact" else f"{path}{LOOKUP_SEP}{filter_.lookup_expr}"
     widget = filter_.extra.get("widget") or filter_.field_class.widget
     widget_class: Any = widget if isinstance(widget, type) else type(widget)

@@ -429,7 +429,11 @@ def test_plain_field_list_filter_renders_distinct_values_select(admin_client, ca
 
     assert soup.select_one('[data-filter="website"] .formwork-floating-select') is not None
     assert soup.select_one('[data-filter="website"] input[type="text"]') is None
-    assert option_texts(soup, "website") == {"": "All", "https://example.com": "https://example.com 1", "null": "- 1"}
+    assert option_texts(soup, "website") == {
+        "": "All",
+        "https://example.com": "https://example.com 1",
+        "__null__": "- 1",
+    }
     assert option_texts(soup, "quantity") == {"": "All", "0": "0 1", "50": "50 1"}
     assert option_texts(soup, "category__name") == {"": "All", "Kitchen": "Kitchen 1", "Office": "Office 1"}
 
@@ -598,6 +602,46 @@ def test_links_of_the_list_keep_the_time_of_a_date_filter(admin_client, catalog,
     assert soup.find("input", attrs={"name": "available_from__gte"})["value"] == "2026-01-10"
 
 
+@pytest.mark.parametrize(
+    ("query", "rows"),
+    [
+        ("status__exact=draft&status__exact=archived", ["Alpha kettle", "Beta lamp"]),
+        ("is_featured__exact=1&is_featured__exact=0", ["Alpha kettle", "Beta lamp", "Gamma mug"]),
+        ("tags__id__exact={sale}&tags__isnull=True", []),
+    ],
+    ids=["choices", "boolean", "value_and_none"],
+)
+def test_repeated_filter_value_keeps_the_rows_of_each_value(admin_client, catalog, query, rows):
+    Item.objects.create(name="Gamma mug", category=catalog.kitchen, status="active")
+
+    path = f"{url(Item, 'changelist')}?{query.format(sale=catalog.sale.pk)}"
+    soup = BeautifulSoup(admin_client.get(path).content, "html.parser")
+
+    found = {row["data-pk"] for row in soup.select("#changelist-table tr[data-pk]")}
+    assert found == {str(pk) for pk in Item.objects.filter(name__in=rows).values_list("pk", flat=True)}
+    assert len(soup.select("#changelist-filter-bar [data-filter][data-invalid]")) == 1
+
+
+def test_stored_text_null_is_a_value_of_its_own(admin_client, catalog, monkeypatch):
+    monkeypatch.setattr(site.get_model_admin(Item), "list_filter", ["notes"])
+    null = Item.objects.create(name="Gamma mug", category=catalog.kitchen, notes="null")
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "changelist"), {"notes": "null"}).content, "html.parser")
+
+    assert [row["data-pk"] for row in soup.select("#changelist-table tr[data-pk]")] == [str(null.pk)]
+
+
+def test_date_range_of_django_filter_renders_without_its_app(admin_client, catalog, monkeypatch):
+    range_filter = django_filters.DateFromToRangeFilter(field_name="released")
+    monkeypatch.setattr(site.get_model_admin(Item), "list_filter", [range_filter])
+
+    response = admin_client.get(url(Item, "changelist"), {"released_after": "2026-01-01"})
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert soup.find("input", attrs={"name": "released_after"})["value"] == "2026-01-01"
+    assert [row["data-pk"] for row in soup.select("#changelist-table tr[data-pk]")] == [str(catalog.alpha.pk)]
+
+
 def test_action_on_all_rows_keeps_to_a_filter_value_that_is_not_offered(admin_client, catalog):
     data = {"action": "mark_active", "select_across": "1", "_selected_action": [catalog.alpha.pk]}
 
@@ -627,7 +671,7 @@ def test_lookup_the_list_cannot_apply_starts_over_with_the_error_flag(admin_clie
             "?released__gte=2026-01-01&released__lt=2026-02-01",
         ),
         ({"released__gte": "", "released__lte": "", "released__isnull": "True"}, "?released__isnull=True"),
-        ({"tags__id__exact": "null"}, "?tags__isnull=True"),
+        ({"tags__id__exact": "__null__"}, "?tags__isnull=True"),
         ({"is_featured__exact": "True"}, "?is_featured__exact=1"),
         ({"released__gte": "2026-01-01", "released__lt": "2026-02-01", "status__exact": "archived"}, None),
     ],
@@ -692,7 +736,7 @@ def option_texts(soup, name):
         ("category__id__exact", lambda c: {str(c.kitchen.pk): "Kitchen 1", str(c.office.pk): "Office 1"}),
         ("is_featured__exact", lambda c: {"1": "Yes 1", "0": "No 0"}),
         ("stock", lambda c: {"out": "Out of stock 1", "low": "Low 0"}),
-        ("tags__id__exact", lambda c: {str(c.sale.pk): "sale 1", "null": "- 0"}),
+        ("tags__id__exact", lambda c: {str(c.sale.pk): "sale 1", "__null__": "- 0"}),
         ("website__isempty", lambda c: {"1": "Empty 1", "0": "Not empty 0"}),
     ],
     ids=["choices", "own_filter_left_out", "boolean", "simple_list_filter", "many_to_many", "empty_field"],
@@ -850,7 +894,7 @@ def test_relation_filters_offer_rows_without_a_relation_where_the_field_allows_t
 
     soup = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser")
 
-    assert (option_texts(soup, name).get("null") == "(none)") is offered
+    assert (option_texts(soup, name).get("__null__") == "(none)") is offered
 
 
 def test_relation_filter_lists_rows_as_the_related_admin_orders_and_limits_them(admin_client, catalog, monkeypatch):
@@ -863,7 +907,7 @@ def test_relation_filter_lists_rows_as_the_related_admin_orders_and_limits_them(
 
     soup = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser")
 
-    offered = [value for value in option_texts(soup, "category__id__exact") if value not in {"", "null"}]
+    offered = [value for value in option_texts(soup, "category__id__exact") if value not in {"", "__null__"}]
     assert offered == [str(catalog.office.pk), str(catalog.kitchen.pk)]
 
 
@@ -873,7 +917,7 @@ def test_empty_relation_option_reads_and_writes_django_isnull(admin_client, cata
 
     assert b"Beta lamp" in response.content
     assert b"Alpha kettle" not in response.content
-    assert soup.find("input", attrs={"name": "tags__id__exact"})["value"] == "null"
+    assert soup.find("input", attrs={"name": "tags__id__exact"})["value"] == "__null__"
     assert soup.select_one("#changelist-filter-bar a[data-clear-filters]")["href"] == url(Item, "changelist")
 
 
@@ -1366,7 +1410,7 @@ def test_page_links_on_a_phone_keep_the_first_current_and_last_page(number, wide
     assert pages(links, narrow=True) == narrow
 
 
-@pytest.mark.parametrize(("per_page", "offered"), [("2", True), ("all", True), ("3", False), ("x", False)])
+@pytest.mark.parametrize(("per_page", "offered"), [("2", True), ("all", True), ("3", False), ("²", False)])
 def test_changelist_shows_an_offered_page_size_and_keeps_it_in_its_links(
     admin_client,
     catalog,
@@ -4502,6 +4546,7 @@ def test_check_reports_two_sites_with_the_same_name(monkeypatch):
         ({"autocomplete_fields": ["nope"]}, "formwork_admin.E037"),
         ({"autocomplete_fields": ["name"]}, "formwork_admin.E038"),
         ({"list_filter": [42]}, "formwork_admin.E116"),
+        ({"list_filter": [django_filters.OrderingFilter(fields=["name"])]}, "formwork_admin.E116"),
         ({"form": forms.modelform_factory(Item, fields="__all__")}, "formwork_admin.E016"),
         (
             {"inlines": [type("PlainFormInline", (admin.TabularInline,), {"model": Part, "form": forms.ModelForm})]},

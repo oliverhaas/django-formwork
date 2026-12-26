@@ -112,7 +112,7 @@ class ChangeList:
         options = model_admin.list_per_page_options
         self.list_per_page_options = sorted({*options, model_admin.list_per_page}) if options else []
         per_page = request.GET.get(PER_PAGE_VAR, "")
-        picked = per_page.isdigit() and int(per_page) in self.list_per_page_options
+        picked = per_page.isdecimal() and int(per_page) in self.list_per_page_options
         self.list_per_page = int(per_page) if picked else model_admin.list_per_page
         # A size the admin does not offer is dropped, so the list's links don't carry it on.
         self.per_page_param = per_page if picked or (per_page == ALL_VAR and self.list_per_page_options) else None
