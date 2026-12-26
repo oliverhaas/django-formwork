@@ -613,16 +613,20 @@ def test_the_unique_together_of_a_parent_model_runs_with_a_changed_field(monkeyp
 
 
 def test_an_unchanged_field_that_a_constraint_reads_keeps_its_stored_value():
-    """The name fails its own validator, and the unique check of the pair still reads it."""
+    """The slug fails its own validator, and the unique check of the pair still reads it."""
+
+    class SlugPairForm(DirtyPairForm):
+        slug = forms.SlugField()
+
     region = Region.objects.create(name="North")
-    pair = _seed_pair(region, "x" * 60)
+    pair = _seed_pair(region, "old slug")
     other = Region.objects.create(name="South")
 
-    form = DirtyPairForm({"region": other.pk, "slug": "x" * 60}, instance=pair)
+    form = SlugPairForm({"region": other.pk, "slug": "old slug"}, instance=pair)
 
     assert form.is_valid(), form.errors
-    _seed_pair(other, "x" * 60)
-    assert not DirtyPairForm({"region": other.pk, "slug": "x" * 60}, instance=pair).is_valid()
+    _seed_pair(other, "old slug")
+    assert not SlugPairForm({"region": other.pk, "slug": "old slug"}, instance=pair).is_valid()
 
 
 def test_a_form_that_creates_an_object_validates_and_saves_every_field(monkeypatch):
