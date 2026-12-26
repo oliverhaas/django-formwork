@@ -2406,6 +2406,16 @@ input.combobox-input[aria-invalid="true"] {
 .icon-triangle-exclamation-point { --icon-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E"); }
 
 
+/* An icon is a mask over a background, which a contrast theme paints in the page's color. The icon takes the
+   color the theme gives its parent instead; a browser that doesn't know the value keeps the icon's own color. */
+@media (forced-colors: active) {
+    .icon, .btn-icon::before, .btn-icon-end::after, .alert-icon::before {
+        forced-color-adjust: none;
+        forced-color-adjust: preserve-parent-color;
+    }
+}
+
+
 /* ================================================================
    Busy buttons
 

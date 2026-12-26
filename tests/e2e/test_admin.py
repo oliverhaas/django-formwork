@@ -143,6 +143,21 @@ def test_a_menu_that_stays_open_through_a_filter_change_still_says_so(admin_page
     assert admin_page.errors == []
 
 
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_a_contrast_theme_keeps_the_icons(admin_page, live_server, kitchen, scheme):
+    Item.objects.create(name="Kettle", category=kitchen, is_featured=True)
+    admin_page.emulate_media(forced_colors="active", color_scheme=scheme)
+    admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
+
+    for icon in (
+        admin_page.locator("#changelist-table tbody .icon-circle-check"),
+        admin_page.locator("h1 ~ button .icon"),
+    ):
+        shot = Image.open(io.BytesIO(icon.screenshot())).convert("L")
+        darkest, lightest = shot.getextrema()
+        assert lightest - darkest > 100
+
+
 def test_a_page_size_picked_under_the_list_stays_through_a_search(admin_page, live_server, kitchen, monkeypatch):
     item_admin = site.get_model_admin(Item)
     monkeypatch.setattr(item_admin, "list_per_page", 1)
