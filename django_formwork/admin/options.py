@@ -2343,9 +2343,13 @@ class ModelAdmin(BaseModelAdmin):
         """One page of the object's history, and the URL of the next page while older entries exist."""
         entries = self.admin_site.history.entries(request, obj, start, start + self.history_per_page + 1)
         more = len(entries) > self.history_per_page
+        entries = entries[: self.history_per_page]
+        if any(entry.names_fields for entry in entries):
+            allowed = history.visible_fields(request, self, obj)
+            entries = [entry.limited_to(allowed) for entry in entries]
         url = reverse(self.url_name("history"), args=(quote(obj.pk),))
         return {
-            "history_entries": entries[: self.history_per_page],
+            "history_entries": entries,
             "history_next_url": f"{url}?start={start + self.history_per_page}" if more else "",
             "history_list_url": self._history_list_url(request, obj),
         }

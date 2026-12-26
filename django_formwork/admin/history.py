@@ -4,17 +4,16 @@
 table. ``PghistoryHistory`` shows the events of django-pghistory for the models it tracks.
 """
 
-from __future__ import annotations
-
 import contextlib
 import datetime as dt
 import decimal
 import itertools
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from operator import attrgetter
 from typing import TYPE_CHECKING, Any, cast
 
 from django import forms
+from django.contrib.admin.utils import flatten_fieldsets
 from django.contrib.auth import get_user_model
 from django.core.exceptions import FieldDoesNotExist, ObjectDoesNotExist, ValidationError
 from django.db import models
@@ -43,6 +42,7 @@ __all__ = [
     "ModelHistory",
     "PghistoryHistory",
     "change_message",
+    "visible_fields",
 ]
 
 ADD, CHANGE, DELETE = "add", "change", "delete"
@@ -57,6 +57,7 @@ class FieldChange:
     label: str
     old: str | None = None
     new: str | None = None
+    name: str = ""
 
     @property
     def has_values(self) -> bool:
@@ -71,6 +72,7 @@ class Change:
     fields: tuple[FieldChange, ...] = ()
     #: The inline row the fields belong to, such as 'Part "Wheel"'; empty for the object itself.
     target: str = ""
+    inline: str | None = None
 
     @property
     def has_values(self) -> bool:
@@ -88,6 +90,54 @@ class Entry:
     object_repr: str = ""
     content_type: ContentType | None = None
     object_id: str = ""
+
+    @property
+    def names_fields(self) -> bool:
+        return any(change.fields or change.inline is not None for change in self.changes)
+
+    def limited_to(self, allowed: dict[str | None, set[str]]) -> Entry:
+        """The entry with only the changes that ``visible_fields()`` names."""
+        visible = []
+        for change in self.changes:
+            if change.inline not in allowed:
+                continue
+            if not change.fields:
+                visible.append(change)
+                continue
+            shown = tuple(field for field in change.fields if field.name in allowed[change.inline])
+            if not shown:
+                continue
+            text = change.text
+            if shown != change.fields:
+                text = _("Changed {fields}.").format(fields=get_text_list([field.label for field in shown], _("and")))
+            visible.append(replace(change, fields=shown, text=text))
+        return replace(self, changes=tuple(visible))
+
+
+def visible_fields(request: HttpRequest, model_admin: Any, obj: models.Model | None) -> dict[str | None, set[str]]:
+    """The fields the user may see, of the object under None and of each inline under its model.
+
+    An entry written before the history kept names holds the label of a field and the verbose name of an
+    inline's model, so both count as names here.
+    """
+
+    def fields(admin: Any) -> set[str]:
+        names = set(flatten_fieldsets(admin.get_fieldsets(request, obj)))
+        names.difference_update(admin.get_exclude(request, obj) or ())
+        labels: dict[bool, set[str]] = {True: set(), False: set()}
+        for field in admin.opts.get_fields():
+            if hasattr(field, "verbose_name"):
+                labels[field.name in names].add(capfirst(str(field.verbose_name)))
+        return names | (labels[True] - labels[False])
+
+    # The labels are stored untranslated.
+    with translation.override(None):
+        allowed: dict[str | None, set[str]] = {None: fields(model_admin)}
+        for inline in model_admin.get_inline_instances(request, obj):
+            if inline.has_view_or_change_permission(request, obj):
+                opts = inline.opts
+                allowed[opts.label_lower] = allowed[str(opts.verbose_name)] = fields(inline)
+    return allowed
 
 
 class History:
@@ -428,7 +478,13 @@ def change_message(form: forms.BaseForm, formsets: Sequence[Any], add: bool) -> 
         for formset in formsets:
             forms_by_object = {id(inline.instance): inline for inline in formset.initial_forms}
             message.extend(
-                {"added": {"name": str(added._meta.verbose_name), "object": str(added)}}
+                {
+                    "added": {
+                        "model": added._meta.label_lower,
+                        "name": str(added._meta.verbose_name),
+                        "object": str(added),
+                    }
+                }
                 for added in formset.new_objects
             )
             for changed, fields in formset.changed_objects:
@@ -436,6 +492,7 @@ def change_message(form: forms.BaseForm, formsets: Sequence[Any], add: bool) -> 
                 message.append(
                     {
                         "changed": {
+                            "model": changed._meta.label_lower,
                             "name": str(changed._meta.verbose_name),
                             "object": str(changed),
                             **_changed(inline_form, fields),
@@ -443,7 +500,13 @@ def change_message(form: forms.BaseForm, formsets: Sequence[Any], add: bool) -> 
                     }
                 )
             message.extend(
-                {"deleted": {"name": str(deleted._meta.verbose_name), "object": str(deleted)}}
+                {
+                    "deleted": {
+                        "model": deleted._meta.label_lower,
+                        "name": str(deleted._meta.verbose_name),
+                        "object": str(deleted),
+                    }
+                }
                 for deleted in formset.deleted_objects
             )
     return message
@@ -455,14 +518,29 @@ def _changed(form: forms.BaseForm, names: Sequence[str]) -> dict[str, Any]:
         field = form.fields.get(name)
         labels.append(str(field.label or name) if field else name)
         values.append(_form_values(form, field, name) if field else None)
-    return {"fields": labels, "values": values}
+    return {"fields": labels, "names": list(names), "values": values}
+
+
+def _sensitive(name: str) -> bool:
+    folded = name.casefold().replace("_", "")
+    return any(part in folded for part in ("password", "apikey", "token", "secret"))
+
+
+def _text_pair(old: Any, new: Any) -> tuple[Any, Any]:
+    if isinstance(old, str) and isinstance(new, str) and old != new and _cut(old) == _cut(new):
+        # Keep some context before the first difference.
+        start = next((i for i, (a, b) in enumerate(zip(old, new, strict=False)) if a != b), min(len(old), len(new)))
+        start = max(0, start - VALUE_LIMIT // 2)
+        return "…" + old[start:], "…" + new[start:]
+    return old, new
 
 
 def _form_values(form: forms.BaseForm, field: forms.Field, name: str) -> list[str] | None:
-    if isinstance(field.widget, forms.PasswordInput) or "password" in name:
+    if isinstance(field.widget, forms.PasswordInput) or _sensitive(name):
         return None
     old = form.get_initial_for_field(field, name)
     new = getattr(form, "cleaned_data", {}).get(name)
+    old, new = _text_pair(old, new)
     return [_form_display(field, old), _form_display(field, new)]
 
 
@@ -537,13 +615,15 @@ def changes_from_message(message: Any) -> tuple[Change, ...]:
                 if added
                 else _("Added.")
             )
-            changes.append(Change(text))
+            changes.append(Change(text, inline=(added.get("model") or added["name"]) if added else None))
         elif "changed" in item:
             changed = item["changed"]
             labels = [_(label) for label in changed.get("fields", [])]
             values = changed.get("values") or [None] * len(labels)
+            names = changed.get("names") or changed.get("fields", [])
             fields = tuple(
-                FieldChange(label, *(value or (None, None))) for label, value in zip(labels, values, strict=False)
+                FieldChange(label, value[0], value[1], name) if value else FieldChange(label, name=name)
+                for label, value, name in zip(labels, values, names, strict=False)
             )
             field_list = get_text_list(labels, _("and"))
             target = ""
@@ -554,11 +634,15 @@ def changes_from_message(message: Any) -> tuple[Change, ...]:
                 target = f"{capfirst(_(changed['name']))} “{changed['object']}”"
             else:
                 text = _("Changed {fields}.").format(fields=field_list)
-            changes.append(Change(text, fields, target))
+            inline = (changed.get("model") or changed["name"]) if target else None
+            changes.append(Change(text, fields, target, inline))
         elif "deleted" in item:
             deleted = item["deleted"]
             changes.append(
-                Change(_("Deleted {name} “{object}”.").format(name=_(deleted["name"]), object=deleted["object"]))
+                Change(
+                    _("Deleted {name} “{object}”.").format(name=_(deleted["name"]), object=deleted["object"]),
+                    inline=deleted.get("model") or deleted["name"],
+                )
             )
     return tuple(changes)
 
@@ -575,16 +659,18 @@ def _event_entry(
     else:
         action, text = CHANGE, "" if label in {"update", "snapshot"} else capfirst(label.replace("_", " ")) + "."
     fields = []
-    for column, (old, new) in (diff or {}).items():
+    for column, pair in (diff or {}).items():
         field = _field_for_column(model, column)
         if field is None:
             continue
-        hidden = "password" in field.name
+        hidden = _sensitive(field.name)
+        old, new = _text_pair(*pair)
         fields.append(
             FieldChange(
                 str(field.verbose_name),
                 None if hidden else _field_display(field, old, values),
                 None if hidden else _field_display(field, new, values),
+                name=field.name,
             )
         )
     if action == CHANGE and not text:

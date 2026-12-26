@@ -1108,8 +1108,11 @@ custom user model subclasses them, as it would subclass Django's.
 The change form shows the history of the object to the right of its fields, or below
 them on a narrow page. Each entry names the user and the time, and lists the changed
 fields with their values before and after the save. A change to an inline row shows under
-the row's name. The panel loads `history_per_page` entries at a time, 20 by default, and
-its Show older button loads the next ones.
+the row's name. The panel, history list and history export show only fields in the
+reader's fieldsets and rows of inlines they can view. An entry saved by formwork 0.2 or
+earlier holds the label of a field instead of its name, so its changes show only while
+the label is still the one of the model field. The panel loads `history_per_page`
+entries at a time, 20 by default, and its Show older button loads the next ones.
 
 ![The history next to the change form](../img/admin/history.webp)
 
@@ -1118,12 +1121,15 @@ The admin writes the entries to its own table, `formwork_admin.HistoryEntry`, th
 `LogEntry`. The dashboard lists the last ten objects the user changed as recent actions.
 Each object shows once, with the fields its recent saves changed and the inline rows
 they added, changed or deleted.
-`construct_change_message()` returns Django's list with a `values` key added to each
+`construct_change_message()` returns Django's list with `names` and `values` added to each
 `changed` item, and `log_change()` still takes a plain text instead of the list.
 
 A value is stored as the form showed it: the name of a related object, the label of a
-choice, a localized date. A text longer than 300 characters is cut. A field with a
-`PasswordInput` widget, or with `password` in its name, shows without its values.
+choice, a localized date. Text longer than 300 characters is cut. When both values
+start with the same long text, the entry shows the first difference with some context.
+The admin omits values for a `PasswordInput` or a field whose name contains
+`password`, `api_key`, `token` or `secret`, ignoring case and underscores. This does
+not remove data already stored in the history table or in pghistory events.
 
 ### History list
 
@@ -1133,7 +1139,8 @@ the panel and `<object_id>/history/` open it for one object. It works like the m
 own list, with the columns Time, Object, User, Action and Changes, filters for the
 object, the action, the user and the time, pages, and the export. A row of a deleted
 object shows the name the object had, without a link. Each user who can view the model
-can see its history list. Nobody can change it.
+can see its history list. Nobody can change it. Export needs the model's export
+permission and offers only formats the model allows.
 
 A subclass of `HistoryAdmin` sets the columns and the filters, and `history_admin` on
 the model's admin names it. `history_admin = None` turns the list off.
@@ -1165,9 +1172,10 @@ pages the rows and shows no search. The filter offers the rows of the admin's
 `get_queryset()`, so a deleted object has no option. The user filter works the same
 way when the user model has an admin.
 
-The list shows the changes of all rows, also of rows that the model admin's
-`get_queryset()` leaves out. To narrow it, override `get_queryset()` of the subclass,
-which returns rows of the history's table.
+The list includes entries for objects outside the model admin's `get_queryset()`.
+A live object the reader cannot view appears as Restricted, without its name, link
+or changes. To narrow the list, override `get_queryset()` of the subclass, which
+returns rows of the history's table.
 
 ### pghistory
 

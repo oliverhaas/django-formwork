@@ -23,6 +23,7 @@ from django.contrib.admin import EmptyFieldListFilter, RelatedOnlyFieldListFilte
 from django.contrib.admin import widgets as django_widgets
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.admin import GenericTabularInline as DjangoGenericTabularInline
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.messages import constants
 from django.contrib.messages.storage.session import SessionStorage
 from django.core import checks
@@ -2911,6 +2912,31 @@ def test_change_form_shows_the_values_before_and_after_a_save(admin_client, cata
     assert "Office → Kitchen" in newest
 
 
+def test_history_omits_credential_values():
+    class Credentials(forms.Form):
+        api_key = forms.CharField()
+        reset_token = forms.CharField()
+
+    form = Credentials({"api_key": "example", "reset_token": "sample"})
+    assert form.is_valid()
+
+    changes = admin.history.change_message(form, [], add=False)
+
+    assert changes[0]["changed"]["values"] == [None, None]
+
+
+def test_history_distinguishes_changes_after_a_long_prefix(admin_client, catalog):
+    item = catalog.beta
+    prefix = "a" * 400
+    Item.objects.filter(pk=item.pk).update(notes=prefix + "before")
+
+    admin_client.post(url(Item, "change", item.pk), item_data(catalog.office, notes=prefix + "after"))
+
+    newest = history_rows(admin_client.get(url(Item, "change", item.pk)))[0]
+    assert "before" in newest
+    assert "after" in newest
+
+
 def test_history_lists_a_changed_inline_row_under_its_name(admin_client, catalog):
     alpha = catalog.alpha
     parts = {"parts-0-id": catalog.lid.pk, "parts-0-item": alpha.pk, "parts-0-name": "Lid", "parts-0-quantity": "2"}
@@ -2921,6 +2947,50 @@ def test_history_lists_a_changed_inline_row_under_its_name(admin_client, catalog
     newest = history_rows(admin_client.get(url(Item, "history", alpha.pk), follow=True), LIST_ROWS)[0]
 
     assert "Part “Lid” Quantity 1 → 2" in newest
+
+
+def test_history_respects_the_readers_fields_and_inline_permissions(admin_client, staff_client, catalog, monkeypatch):
+    item = catalog.alpha
+    data = item_data(catalog.kitchen, name=item.name, notes="Visible note", price="821.64")
+    data.update(management("parts", total=1, initial=1))
+    data.update({"parts-0-id": catalog.lid.pk, "parts-0-item": item.pk, "parts-0-name": "Lid", "parts-0-quantity": "2"})
+    admin_client.post(url(Item, "change", item.pk), data)
+    monkeypatch.setattr(ItemAdmin, "fieldsets", [(None, {"fields": ["name", "notes"]})])
+    reader = staff_client("view_item", "add_part")
+
+    panel = reader.get(url(Item, "history", item.pk), {"start": 0}, headers={"HX-Request": "true"})
+    listing = reader.get(url(Item, "history_list"))
+    download = reader.post(url(Item, "history_export"), {"format": "csv"})
+
+    for response in (panel, listing, download):
+        assert b"Visible note" in response.content
+        assert b"821.64" not in response.content
+        assert b"Lid" not in response.content
+
+
+def test_history_shows_the_changes_that_an_older_version_stored(admin_client, catalog):
+    """Its entries hold no field names, only the labels, and no model for an inline row."""
+    values = [["1", "2"]]
+    message = [
+        {"changed": {"fields": ["Quantity", "Shelf mark"], "values": [["3", "4"], ["A1", "B2"]]}},
+        {"changed": {"name": "part", "object": "Lid", "fields": ["Quantity"], "values": values}},
+        {"added": {"name": "wheel", "object": "Spare"}},
+    ]
+    item = catalog.alpha
+    HistoryEntry.objects.create(
+        content_type=ContentType.objects.get_for_model(Item),
+        object_id=str(item.pk),
+        object_repr=str(item),
+        action=admin.history.CHANGE,
+        changes=message,
+    )
+
+    newest = history_rows(admin_client.get(url(Item, "change", item.pk)))[0]
+
+    assert "Quantity 3 → 4" in newest
+    assert "Part “Lid” Quantity 1 → 2" in newest
+    assert "Shelf mark" not in newest
+    assert "Spare" not in newest
 
 
 def test_show_older_loads_the_next_entries(admin_client, catalog, monkeypatch):
@@ -2984,6 +3054,33 @@ def test_show_all_in_the_panel_lists_the_changes_of_its_object(admin_client, cha
 
     assert len(rows) == 1
     assert "50 → 9" in rows[0]
+
+
+def test_history_list_hides_the_details_of_a_restricted_record(admin_client, changes, monkeypatch):
+    model_admin = site.get_model_admin(Item)
+    monkeypatch.setattr(model_admin, "get_queryset", lambda request: Item.objects.exclude(pk=changes.beta.pk))
+
+    rows = history_rows(admin_client.get(url(Item, "history_list")), LIST_ROWS)
+    download = admin_client.post(url(Item, "history_export"), {"format": "csv"})
+
+    assert "(deleted)" not in " ".join(rows)
+    for text in (" ".join(rows), download.content.decode()):
+        assert "Gamma desk" in text
+        assert "Beta lamp" not in text
+        assert "50 → 9" not in text
+
+
+@pytest.mark.parametrize("restriction", ["permission", "formats"])
+def test_history_export_obeys_model_export_restrictions(admin_client, changes, monkeypatch, restriction):
+    model_admin = site.get_model_admin(Item)
+    if restriction == "permission":
+        monkeypatch.setattr(model_admin, "has_export_permission", lambda request: False)
+    else:
+        monkeypatch.setattr(model_admin, "export_formats", ("json",))
+
+    response = admin_client.post(url(Item, "history_export"), {"format": "csv"})
+
+    assert response.status_code in (400, 403)
 
 
 def test_history_list_exports_the_changes_as_text(admin_client, changes):
@@ -4080,8 +4177,6 @@ def test_an_inline_cell_is_refused_to_a_user_who_cannot_change_the_object_or_its
 
 
 def test_view_on_site_redirects_to_the_object(admin_client, catalog):
-    from django.contrib.contenttypes.models import ContentType
-
     content_type = ContentType.objects.get_for_model(Item)
 
     response = admin_client.get(reverse("admin:view_on_site", args=[content_type.pk, catalog.alpha.pk]))

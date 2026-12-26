@@ -1,7 +1,6 @@
 """The history list of a model: every change of its rows, newest first, from the history backend's table."""
 
-from __future__ import annotations
-
+from dataclasses import replace
 from functools import cached_property
 from typing import TYPE_CHECKING, Any, cast
 
@@ -18,7 +17,7 @@ from django.utils.translation import gettext_lazy
 from django_formwork.admin import jinja
 from django_formwork.admin.changelist import ChangeList
 from django_formwork.admin.filters import DateRangeFilter, ObjectFilter, _floating
-from django_formwork.admin.history import ADD, CHANGE, DELETE, Change, Entry, HistorySource
+from django_formwork.admin.history import ADD, CHANGE, DELETE, Change, Entry, HistorySource, visible_fields
 from django_formwork.admin.options import ModelAdmin
 from django_formwork.widgets import ChoiceLabel, Select
 
@@ -29,6 +28,7 @@ if TYPE_CHECKING:
     from django.db import models
     from django.http import HttpRequest, HttpResponse
 
+    from django_formwork.admin.formats import FileFormat
     from django_formwork.widgets.select import BadgeColor
 
 __all__ = ["HistoryAdmin"]
@@ -108,6 +108,13 @@ class HistoryAdmin(ModelAdmin):
     def has_delete_permission(self, request: HttpRequest, obj: models.Model | None = None) -> bool:
         return False
 
+    def has_export_permission(self, request: HttpRequest) -> bool:
+        return self.has_view_permission(request) and self.parent.has_export_permission(request)
+
+    def get_export_formats(self, request: HttpRequest) -> list[FileFormat]:
+        allowed = {fmt.name for fmt in self.parent.get_export_formats(request)}
+        return [fmt for fmt in super().get_export_formats(request) if fmt.name in allowed]
+
     def has_import_permission(self, request: HttpRequest) -> bool:
         return False
 
@@ -136,7 +143,7 @@ class HistoryAdmin(ModelAdmin):
         return super().changelist_view(request, context)
 
     def prepare_rows(self, request: HttpRequest, rows: list[Any]) -> None:
-        """Each row's entry and its object, in one query per page for the objects."""
+        """Load the objects together and distinguish hidden records from deleted ones."""
         entries = self.source.entries(rows)
         pk_field = self.parent.opts.pk
         pks = set()
@@ -147,9 +154,26 @@ class HistoryAdmin(ModelAdmin):
                 continue
         found = self.parent.get_queryset(request).in_bulk(pks) if pks else {}
         objects = {str(pk): obj for pk, obj in found.items()}
+        missing = pks.difference(found)
+        hidden = {str(pk) for pk in self.parent.model._base_manager.filter(pk__in=missing).values_list("pk", flat=True)}
+        allowed: dict[str, dict[str | None, set[str]]] = {}
         for row, entry in zip(rows, entries, strict=True):
-            row.history_entry = entry
-            row.history_object = objects.get(entry.object_id)
+            obj = objects.get(entry.object_id)
+            row.history_restricted = entry.object_id in hidden or (
+                obj is not None and not self.parent.has_view_or_change_permission(request, obj)
+            )
+            if row.history_restricted:
+                row.history_object = None
+                row.history_entry = replace(entry, object_repr="", object_id="", changes=())
+            else:
+                row.history_object = obj
+                if entry.names_fields:
+                    # An object without its row any more has the fields of a new one.
+                    key = entry.object_id if obj is not None else ""
+                    if key not in allowed:
+                        allowed[key] = visible_fields(request, self.parent, obj)
+                    entry = entry.limited_to(allowed[key])  # noqa: PLW2901
+                row.history_entry = entry
 
     def get_list_display(self, request: HttpRequest) -> Sequence[Any]:
         return [self._columns.get(name, name) if isinstance(name, str) else name for name in self.list_display]
@@ -177,6 +201,8 @@ class HistoryAdmin(ModelAdmin):
             return row.history_entry.time
 
         def object_(row: Any) -> Any:
+            if row.history_restricted:
+                return _("Restricted")
             if row.history_object is not None:
                 return str(row.history_object)
             name = self.source.name(row, row.history_entry) or f"#{row.history_entry.object_id}"
@@ -228,6 +254,8 @@ class HistoryAdmin(ModelAdmin):
             return row.history_entry.time
 
         def object_(row: Any) -> Any:
+            if row.history_restricted:
+                return ""
             if row.history_object is not None:
                 return str(row.history_object)
             return self.source.name(row, row.history_entry)
