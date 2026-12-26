@@ -6,7 +6,7 @@ import logging
 from functools import cached_property
 from typing import Any
 
-from django.core.paginator import Paginator
+from django.core.paginator import EmptyPage, Page, Paginator
 from django.db import DatabaseError, connections
 from django.db.models import QuerySet
 
@@ -35,7 +35,8 @@ def table_estimate(queryset: QuerySet[Any]) -> int | None:
 class EstimatedCountPaginator(Paginator):
     """Counts an unfiltered PostgreSQL table from its row estimate past ``estimate_threshold``.
 
-    Any filter, ``DISTINCT`` or slice falls back to ``COUNT(*)``.
+    Any filter, ``DISTINCT`` or slice falls back to ``COUNT(*)``, and so does the end of the list, as an
+    estimate can miss its last rows or go on after them.
     """
 
     estimate_threshold = 10_000
@@ -50,6 +51,20 @@ class EstimatedCountPaginator(Paginator):
                 self.is_estimate = True
                 return estimate
         return super().count
+
+    def page(self, number: int | str) -> Page[Any]:
+        try:
+            page = super().page(number)
+        except EmptyPage:
+            if not self.is_estimate:
+                raise
+        else:
+            if not self.is_estimate or (page.has_next() and len(page.object_list) == self.per_page):
+                return page
+        self.is_estimate = False
+        self.count = super().count
+        del self.num_pages
+        return super().page(number)
 
     @staticmethod
     def _estimable(queryset: QuerySet[Any]) -> bool:

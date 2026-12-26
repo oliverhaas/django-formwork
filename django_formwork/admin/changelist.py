@@ -505,13 +505,14 @@ class ChangeList:
     def paginator(self) -> Any:
         return self.model_admin.get_paginator(self.request, self.queryset, self.list_per_page)
 
-    @cached_property
+    @property
     def result_count(self) -> int:
-        return self.paginator.count
+        # From the page, as a page at the end of an estimated list makes its paginator count the rows.
+        return self.page.paginator.count
 
     @property
     def is_estimate(self) -> bool:
-        return getattr(self.paginator, "is_estimate", False)
+        return getattr(self.page.paginator, "is_estimate", False)
 
     @cached_property
     def full_result_count(self) -> int | None:
@@ -528,16 +529,17 @@ class ChangeList:
 
     @cached_property
     def can_show_all(self) -> bool:
-        return not self.is_estimate and self.result_count <= self.list_max_show_all
+        paginator = self.paginator
+        return paginator.count <= self.list_max_show_all and not getattr(paginator, "is_estimate", False)
 
-    @cached_property
+    @property
     def multi_page(self) -> bool:
         return self.result_count > self.list_per_page
 
     @cached_property
     def page(self) -> Page[Any]:
         if self.show_all:
-            return self.model_admin.get_paginator(self.request, self.queryset, max(self.result_count, 1)).page(1)
+            return self.model_admin.get_paginator(self.request, self.queryset, max(self.paginator.count, 1)).page(1)
         try:
             number = int(self.request.GET.get(PAGE_VAR, 1))
             return self.paginator.page(number)

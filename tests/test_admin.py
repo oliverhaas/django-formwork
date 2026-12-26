@@ -44,7 +44,7 @@ from django_nplus1.exceptions import NPlus1Error
 
 from django_formwork import DisplayField, __version__, admin
 from django_formwork._cdn import ALPINE_SCRIPT, HTMX_PRELOAD_SCRIPT, HTMX_SCRIPTS, INTEGRITY
-from django_formwork.admin import ActionLocation, site
+from django_formwork.admin import ActionLocation, paginator, site
 from django_formwork.admin.checks import check_model_admin
 from django_formwork.admin.contenttypes import GenericStackedInline
 from django_formwork.admin.helpers import FIRST_OBJECTS
@@ -883,6 +883,29 @@ def test_search_ranks_and_annotates_its_rows(admin_request, catalog, monkeypatch
     rows = site.get_model_admin(Item).get_changelist_instance(admin_request).result_list
 
     assert [(item.name, item.rank) for item in rows] == [("Beta lamp", 2), ("Alpha kettle", 1)]
+
+
+@pytest.mark.parametrize(
+    ("estimate", "pages"),
+    [
+        (4, {1: "1–2 of about 4", 2: "3–4 of 6", 3: "5–6 of 6", 9: "5–6 of 6"}),
+        (9, {1: "1–2 of about 9", 3: "5–6 of about 9", 4: "5–6 of 6", 5: "5–6 of 6"}),
+    ],
+    ids=["too_low", "too_high"],
+)
+def test_the_end_of_an_estimated_list_follows_the_real_count(admin_client, catalog, monkeypatch, estimate, pages):
+    Item.objects.bulk_create(Item(name=f"Item {number}", category=catalog.kitchen) for number in range(4))
+    monkeypatch.setattr(paginator, "table_estimate", lambda queryset: estimate)
+    monkeypatch.setattr(paginator.EstimatedCountPaginator, "estimate_threshold", 1)
+    monkeypatch.setattr(ItemAdmin, "list_per_page", 2)
+    monkeypatch.setattr(ItemAdmin, "list_max_show_all", 1)
+    monkeypatch.setattr(ItemAdmin, "list_per_page_options", [])
+
+    for number, footer in pages.items():
+        soup = BeautifulSoup(admin_client.get(url(Item, "changelist"), {"p": number}).content, "html.parser")
+        assert soup.select_one("#changelist-footer p").get_text(strip=True) == footer
+        assert soup.find(id="changelist-results")["data-total"] == footer.split()[-1]
+        assert len(soup.select("input[name=_selected_action]")) == 2
 
 
 def test_sort_links_keep_the_counts_switched_on(admin_client, catalog):

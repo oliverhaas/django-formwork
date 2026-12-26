@@ -1336,10 +1336,12 @@ pages, override `formwork_admin/skeletons.html` and add a
   the full widget when they are first used. See
   [Widgets that load on use](#widgets-that-load-on-use).
 - Without filters, the list counts a PostgreSQL table of more than 10,000 rows from the
-  planner's estimate instead of `COUNT(*)`. Any filter or search counts exactly.
+  planner's estimate instead of `COUNT(*)`. Any filter or search counts exactly, and so
+  does the last page, which the estimate can miss.
   `EstimatedCountPaginator.estimate_threshold` sets the limit.
 - A search or filter that can return a row twice keeps the rows unique with a primary
-  key subquery instead of `DISTINCT` over every column.
+  key subquery instead of `DISTINCT` over every column. A `get_search_results()` that
+  orders or annotates its rows gets the `DISTINCT`, as in Django.
 - The filter bar, the search and the paging swap only the list, without a full page
   load. A link in the sidebar, the breadcrumbs or a list row swaps the content, and the
   sidebar keeps its scroll position. The link loads its page when the pointer rests on
