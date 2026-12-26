@@ -167,6 +167,16 @@ def test_user_menu_avatar_shows_the_picture_or_the_initials(rf, settings, name, 
     assert (button.img["src"] if button.img else button.span.get_text(strip=True)) == avatar
 
 
+@pytest.mark.unit
+@pytest.mark.parametrize("compact", [False, True])
+def test_user_menu_names_a_user_whose_model_has_only_a_username(rf, settings, compact):
+    settings.ROOT_URLCONF = __name__
+    request = rf.get("/")
+    request.user = SimpleNamespace(get_username=lambda: "ada")
+    soup = _render("{{ user_menu(request.user, compact=compact) }}", {"compact": compact}, request)
+    assert soup.select_one(".dropdown-content p").get_text(strip=True) == "ada"
+
+
 @pytest.mark.integration
 def test_page_with_full_width_sections_replaces_the_main_column(rf):
     source = '{% extends "formwork/base.html" %}{% block page %}<main id="content">Hero</main>{% endblock %}'
