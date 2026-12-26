@@ -2,11 +2,12 @@
 
 import io
 import re
+from urllib.parse import parse_qs
 
 import django_filters
 import pytest
-from admin_app.admin import ItemAdmin, LowStockFilter, PartInline, TagAdmin
-from admin_app.models import Category, Item, Part, Tag
+from admin_app.admin import ItemAdmin, LowStockFilter, PartInline, ReviewInline, TagAdmin
+from admin_app.models import Category, Item, Part, Review, Tag
 from django import forms
 from django.contrib.admin import EmptyFieldListFilter, ShowFacets
 from django.core.exceptions import PermissionDenied
@@ -720,6 +721,104 @@ def test_text_typed_while_a_sort_loads_does_not_reach_the_record_that_takes_the_
     assert admin_page.errors == []
 
 
+@pytest.mark.parametrize("deleted", [False, True], ids=["saved", "deleted"])
+def test_a_late_answer_to_a_list_save_leaves_the_records_that_a_sort_put_in_its_rows(
+    admin_page, live_server, kitchen, deleted
+):
+    for name, count in (("Kettle", 1), ("Lamp", 2), ("Toaster", 3)):
+        Item.objects.create(name=name, category=kitchen, quantity=count)
+    url = f"{live_server.url}/admin/admin_app/item/?o=1"
+    admin_page.goto(url)
+    admin_page.on("dialog", lambda prompt: prompt.accept())
+    if deleted:
+        Item.objects.get(name="Kettle").delete()
+        Item.objects.create(name="Mixer", category=kitchen, quantity=4)
+    quantity(admin_page, "Kettle").fill("5")
+    routes = hold(admin_page, url)
+    with admin_page.expect_request(url):
+        admin_page.get_by_role("button", name="Save", exact=True).click()
+    admin_page.locator("#changelist-table thead a", has_text="Name").first.click()
+    rows = admin_page.locator("#changelist-table tbody tr[data-pk]")
+    expect(rows.first).to_contain_text("Toaster")
+    quantity(admin_page, "Toaster").fill("8")
+
+    for route in routes:
+        route.continue_()
+
+    message = "no longer" if deleted else "was changed successfully"
+    expect(admin_page.locator("#changelist-messages")).to_contain_text(message)
+    expect(rows).to_have_count(3)
+    expect(rows.first).to_contain_text("Toaster")
+    expect(quantity(admin_page, "Toaster")).to_have_value("8")
+    assert admin_page.errors == []
+
+
+def test_a_value_put_back_after_a_refused_save_is_not_posted(admin_page, live_server, kitchen):
+    for name in ("Kettle", "Lamp"):
+        Item.objects.create(name=name, category=kitchen, quantity=3)
+    url = f"{live_server.url}/admin/admin_app/item/"
+    admin_page.goto(url)
+    save = admin_page.get_by_role("button", name="Save", exact=True)
+    quantity(admin_page, "Kettle").fill("5")
+    admin_page.route(url, lambda route: route.fulfill(status=403))
+    save.click()
+    expect(admin_page.get_by_text("The server refused the request (error 403).")).to_be_visible()
+    admin_page.unroute(url)
+
+    quantity(admin_page, "Kettle").fill("3")
+    quantity(admin_page, "Lamp").fill("7")
+    lamp = quantity(admin_page, "Lamp").get_attribute("name")
+    with admin_page.expect_request(url) as saved:
+        save.click()
+
+    assert [name for name in parse_qs(saved.value.post_data) if name.endswith("-quantity")] == [lamp]
+
+
+@pytest.mark.parametrize("answer", [500, None], ids=["error", "no answer"])
+def test_back_to_a_page_that_does_not_come_loads_it_as_a_whole(admin_page, live_server, kitchen, answer):
+    item = Item.objects.create(name="Kettle", category=kitchen)
+    lists = f"{live_server.url}/admin/admin_app/item/"
+    admin_page.goto(lists)
+    admin_page.locator("#changelist-table").get_by_role("link", name="Kettle").click()
+    expect(admin_page).to_have_url(f"{lists}{item.pk}/change/")
+
+    def fail(route):
+        if "hx-history-restore-request" not in route.request.headers:
+            route.continue_()
+        elif answer:
+            route.fulfill(status=answer, body="<body>Broken</body>")
+        else:
+            route.abort()
+
+    admin_page.route(lists, fail)
+    admin_page.evaluate("history.back()")
+
+    expect(admin_page.locator("#changelist-table")).to_contain_text("Kettle")
+    expect(admin_page).to_have_url(lists)
+    expect(admin_page.locator("[name=name]")).to_have_count(0)
+
+
+def test_a_form_does_not_post_to_the_page_that_back_still_loads(admin_page, live_server, kitchen):
+    item = Item.objects.create(name="Kettle", category=kitchen)
+    lists = f"{live_server.url}/admin/admin_app/item/"
+    admin_page.goto(lists)
+    admin_page.locator("#changelist-table").get_by_role("link", name="Kettle").click()
+    expect(admin_page).to_have_url(f"{lists}{item.pk}/change/")
+    posts = []
+    admin_page.on("request", lambda request: posts.append(request.url) if request.method == "POST" else None)
+    routes = hold(admin_page, lists)
+    with admin_page.expect_request(lists):
+        admin_page.evaluate("history.back()")
+
+    admin_page.locator("[name=name]").evaluate("field => field.form.requestSubmit()")
+    for route in routes:
+        route.continue_()
+
+    expect(admin_page.locator("#changelist-table")).to_contain_text("Kettle")
+    assert posts == []
+    assert admin_page.errors == []
+
+
 def test_a_value_that_the_browser_restores_after_back_counts_as_a_change(admin_page, live_server, kitchen):
     Item.objects.create(name="Kettle", category=kitchen, quantity=3)
     admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
@@ -1226,6 +1325,67 @@ def test_a_pointer_resting_on_a_select_stub_loads_the_closed_select(admin_page, 
 
     expect(status_cell.locator("[x-data=formworkSelect]")).to_be_attached()
     expect(status_cell.get_by_role("option", name="Active")).to_be_hidden()
+    assert admin_page.errors == []
+
+
+def test_a_select_that_loads_during_a_sort_shows_the_record_that_took_its_row(
+    admin_page, live_server, kitchen, monkeypatch
+):
+    monkeypatch.setattr(site.get_model_admin(Item), "list_editable", ["status"])
+    Item.objects.create(name="Kettle", category=kitchen, status="draft")
+    Item.objects.create(name="Lamp", category=kitchen, status="archived")
+    admin_page.goto(f"{live_server.url}/admin/admin_app/item/?o=1")
+    first = admin_page.locator("#changelist-table tbody").first
+    held = []
+    admin_page.route("**/cells/**", lambda route: held.append(route))  # noqa: PLW0108 (Playwright reads the handler's signature, which a builtin lacks)
+    with admin_page.expect_request("**/cells/**"):
+        first.locator("summary").first.focus()
+    admin_page.locator("#changelist-table thead a", has_text="Name").first.click()
+    expect(first).to_contain_text("Lamp")
+
+    with admin_page.expect_response("**/cells/**"):
+        held[0].continue_()
+    admin_page.unroute("**/cells/**")
+    expect(first.locator("[name$=-status]")).to_have_value("archived")
+    first.locator("summary").first.focus()
+
+    expect(first.locator("[x-data=formworkSelect]")).to_be_attached()
+    expect(first.locator("[name$=-status]")).to_have_value("archived")
+    expect(admin_page.locator("[data-change-count]")).to_have_text("0")
+    assert admin_page.errors == []
+
+
+@pytest.mark.parametrize("name", ["status", "tags"])
+def test_a_pick_made_while_the_list_saves_stays(admin_page, live_server, kitchen, monkeypatch, name):
+    model_admin = site.get_model_admin(Item)
+    monkeypatch.setattr(model_admin, "list_editable", ["status", "tags"])
+    monkeypatch.setattr(model_admin, "list_display", ["name", "status", "tags"])
+    monkeypatch.setattr(model_admin, "autocomplete_fields", ["tags"])
+    for tag in ("Active", "Archived"):
+        Tag.objects.create(name=tag)
+    Item.objects.create(name="Kettle", category=kitchen)
+    url = f"{live_server.url}/admin/admin_app/item/"
+    admin_page.goto(url)
+    cell = admin_page.locator(f"#changelist-table td[data-field={name}]")
+    summary = cell.locator("summary").first
+    summary.click()
+    cell.get_by_role("option", name="Active").click()
+    if name == "tags":
+        admin_page.keyboard.press("Escape")
+    routes = hold(admin_page, url)
+    with admin_page.expect_request(url):
+        admin_page.get_by_role("button", name="Save", exact=True).click()
+
+    summary.click()
+    cell.get_by_role("option", name="Archived").click()
+    if name == "tags":
+        admin_page.keyboard.press("Escape")
+    for route in routes:
+        route.continue_()
+
+    expect(admin_page.get_by_role("status").filter(has_text="was changed successfully")).to_be_visible()
+    expect(summary).to_contain_text("Archived")
+    expect(admin_page.locator("[data-change-count]")).to_have_text("1")
     assert admin_page.errors == []
 
 
@@ -2316,6 +2476,30 @@ def test_another_inline_page_asks_before_it_drops_the_changes_on_this_one(
     admin_page.locator("#parts-page-prev").click()
     expect(admin_page).to_have_url(url)
     expect(first).to_have_value("Lid")
+    assert admin_page.errors == []
+
+
+def test_text_typed_while_a_page_of_stacked_rows_loads_does_not_reach_the_next_record(
+    admin_page, live_server, kitchen, monkeypatch
+):
+    monkeypatch.setattr(ReviewInline, "per_page", 1)
+    item = Item.objects.create(name="Kettle", category=kitchen)
+    for author in ("Ada", "Grace"):
+        Review.objects.create(item=item, author=author)
+    admin_page.goto(f"{live_server.url}/admin/admin_app/item/{item.pk}/change/")
+    author = admin_page.locator("[name=reviews-0-author]")
+    shown = author.input_value()
+    page_url = re.compile(r"reviews-page=2")
+    routes = hold(admin_page, page_url)
+    with admin_page.expect_request(page_url):
+        admin_page.locator("#reviews-page-next").click()
+
+    author.fill("Changed")
+    for route in routes:
+        route.continue_()
+
+    expect(author).to_have_value(({"Ada", "Grace"} - {shown}).pop())
+    expect(admin_page.locator("[data-save-bar] [data-change-count]")).to_have_text("0")
     assert admin_page.errors == []
 
 

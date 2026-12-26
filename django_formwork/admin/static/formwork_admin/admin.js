@@ -91,6 +91,43 @@ document.addEventListener("htmx:after:swap", (event) => {
   // Not another swap, such as a widget that loads: it can end between Back and the question.
   if (event.detail.ctx?.request.headers["HX-History-Restore-Request"]) pageAddress = location.href;
 });
+
+// The old page stays on the screen until the one behind Back or Forward is here, and its forms would already send
+// to the new address. If the page does not come, the browser loads it, and shows why.
+let restoring = null;
+document.addEventListener("htmx:before:request", (event) => {
+  const { ctx } = event.detail;
+  if (ctx.request.headers["HX-History-Restore-Request"]) restoring = ctx;
+});
+window.addEventListener(
+  "submit",
+  (event) => {
+    if (!restoring) return;
+    const action = event.submitter?.getAttribute("formaction") || event.target.getAttribute("action") || location.href;
+    const url = new URL(action, document.baseURI);
+    if (url.pathname + url.search !== location.pathname + location.search) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  },
+  true,
+);
+document.addEventListener("htmx:finally:request", (event) => {
+  if (event.detail.ctx === restoring) restoring = null;
+});
+document.addEventListener("htmx:after:request", (event) => {
+  const { ctx } = event.detail;
+  if (ctx !== restoring || ctx.response.status < 400) return;
+  event.preventDefault();
+  loadRestored();
+});
+document.addEventListener("htmx:error", (event) => {
+  if (restoring && event.detail.ctx === restoring) loadRestored();
+});
+const loadRestored = () => {
+  leaving = true;
+  location.reload();
+};
+
 const keepPage = (event) => {
   event.preventDefault();
   if (location.href !== pageAddress) history.pushState({ htmx: true }, "", pageAddress);
@@ -748,6 +785,22 @@ for (const [name, busy] of [["htmx:before:request", true], ["htmx:finally:reques
     else event.target.removeAttribute("aria-busy");
   });
 }
+
+// The answer to a list save names its rows by their number. A sort or a page that loaded meanwhile has put other
+// records there, so the answer leaves those rows alone. On the window, before formwork-core.js reads the tasks.
+window.addEventListener(
+  "htmx:before:swap",
+  (event) => {
+    const { tasks } = event.detail;
+    if (!event.detail.ctx?.response?.headers?.get?.("HX-Trigger")?.includes("formwork-admin:saved")) return;
+    const showsAnother = ({ target, fragment }) => {
+      const shown = target instanceof Element && target.id.startsWith("changelist-row-") && target.querySelector("[data-pk]");
+      return shown && shown.dataset.pk !== fragment.querySelector("[data-pk]")?.dataset.pk;
+    };
+    tasks.splice(0, tasks.length, ...tasks.filter((task) => !showsAnother(task)));
+  },
+  true,
+);
 
 // A list save without errors answers with the posted rows and sends this event, also when it skipped all of
 // them. The error count of a failed save before it goes. The slots that show content load it again for the

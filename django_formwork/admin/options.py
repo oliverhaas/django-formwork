@@ -1864,7 +1864,7 @@ class ModelAdmin(BaseModelAdmin):
         FormSet: type[BaseModelFormSet[Any, Any]],  # noqa: N803
         saved: dict[Any, int],
         locked: dict[Any, int],
-        gone: list[int],
+        gone: dict[str, int],
         actions: list[dict[str, Any]],
     ) -> HttpResponse:
         """The answer to a list save through htmx: the saved rows, each morphing into its row of the page.
@@ -1908,21 +1908,22 @@ class ModelAdmin(BaseModelAdmin):
 
     def _drop_unsavable_rows(
         self, request: HttpRequest, formset: BaseModelFormSet[Any, Any]
-    ) -> tuple[dict[Any, int], list[int]]:
+    ) -> tuple[dict[Any, int], dict[str, int]]:
         """Take the forms of the rows the user may not save out of ``formset``, before it validates.
 
         Validation writes the posted values to the object, and the permission is about the stored one. A row
-        without a form shows its values as text. Returns the numbers of the rows that posted an edit: by primary
-        key those the user may not change, then those that are not in the list."""
+        without a form shows its values as text. Returns the numbers of the rows that posted an edit, by
+        primary key: those the user may not change, then those that are not in the list."""
         locked: dict[Any, int] = {}
-        gone: list[int] = []
+        gone: dict[str, int] = {}
         kept = []
         for form in formset.forms:
             obj = form.instance
             if obj._state.adding:
                 # The posted row is not in the queryset. A page posts the rows with an edit alone.
-                if form.add_prefix(self.opts.pk.name) in form.data:
-                    gone.append(row_number(form))
+                key = form.data.get(form.add_prefix(self.opts.pk.name))
+                if key is not None:
+                    gone[key] = row_number(form)
             elif self.has_change_permission(request, obj):
                 kept.append(form)
             elif form.is_bound and form.has_changed():
