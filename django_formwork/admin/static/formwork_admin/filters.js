@@ -27,7 +27,9 @@
 
   const px = (value) => Number.parseFloat(value) || 0;
 
+  // The control of a filter with an invalid value is empty, so the server marks that filter.
   const isSet = (filter) =>
+    "invalid" in filter.dataset ||
     [...filter.querySelectorAll(CONTROLS)].some((control) =>
       control.type === "checkbox" || control.type === "radio" ? control.checked : control.value !== "",
     );

@@ -250,6 +250,7 @@ def test_a_wide_list_shows_three_filters_and_a_narrower_one_shows_those_that_fit
             "?status__exact=active&is_featured__exact=1&released__gte=2026-01-01&stock=low",
             ["Status", "Is featured", "Released", "Stock"],
         ),
+        ("?tags__id__exact=999", ["Status", "Category", "Tags"]),
     ],
 )
 def test_a_wide_list_shows_every_filter_with_a_value_and_fills_the_row_up_to_three(

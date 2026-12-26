@@ -102,7 +102,7 @@
     <div class="formwork-filter-list" data-filter-list>
       {#- A filter with a value takes the border of a changed field, in primary. #}
       {% for filter in filters %}
-      <div data-filter="{{ filter.name }}"{% if filter.active %} class="formwork-dirty"{% endif %}>{{ filter.field.as_field_group() }}</div>
+      <div data-filter="{{ filter.name }}"{% if filter.active %} class="formwork-dirty"{% endif %}{% if filter.invalid %} data-invalid{% endif %}>{{ filter.field.as_field_group() }}</div>
       {% endfor %}
     </div>
     <div class="dropdown dropdown-end" data-filter-more>

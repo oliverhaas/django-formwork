@@ -22,7 +22,15 @@ from django.contrib.admin.filters import (
     RelatedOnlyFieldListFilter,
     SimpleListFilter,
 )
-from django.contrib.admin.utils import get_fields_from_path, lookup_spawns_duplicates, reverse_field_path
+from django.contrib.admin.options import IncorrectLookupParameters
+from django.contrib.admin.utils import (
+    build_q_object_from_lookup_parameters,
+    get_fields_from_path,
+    lookup_spawns_duplicates,
+    prepare_lookup_value,
+    reverse_field_path,
+)
+from django.core.exceptions import ImproperlyConfigured, SuspiciousOperation
 from django.db import models
 from django.db.models.constants import LOOKUP_SEP
 from django.db.models.fields.related import RelatedField
@@ -39,6 +47,8 @@ from django_formwork.forms import FormworkForm
 from django_formwork.widgets import ChoiceLabel, DateRangePicker, SearchInput, Select
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from django.db.models import QuerySet
     from django.http import HttpRequest, QueryDict
     from django.utils.safestring import SafeString
@@ -51,6 +61,20 @@ SEARCH_VAR = "q"
 
 # The option that picks rows without a value; the URL carries Django's "__isnull=True" instead.
 NULL_VALUE = "null"
+
+
+def filter_lookups(queryset: QuerySet[Any], params: dict[str, list[str]]) -> QuerySet[Any]:
+    """The rows that match the query's lookups, as Django's changelist applies them.
+
+    A lookup that names no field or takes no such value raises ``IncorrectLookupParameters``."""
+    lookups: dict[str, Iterable[object]] = {key: prepare_lookup_value(key, values) for key, values in params.items()}
+    try:
+        return queryset.filter(build_q_object_from_lookup_parameters(lookups))
+    except SuspiciousOperation, ImproperlyConfigured:
+        raise
+    except Exception as error:
+        # Django's changelist validates the lookups the same way: any other error means a bad URL.
+        raise IncorrectLookupParameters(error) from error
 
 
 def _floating(label: object) -> dict[str, Any]:
@@ -480,12 +504,17 @@ class DateRangeFilter(_FieldFilterMixin, django_filters.DateFromToRangeFilter):
         return keys & set(data)
 
     def read_params(self, name: str, data: QueryDict, form_data: QueryDict) -> None:
-        starts = [_day(value) for value in data.getlist(f"{name}__gte")]
-        ends = [_day(value, exclusive=True) for value in data.getlist(f"{name}__lt")]
-        ends += [_day(value) for value in data.getlist(f"{name}__lte")]
-        if span := _hierarchy(data, name):
-            starts.append(span[0])
-            ends.append(span[1])
+        starts = [_day(value) for value in data.getlist(f"{name}__gte") if value]
+        ends = [_day(value, exclusive=True) for value in data.getlist(f"{name}__lt") if value]
+        ends += [_day(value) for value in data.getlist(f"{name}__lte") if value]
+        if f"{name}__year" in data:
+            start, end = _hierarchy(data, name) or (None, None)
+            starts.append(start)
+            ends.append(end)
+        if None in starts or None in ends:
+            # No day: the form rejects the value, so the filter shows that it is invalid.
+            form_data.setlist(f"{name}__gte", ["invalid"])
+            return
         # Every bound applies, as Django's lookups do.
         start = max((day for day in starts if day), default=None)
         end = min((day for day in ends if day), default=None)
@@ -572,6 +601,7 @@ class AdminFilterSet(django_filters.FilterSet):
 
     def __init__(self, data: QueryDict, queryset: QuerySet[Any], *, request: HttpRequest, model_admin: Any) -> None:
         self.model_admin = model_admin
+        self.query = data
         super().__init__(data, queryset, request=request)
         # The form reads its own inputs; Django's parameters turn into their values first.
         self.data = data.copy()
@@ -586,18 +616,21 @@ class AdminFilterSet(django_filters.FilterSet):
 
     @classmethod
     def claimed_params(cls, data: QueryDict) -> set[str]:
-        """The keys of ``data`` that a filter reads; Django's changelist applies the rest as lookups.
+        """The keys of ``data`` that a filter reads; Django's changelist applies the rest as lookups."""
+        return {key for name in cls.base_filters for key in cls.claimed_by(name, data)}
+
+    @classmethod
+    def claimed_by(cls, name: str, data: QueryDict) -> set[str]:
+        """The keys of ``data`` that one filter reads.
 
         An ``__isnull`` counts only while true, the one value a filter's option writes."""
-        keys: set[str] = set()
-        for name, filter_ in cls.base_filters.items():
-            if claimed := getattr(filter_, "claimed_params", None):
-                keys |= claimed(name, data)
-                continue
-            keys |= {key for key in filter_.params if key in data}  # ty: ignore[missing-attribute]
-            null_param = filter_.null_param  # ty: ignore[missing-attribute]
-            if null_param and _truthy(data.get(null_param, "")):
-                keys.add(null_param)
+        filter_ = cls.base_filters[name]
+        if claimed := getattr(filter_, "claimed_params", None):
+            return claimed(name, data)
+        keys = {key for key in filter_.params if key in data}  # ty: ignore[missing-attribute]
+        null_param = filter_.null_param  # ty: ignore[missing-attribute]
+        if null_param and _truthy(data.get(null_param, "")):
+            keys.add(null_param)
         return keys
 
     def written_params(self) -> list[tuple[str, str]]:
@@ -639,22 +672,39 @@ class AdminFilterSet(django_filters.FilterSet):
 
     def filter_queryset(self, queryset: QuerySet[Any], *, exclude: str | None = None) -> QuerySet[Any]:
         """The rows the search and the filters keep; ``exclude`` names one filter to skip."""
-        for name, value in self.form.cleaned_data.items():
+        errors = self.form.errors
+        for name, filter_ in self.filters.items():
             if name == exclude:
                 continue
-            filter_ = self.filters[name]
+            if name in errors:
+                queryset = self.filter_rejected(queryset, name)
+                continue
+            value = self.form.cleaned_data.get(name)
             if filter_.spawns_duplicates and value not in (None, "", [], ()):
                 self.may_have_duplicates = True
             queryset = filter_.filter(queryset, value)
         return queryset
 
+    def filter_rejected(self, queryset: QuerySet[Any], name: str) -> QuerySet[Any]:
+        """The rows for a value the form rejects, such as a deleted related row; it never widens the list.
+
+        Django's admin shows the same ones: its lookup usually finds none."""
+        filter_ = self.filters[name]
+        if isinstance(filter_, SimpleFilter):
+            return filter_.filter(queryset, "")
+        if not isinstance(filter_, _FieldFilterMixin):
+            return queryset.none()
+        self.may_have_duplicates |= filter_.spawns_duplicates
+        claimed = self.claimed_by(name, self.query)
+        return filter_lookups(queryset, {key: self.query.getlist(key) for key in claimed})
+
     def facet_counts(self, name: str) -> dict[str, int] | None:
         """Rows per option of one filter, with the search and the other filters applied, as Django's facets count.
 
-        None for a filter without counts, such as a date range, and for a form with errors.
+        None for a filter without counts, such as a date range.
         """
         counter = getattr(self.filters[name], "facet_counts", None)
-        if counter is None or not self.is_valid():
+        if counter is None:
             return None
         duplicates, self.may_have_duplicates = self.may_have_duplicates, False
         queryset = self.filter_queryset(self.queryset.all(), exclude=name)

@@ -13,16 +13,10 @@ from itertools import count
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from django.contrib.admin.exceptions import DisallowedModelAdminLookup, DisallowedModelAdminToField
-from django.contrib.admin.options import IS_FACETS_VAR, IncorrectLookupParameters, ShowFacets
-from django.contrib.admin.utils import (
-    build_q_object_from_lookup_parameters,
-    lookup_field,
-    lookup_spawns_duplicates,
-    prepare_lookup_value,
-    quote,
-)
+from django.contrib.admin.options import IS_FACETS_VAR, ShowFacets
+from django.contrib.admin.utils import lookup_field, lookup_spawns_duplicates, quote
 from django.contrib.admin.views.main import ERROR_FLAG, IGNORED_PARAMS
-from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured, SuspiciousOperation
+from django.core.exceptions import FieldDoesNotExist
 from django.core.paginator import InvalidPage
 from django.db import models
 from django.db.models.constants import LOOKUP_SEP
@@ -38,7 +32,7 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 
 from django_formwork.admin.cells import annotate_rows, display_annotations, display_attr, list_field
-from django_formwork.admin.filters import SEARCH_VAR
+from django_formwork.admin.filters import SEARCH_VAR, filter_lookups
 from django_formwork.admin.helpers import list_display_field
 from django_formwork.admin.paginator import EstimatedCountPaginator
 from django_formwork.admin.widgets import IS_POPUP_VAR, TO_FIELD_VAR
@@ -49,7 +43,7 @@ from django_formwork.widgets import Select
 from django_formwork.widgets.select import cache_cells, column_options
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable
 
     from django.core.paginator import Page
     from django.forms import BoundField
@@ -96,6 +90,8 @@ class BarFilter(NamedTuple):
     field: BoundField
     # It has a value, so it narrows the list.
     active: bool
+    # Its value is none the filter offers. The control cannot show it, so filters.js keeps the filter in the row.
+    invalid: bool
 
 
 class ChangeList:
@@ -172,16 +168,7 @@ class ChangeList:
         A lookup that names no field or takes no such value raises ``IncorrectLookupParameters``."""
         if not self.remaining_lookups:
             return self.root_queryset
-        lookups: dict[str, Iterable[object]] = {
-            key: prepare_lookup_value(key, values) for key, values in self.remaining_lookups.items()
-        }
-        try:
-            return self.root_queryset.filter(build_q_object_from_lookup_parameters(lookups))
-        except SuspiciousOperation, ImproperlyConfigured:
-            raise
-        except Exception as error:
-            # Django's changelist validates the lookups the same way: any other error means a bad URL.
-            raise IncorrectLookupParameters(error) from error
+        return filter_lookups(self.root_queryset, self.remaining_lookups)
 
     @cached_property
     def params(self) -> QueryDict:
@@ -308,7 +295,8 @@ class ChangeList:
                 name=field.name,
                 label=capfirst(str(filters[field.name].label)),
                 field=field,
-                active=form.cleaned_data.get(field.name) not in _EMPTY,
+                active=field.name in form.errors or form.cleaned_data.get(field.name) not in _EMPTY,
+                invalid=field.name in form.errors,
             )
             for field in fields
         ]

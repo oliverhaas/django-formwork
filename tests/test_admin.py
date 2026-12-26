@@ -505,6 +505,59 @@ def test_clear_all_filters_keeps_other_lookups(admin_client, catalog):
     assert soup.select_one('#changelist-filters input[name="name__startswith"]')["value"] == "Alpha"
 
 
+@pytest.mark.parametrize(
+    ("list_filter", "params", "rows"),
+    [
+        (["category"], {"category__id__exact": "999"}, []),
+        (["status"], {"status__exact": "retired"}, ["Gamma mug"]),
+        (["website"], {"website": "https://gone.example"}, []),
+        ([django_filters.NumberFilter(field_name="quantity")], {"quantity": "many"}, []),
+        (["released"], {"released__year": "2026", "released__month": "13"}, []),
+    ],
+    ids=["deleted_related_row", "retired_choice", "unlisted_value", "django_filter", "date"],
+)
+def test_filter_value_that_is_not_offered_never_widens_the_list(
+    admin_client, catalog, monkeypatch, list_filter, params, rows
+):
+    monkeypatch.setattr(site.get_model_admin(Item), "list_filter", list_filter)
+    Item.objects.create(name="Gamma mug", category=catalog.kitchen, status="retired")
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "changelist"), params).content, "html.parser")
+
+    assert [row["data-pk"] for row in soup.select("#changelist-table tr[data-pk]")] == [
+        str(pk) for pk in Item.objects.filter(name__in=rows).values_list("pk", flat=True)
+    ]
+    filter_ = soup.select_one("#changelist-filter-bar [data-filter].formwork-dirty[data-invalid]")
+    assert filter_.select_one("[aria-invalid=true]") is not None
+    assert soup.select_one("#changelist-filter-bar a[data-clear-filters]")["href"] == url(Item, "changelist")
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"released__gte": "garbage"},
+        {"released__lt": "2026-02-31"},
+        {"released__year": "soon"},
+        {"category__id__exact": "first"},
+        {"is_featured__exact": "maybe"},
+    ],
+    ids=["date", "impossible_day", "year", "relation", "boolean"],
+)
+def test_filter_value_the_field_cannot_read_starts_over_with_the_error_flag(admin_client, catalog, params):
+    response = admin_client.get(url(Item, "changelist"), params)
+
+    assert response.status_code == 302
+    assert response["Location"] == f"{url(Item, 'changelist')}?e=1"
+
+
+def test_action_on_all_rows_keeps_to_a_filter_value_that_is_not_offered(admin_client, catalog):
+    data = {"action": "mark_active", "select_across": "1", "_selected_action": [catalog.alpha.pk]}
+
+    admin_client.post(f"{url(Item, 'changelist')}?category__id__exact=999", data)
+
+    assert not Item.objects.filter(status=Item.Status.ACTIVE).exists()
+
+
 def test_lookup_through_a_relation_outside_list_filter_is_refused(admin_client, catalog):
     assert admin_client.get(url(Item, "changelist"), {"category__slug__exact": "kitchen"}).status_code == 400
 
