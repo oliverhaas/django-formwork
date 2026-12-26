@@ -512,6 +512,16 @@ def test_the_calendar_script_reads_dates_typed_in_the_locale_formats(new_widgets
 
 
 @pytest.mark.e2e
+@pytest.mark.parametrize("language", ["de", "fi", "lt", "lv"])
+def test_the_calendar_script_guesses_no_day_from_a_date_without_a_year(new_widgets_page, language):
+    from django_formwork.widgets import DateTimeRangePicker
+
+    with translation.override(language):
+        read = _read_dates(new_widgets_page, DateTimeRangePicker(), ["28.11", "28.11.", "28.11.2026"])
+    assert read == [None, None, {"iso": "2026-11-28", "time": ""}]
+
+
+@pytest.mark.e2e
 def test_the_calendar_script_reads_the_times_of_typed_datetimes(new_widgets_page):
     from django_formwork.widgets import DateTimeRangePicker
 

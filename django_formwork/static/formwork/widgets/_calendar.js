@@ -119,12 +119,15 @@ export const formatDjango = (date, format, names) =>
 // --- Reading typed dates -------------------------------------------------
 // The range pickers read what the user types: the date in the Django format
 // they write it in, or in one of the language's input formats (strftime, as
-// Django's DATE_INPUT_FORMATS). Case does not matter, spaces, dots and commas
-// may be left out, and any month name stands for any month code.
+// Django's DATE_INPUT_FORMATS). Case does not matter, any month name stands for
+// any month code, and spaces, dots and commas may be left out, except between
+// two numbers: "28.11" is not the 2nd of August 2011.
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const fold = (text) => text.toLowerCase().replace(/\./g, "");
-const separators = (text) => text.split(/[\s.,]+/).map(escapeRegex).join("[\\s.,]*");
+const separators = (text, betweenNumbers) =>
+  betweenNumbers && /^[\s.,]+$/.test(text) ? "[\\s.,]+" : text.split(/[\s.,]+/).map(escapeRegex).join("[\\s.,]*");
+const isNumber = (piece) => piece?.pattern?.includes("\\d") ?? false;
 
 // Matches any name of the lists and reads its index into `field`, the longest name first.
 const nameReader = (lists, field) => {
@@ -219,8 +222,8 @@ const finish = (parts) => {
 const readPieces = (text, pieces, toValue) => {
   const reads = [];
   const source = pieces
-    .map((piece) => {
-      if (typeof piece === "string") return separators(piece);
+    .map((piece, index) => {
+      if (typeof piece === "string") return separators(piece, isNumber(pieces[index - 1]) && isNumber(pieces[index + 1]));
       reads.push(piece.read);
       return `(${piece.pattern})`;
     })
