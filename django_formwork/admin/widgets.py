@@ -19,6 +19,7 @@ from django.contrib.admin import widgets as django_widgets
 from django.contrib.admin.utils import quote
 from django.core.exceptions import FieldDoesNotExist, PermissionDenied
 from django.db import models
+from django.db.models.fields.related import RelatedField
 from django.forms.models import ModelChoiceIterator
 from django.forms.utils import to_current_timezone
 from django.http import Http404
@@ -83,7 +84,7 @@ def relation_queryset(request: HttpRequest, *, site: str, model: str, field: str
         source_field = source._meta.get_field(field) if field else None
     except LookupError, ValueError, FieldDoesNotExist:
         raise Http404 from None
-    if source_field is not None and source_field.remote_field is None:
+    if source_field is not None and not isinstance(source_field, RelatedField):
         raise Http404
     try:
         model_admin = admin_site.get_model_admin(source if source_field is None else source_field.remote_field.model)
