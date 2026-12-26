@@ -690,8 +690,9 @@ the time under the calendar. Text that names no day posts as typed, and the
 field reports it.
 
 A hidden input posts `YYYY-MM-DDTHH:MM` in the current time zone, which
-`DateTimeField` reads without extra `input_formats`. A stored value with
-seconds posts them back while its minute stays the same. Microseconds are
+`DateTimeField` reads without extra `input_formats`. A stored value stays as it
+is until the user edits the text or picks another day or time, also when the
+format leaves out a part of it, and with its seconds. Microseconds are
 dropped, as in Django's admin. `data-*` and `hx-*` attrs go on the hidden
 input, which fires `change`. The other attrs go on the text input.
 

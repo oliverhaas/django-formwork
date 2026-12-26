@@ -3,10 +3,18 @@
 // YYYY-MM-DDTHH:MM local time.
 
 import { dropdownBase, outside } from "./_helpers.js";
-import { isoDate, pad, parseIso, readDate, SELECTED, withCalendar } from "./_calendar.js";
-
-// A stored time with seconds posts back unchanged while its minute stays.
-const sameMinute = (value, stored) => value === stored || (/T\d{2}:\d{2}:\d{2}/.test(stored) && value === stored.slice(0, 16));
+import {
+  heldValue,
+  isoDate,
+  noteServerValue,
+  pad,
+  parseIso,
+  readDate,
+  sameMinute,
+  SELECTED,
+  withCalendar,
+  writeValue,
+} from "./_calendar.js";
 
 document.addEventListener("alpine:init", () => {
   Alpine.data("formworkDateTimePicker", () =>
@@ -29,12 +37,16 @@ document.addEventListener("alpine:init", () => {
           // Open after x-show has run: a hidden panel has no height to measure.
           this.$watch("open", (open) => (open ? this.$nextTick(() => this.showPanel()) : this.hidePanel()));
           this.value = el.dataset.value || "";
+          noteServerValue(this.$refs.input, this.value);
           this.readInput();
           // A morph keeps this component, so init() runs once. The value the
           // server sends re-syncs it; text the user is typing stays.
           new MutationObserver(() => {
+            const edited = heldValue(this.$refs.input) !== this.value;
             this.value = el.dataset.value || "";
-            if (this.$refs.input !== document.activeElement) this.$refs.input.value = this.textOf(this.value);
+            if (!edited || this.$refs.input !== document.activeElement) {
+              writeValue(this.$refs.input, this.textOf(this.value), this.value);
+            }
             this.readInput();
           }).observe(el, { attributes: true, attributeFilter: ["data-value"] });
           el._formworkAcceptMorph = (newNode) => this.acceptMorph(newNode);
@@ -55,11 +67,14 @@ document.addEventListener("alpine:init", () => {
           return this.formatted(date, "value");
         },
         writeText() {
-          this.$refs.input.value = this.draft ? this.textOf(`${this.draft}T${this.time}`) : "";
+          const value = this.draft ? `${this.draft}T${this.time}` : "";
+          writeValue(this.$refs.input, this.textOf(value), value);
         },
         // The day and time the input's text names, or null. A day without a
         // time counts too, at the time the panel shows.
         read() {
+          const held = heldValue(this.$refs.input);
+          if (parseIso(held)) return { iso: held.slice(0, 10), time: held.slice(11, 16) };
           const formats = [this.formats.value, this.formats.label].filter(Boolean);
           return readDate(this.$refs.input.value, formats, this.inputFormats, this.names);
         },
@@ -74,6 +89,8 @@ document.addEventListener("alpine:init", () => {
         // ISO for text that names a day, the text itself for text that does
         // not, so the field reports it.
         postValue() {
+          const held = heldValue(this.$refs.input);
+          if (held !== null) return held;
           const typed = this.read();
           if (!typed) return this.$refs.input.value.trim();
           return `${typed.iso}T${typed.time || this.time}`;
@@ -139,7 +156,7 @@ document.addEventListener("alpine:init", () => {
         },
         // Text that names a day reads as the widget writes it when the input is left.
         onTypeDone() {
-          if (this.read()) this.writeText();
+          if (heldValue(this.$refs.input) === null && this.read()) this.writeText();
         },
         // Enter commits and closes the calendar. With the calendar closed it
         // also submits the form, as in any text input.

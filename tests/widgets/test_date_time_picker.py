@@ -8,8 +8,9 @@ from bs4 import BeautifulSoup
 from django import forms
 from django.utils import timezone, translation
 
+from django_formwork.fields import DateRange, DateRangeField, DateTimeRange, DateTimeRangeField
 from django_formwork.forms import FormworkForm
-from django_formwork.widgets import DateTimePicker
+from django_formwork.widgets import DateRangePicker, DateTimePicker, DateTimeRangePicker, TimePicker
 
 from .conftest import render_widget, submit
 
@@ -165,3 +166,64 @@ def test_date_time_picker_leaves_a_stored_time_with_seconds_alone(new_widgets_pa
     new_widgets_page.locator("#id_quantity").focus()
     expect(hidden).to_have_value("2026-07-13T09:30:15")
     expect(hidden).not_to_have_attribute("data-changed", "1")
+
+
+APRIL, JUNE = dt.date(2026, 4, 28), dt.date(2026, 6, 28)
+STORED_AT = dt.datetime(1961, 11, 28, 14, 30, tzinfo=dt.UTC)
+
+
+class LossyForm(FormworkForm):
+    """Pickers whose text does not say everything about their value."""
+
+    day_only = forms.DateTimeField(widget=DateTimePicker(format="d.m.Y"), initial=STORED_AT)
+    short_year = forms.DateTimeField(widget=DateTimePicker(format="d.m.y H:i"), initial=STORED_AT)
+    time = forms.TimeField(widget=TimePicker(format="g:i A"), initial=dt.time(14, 30, 45))
+    period = DateRangeField(widget=DateRangePicker(format="j M y"), initial=DateRange(APRIL, JUNE))
+    stay = DateTimeRangeField(
+        widget=DateTimeRangePicker(format="d.m.Y"),
+        initial=DateTimeRange(STORED_AT, STORED_AT.replace(hour=21, minute=59, second=59)),
+    )
+    note = forms.CharField(required=False)
+
+
+def _posted(page):
+    return page.evaluate(
+        "() => Object.fromEntries([...new FormData(document.querySelector('form'))]"
+        ".filter(([name]) => name !== 'csrfmiddlewaretoken'))"
+    )
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("language", ["en", "hi", "hy", "az"])
+def test_pickers_keep_a_value_that_their_text_does_not_spell(morph_page, settings, language):
+    """Two months or both halves of the day can share a name, and a format can leave out the time or the century."""
+    settings.LANGUAGE_CODE = language
+    settings.TIME_ZONE = "UTC"
+    morph_page.open(LossyForm)
+    page = morph_page.page
+    posted = _posted(page)
+    page.evaluate("addEventListener('change', (e) => { window.changed = e.target.name; })")
+    for field in page.locator("input.date-picker-input, input.date-range-input").all():
+        shown = field.input_value()
+        field.focus()
+        field.press("Enter")
+        page.locator("#id_note").focus()
+        assert field.input_value() == shown
+    assert _posted(page) == posted
+    assert not page.evaluate("window.changed")
+    assert posted["day_only"] == "1961-11-28T14:30"
+    assert posted["time"] == "14:30:45"
+    assert posted["stay_1"] == "1961-11-28T21:59:59"
+
+
+@pytest.mark.e2e
+def test_date_time_picker_posts_a_picked_time_that_its_text_leaves_out(morph_page, settings):
+    from playwright.sync_api import expect
+
+    settings.TIME_ZONE = "UTC"
+    morph_page.open(LossyForm)
+    page = morph_page.page
+    page.locator("#id_day_only").focus()
+    page.locator("#id_day_only_datetimepicker input[type=time]").fill("16:45")
+    page.locator("#id_note").focus()
+    expect(page.locator("input[name=day_only]")).to_have_value("1961-11-28T16:45")

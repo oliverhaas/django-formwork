@@ -262,6 +262,29 @@ export const readDate = (text, formats, inputFormats, names) => readText(text, f
 export const readTime = (text, formats, inputFormats, names) =>
   readText(text, formats, inputFormats, names, (parts) => timeOf(parts) || null);
 
+// The text a widget last wrote into an input, with the value it stands for. A
+// format may leave out the time or the century, and two months may share a
+// name, so this text is never read back: while the input holds it, the value
+// stands.
+const written = new WeakMap();
+
+export const writeValue = (input, text, value) => {
+  input.value = text;
+  written.set(input, { text: input.value, value });
+};
+
+// The server's text, which the input's attribute keeps while the user types.
+export const noteServerValue = (input, value) => written.set(input, { text: input.defaultValue, value });
+
+// The value of an input that still holds the text the widget wrote, else null.
+export const heldValue = (input) => {
+  const own = written.get(input);
+  return own && own.text === input.value ? own.value : null;
+};
+
+// A stored time with seconds posts back unchanged while its minute stays.
+export const sameMinute = (value, stored) => value === stored || (/\d{2}:\d{2}$/.test(value) && stored.startsWith(`${value}:`));
+
 // --- The calendar component -------------------------------------------
 // Mixed into a widget component through withCalendar(). The widget supplies
 // pickDay(cell), dayClass(cell), cellClass(cell), isSelected(cell) and hover(cell).

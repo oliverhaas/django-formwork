@@ -4,7 +4,17 @@
 // picked before the start begins the range again there.
 
 import { countText, dropdownBase, outside } from "./_helpers.js";
-import { addMonths, parseIso, readDate, SELECTED, withCalendar } from "./_calendar.js";
+import {
+  addMonths,
+  heldValue,
+  noteServerValue,
+  parseIso,
+  readDate,
+  sameMinute,
+  SELECTED,
+  withCalendar,
+  writeValue,
+} from "./_calendar.js";
 
 const DAY = 86400000;
 const PARTS = ["start", "end"];
@@ -45,15 +55,17 @@ document.addEventListener("alpine:init", () => {
           for (const button of el.querySelectorAll("button[data-choice]")) {
             this.choiceLabels[button.dataset.choice] = button.textContent.trim();
           }
+          for (const part of PARTS) noteServerValue(this.input(part), this[part]);
           this.readInputs();
           // A morph keeps this component, so init() runs once. The range the
           // server sends re-syncs it; text the user is typing stays.
           new MutationObserver(() => {
-            this.start = el.dataset.start || "";
-            this.end = el.dataset.end || "";
             this.choice = el.dataset.choice || "";
             for (const part of PARTS) {
-              if (this.input(part) !== document.activeElement) this.input(part).value = this.textOf(this[part]);
+              const input = this.input(part);
+              const edited = heldValue(input) !== this[part];
+              this[part] = el.dataset[part] || "";
+              if (!edited || input !== document.activeElement) writeValue(input, this.textOf(this[part]), this[part]);
             }
             this.readInputs();
           }).observe(el, { attributes: true, attributeFilter: ["data-start", "data-end", "data-choice"] });
@@ -75,19 +87,22 @@ document.addEventListener("alpine:init", () => {
           const date = parseIso(value);
           if (!date) return value;
           if (this.withTime) {
-            const [hours, minutes] = value.slice(11, 16).split(":").map(Number);
-            date.setHours(hours || 0, minutes || 0);
+            const [hours, minutes, seconds] = value.slice(11, 19).split(":").map(Number);
+            date.setHours(hours || 0, minutes || 0, seconds || 0);
           }
           return this.formatted(date, "value");
         },
         // Writes a part's day and time into its input.
         writeText(part) {
           const iso = this.draft[part];
-          this.input(part).value = iso ? this.textOf(this.withTime ? `${iso}T${this.time[part]}` : iso) : "";
+          const value = iso && this.withTime ? `${iso}T${this.time[part]}` : iso;
+          writeValue(this.input(part), this.textOf(value), value);
         },
         // The day and time an input's text names, or null. A date without a
         // time counts too, at the time the part has.
         read(part) {
+          const held = heldValue(this.input(part));
+          if (parseIso(held)) return { iso: held.slice(0, 10), time: held.slice(11, 16) };
           const formats = [this.formats.value, this.formats.label].filter(Boolean);
           return readDate(this.input(part).value, formats, this.inputFormats, this.names);
         },
@@ -104,6 +119,8 @@ document.addEventListener("alpine:init", () => {
         // What a part posts: ISO for text that names a day, the text itself
         // for text that does not, so the field reports it.
         postValue(part) {
+          const held = heldValue(this.input(part));
+          if (held !== null) return sameMinute(held, this[part]) ? this[part] : held;
           const text = this.input(part).value.trim();
           const typed = this.read(part);
           if (!typed) return text;
@@ -177,7 +194,7 @@ document.addEventListener("alpine:init", () => {
         },
         // Text that names a day reads as the widget writes it once the input is left.
         onTypeDone(part) {
-          if (this.read(part)) this.writeText(part);
+          if (heldValue(this.input(part)) === null && this.read(part)) this.writeText(part);
         },
         // Enter commits the range and closes the calendar. With the calendar
         // closed it also submits the form, as in any text input.

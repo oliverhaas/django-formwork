@@ -2,10 +2,17 @@
 // of hours and minutes under it. The hidden input posts it as HH:MM.
 
 import { dropdownBase, outside } from "./_helpers.js";
-import { formatDjango, pad, parseJson, readTime, SELECTED } from "./_calendar.js";
-
-// A stored time with seconds posts back unchanged while its minute stays.
-const sameMinute = (value, stored) => value === stored || (/^\d{2}:\d{2}:\d{2}/.test(stored) && value === stored.slice(0, 5));
+import {
+  formatDjango,
+  heldValue,
+  noteServerValue,
+  pad,
+  parseJson,
+  readTime,
+  sameMinute,
+  SELECTED,
+  writeValue,
+} from "./_calendar.js";
 
 const NEXT_KEYS = { ArrowDown: 1, ArrowUp: -1 };
 
@@ -50,12 +57,16 @@ document.addEventListener("alpine:init", () => {
         // Open after x-show has run: a hidden panel has no height to measure.
         this.$watch("open", (open) => (open ? this.$nextTick(() => this.showPanel()) : this.hidePanel()));
         this.value = data.value || "";
+        noteServerValue(this.$refs.input, this.value);
         this.readInput();
         // A morph keeps this component, so init() runs once. The value the
         // server sends re-syncs it; text the user is typing stays.
         new MutationObserver(() => {
+          const edited = heldValue(this.$refs.input) !== this.value;
           this.value = el.dataset.value || "";
-          if (this.$refs.input !== document.activeElement) this.$refs.input.value = this.textOf(this.value);
+          if (!edited || this.$refs.input !== document.activeElement) {
+            writeValue(this.$refs.input, this.textOf(this.value), this.value);
+          }
           this.readInput();
         }).observe(el, { attributes: true, attributeFilter: ["data-value"] });
         el._formworkAcceptMorph = (newNode) => this.acceptMorph(newNode);
@@ -75,10 +86,12 @@ document.addEventListener("alpine:init", () => {
         return formatDjango(date, this.formats.value || "H:i", this.names);
       },
       writeText() {
-        this.$refs.input.value = this.draft ? this.textOf(this.draft) : "";
+        writeValue(this.$refs.input, this.draft ? this.textOf(this.draft) : "", this.draft);
       },
       // The time the input's text names as HH:MM, or null.
       read() {
+        const held = /^\d{2}:\d{2}/.exec(heldValue(this.$refs.input));
+        if (held) return held[0];
         return readTime(this.$refs.input.value, [this.formats.value].filter(Boolean), this.inputFormats, this.names);
       },
       readInput() {
@@ -89,7 +102,7 @@ document.addEventListener("alpine:init", () => {
       // HH:MM for text that names a time, the text itself for text that does
       // not, so the field reports it.
       postValue() {
-        return this.read() || this.$refs.input.value.trim();
+        return heldValue(this.$refs.input) ?? (this.read() || this.$refs.input.value.trim());
       },
 
       // Writes the hidden input and fires its `change`.
@@ -227,7 +240,7 @@ document.addEventListener("alpine:init", () => {
       },
       // Text that names a time reads as the widget writes it when the input is left.
       onTypeDone() {
-        if (this.read()) this.writeText();
+        if (heldValue(this.$refs.input) === null && this.read()) this.writeText();
       },
       // Enter commits and closes the lists. With the lists closed it also
       // submits the form, as in any text input.

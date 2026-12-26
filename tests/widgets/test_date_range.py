@@ -132,13 +132,16 @@ def test_the_picker_posts_iso_and_shows_each_date_in_the_locale_format():
 
 
 @pytest.mark.unit
-def test_the_datetime_picker_shows_a_stored_range_in_the_current_time_zone():
-    """An aware UTC value renders as the local wall time the user picked."""
+@pytest.mark.parametrize("localized", [False, True])
+def test_the_datetime_picker_shows_a_stored_range_in_the_current_time_zone(localized):
+    """An aware UTC value renders as the local wall time the user picked, with the seconds it has."""
     utc = dt.UTC
-    initial = DateTimeRange(dt.datetime(2026, 3, 1, 12, 0, tzinfo=utc), dt.datetime(2026, 3, 2, 8, 0, tzinfo=utc))
-    with timezone.override(zoneinfo.ZoneInfo("Europe/Berlin")):
-        soup = _soup(_StayForm(initial={"stay": initial})["stay"].as_widget())
-    assert [i["value"] for i in soup.select("input[type=hidden]")] == ["2026-03-01T13:00", "2026-03-02T09:00"]
+    initial = DateTimeRange(dt.datetime(2026, 3, 1, 12, 0, tzinfo=utc), dt.datetime(2026, 3, 2, 8, 59, 59, tzinfo=utc))
+    form = _StayForm(initial={"stay": initial})
+    form.fields["stay"].widget.is_localized = localized
+    with timezone.override(zoneinfo.ZoneInfo("Europe/Berlin")), translation.override("de"):
+        soup = _soup(form["stay"].as_widget())
+    assert [i["value"] for i in soup.select("input[type=hidden]")] == ["2026-03-01T13:00", "2026-03-02T09:59:59"]
 
 
 @pytest.mark.unit

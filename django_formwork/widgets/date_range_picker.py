@@ -53,7 +53,6 @@ class DateRangePicker(_StubMixin, forms.MultiWidget):
     is_hidden = False
     use_fieldset = False
     with_time = False
-    value_format = "%Y-%m-%d"
     default_format = "DATE_FORMAT"
     # The settings whose strftime formats a typed date can also take.
     input_format_settings: tuple[str, ...] = ("DATE_INPUT_FORMATS",)
@@ -123,18 +122,20 @@ class DateRangePicker(_StubMixin, forms.MultiWidget):
         widget["with_time"] = self.with_time
         # As calendar_context resolves it.
         value_format = str(get_format(self.format))
-        for part, subwidget in zip(("start", "end"), widget["subwidgets"][:2], strict=True):
-            text = subwidget["value"] or ""
+        # Not the subwidgets' values: a localized field writes those in the
+        # language's format, without the time zone.
+        values = value if isinstance(value, (list, tuple)) else self.decompress(value)
+        start, end, chosen = (["" if part is None else str(part) for part in values] + [""] * 3)[:3]
+        for part, text in (("start", start), ("end", end)):
             parsed = self._parse(text)
             # Text that names no day goes back as it came, next to the error it gets.
-            widget[part] = parsed.strftime(self.value_format) if parsed else text
+            widget[part] = self._iso(parsed) if parsed else text
             widget[f"{part}_text"] = format_date(parsed, value_format) if parsed else text
         widget["start_placeholder"] = start_placeholder = gettext("Start date")
         widget["end_placeholder"] = end_placeholder = gettext("End date")
         labels = {str(value): str(label) for value, label in self.choices}
         widget["choices"] = [{"value": value, "label": label} for value, label in labels.items()]
-        choice = str(widget["subwidgets"][2]["value"] or "") if labels else ""
-        widget["choice"] = choice if choice in labels else ""
+        widget["choice"] = chosen if chosen in labels else ""
         # The field shows the choice's label while neither input names a day.
         widget["choice_label"] = "" if widget["start"] or widget["end"] else labels.get(widget["choice"], "")
         widget["sizing_texts"] = sizing_texts(value_format, start_placeholder, end_placeholder, *labels.values())
@@ -160,6 +161,9 @@ class DateRangePicker(_StubMixin, forms.MultiWidget):
         except ValueError:
             return None
 
+    def _iso(self, value: dt.date) -> str:
+        return value.isoformat()
+
 
 class DateTimeRangePicker(DateRangePicker):
     """A start and an end, each a calendar day and a time, posted as ``YYYY-MM-DDTHH:MM`` local time.
@@ -168,7 +172,6 @@ class DateTimeRangePicker(DateRangePicker):
     """
 
     with_time = True
-    value_format = "%Y-%m-%dT%H:%M"
     default_format = "DATETIME_FORMAT"
     input_format_settings = ("DATETIME_INPUT_FORMATS", "DATE_INPUT_FORMATS")
 
@@ -179,3 +182,7 @@ class DateTimeRangePicker(DateRangePicker):
         except ValueError:
             return None
         return to_current_timezone(parsed) if parsed else None
+
+    def _iso(self, value: dt.date) -> str:
+        # Seconds only where there are some, as the calendar picks none.
+        return value.strftime("%Y-%m-%dT%H:%M:%S" if cast("dt.datetime", value).second else "%Y-%m-%dT%H:%M")
