@@ -226,13 +226,13 @@ def _row_relations(owner: Any, names: Iterable[str]) -> list[RelatedField[Any, A
 
 
 def _check_share_choices(
-    owner: Any, relations: list[RelatedField[Any, Any]], formset_class: type
+    owner: Any, relations: list[RelatedField[Any, Any]], form_class: type, formset_class: type
 ) -> list[checks.CheckMessage]:
     """Rows that can get choices of their own name whether they share their choices."""
-    if owner.share_choices is not None or not relations or not isinstance(owner.form, type):
+    if owner.share_choices is not None or not relations or not isinstance(form_class, type):
         return []
     hooks = [
-        *row_choice_hooks(owner.form, formset_class),
+        *row_choice_hooks(form_class, formset_class),
         *(
             f"the callable limit_choices_to of '{field.name}'"
             for field in relations
@@ -272,7 +272,7 @@ def _check_inline_rows(model_admin: ModelAdmin, inline: Any) -> list[checks.Chec
             else field.many_to_one and field.related_model is model_admin.model
         )
     ]
-    return _check_share_choices(inline, relations, inline.formset)
+    return _check_share_choices(inline, relations, inline.form, inline.formset)
 
 
 def check_model_admin(model_admin: ModelAdmin) -> list[checks.CheckMessage]:
@@ -333,6 +333,7 @@ def check_model_admin(model_admin: ModelAdmin) -> list[checks.CheckMessage]:
         _check_share_choices(
             model_admin,
             _row_relations(model_admin, model_admin.list_editable),
+            FormworkModelForm,
             FormworkBaseModelFormSet,
         )
     )

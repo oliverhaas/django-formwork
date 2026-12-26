@@ -6,6 +6,7 @@ import io
 import json
 import re
 from datetime import UTC, date, datetime, time
+from functools import partial
 from importlib import import_module
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -65,6 +66,12 @@ def admin_urls(settings):
 
 def url(model, view, *args):
     return reverse(f"admin:{model._meta.app_label}_{model._meta.model_name}_{view}", args=args)
+
+
+def use_row_form(monkeypatch, form):
+    model_admin = site.get_model_admin(Item)
+    get_changelist_form = partial(admin.ModelAdmin.get_changelist_form, model_admin, form=form)
+    monkeypatch.setattr(model_admin, "get_changelist_form", get_changelist_form)
 
 
 def management(prefix, total=0, initial=0):
@@ -506,19 +513,18 @@ def test_clear_all_filters_keeps_other_lookups(admin_client, catalog):
 
 
 @pytest.mark.parametrize(
-    ("list_filter", "params", "rows"),
+    ("filtered", "rows"),
     [
-        (["category"], {"category__id__exact": "999"}, []),
-        (["status"], {"status__exact": "retired"}, ["Gamma mug"]),
-        (["website"], {"website": "https://gone.example"}, []),
-        ([django_filters.NumberFilter(field_name="quantity")], {"quantity": "many"}, []),
-        (["released"], {"released__year": "2026", "released__month": "13"}, []),
+        ((["category"], {"category__id__exact": "999"}), []),
+        ((["status"], {"status__exact": "retired"}), ["Gamma mug"]),
+        ((["website"], {"website": "https://gone.example"}), []),
+        (([django_filters.NumberFilter(field_name="quantity")], {"quantity": "many"}), []),
+        ((["released"], {"released__year": "2026", "released__month": "13"}), []),
     ],
     ids=["deleted_related_row", "retired_choice", "unlisted_value", "django_filter", "date"],
 )
-def test_filter_value_that_is_not_offered_never_widens_the_list(
-    admin_client, catalog, monkeypatch, list_filter, params, rows
-):
+def test_filter_value_that_is_not_offered_never_widens_the_list(admin_client, catalog, monkeypatch, filtered, rows):
+    list_filter, params = filtered
     monkeypatch.setattr(site.get_model_admin(Item), "list_filter", list_filter)
     Item.objects.create(name="Gamma mug", category=catalog.kitchen, status="retired")
 
@@ -1706,7 +1712,7 @@ def test_list_editable_names_a_stored_value_that_is_no_longer_valid_until_the_ad
         category = forms.ModelChoiceField(Category.objects.exclude(slug="kitchen"))
 
     model_admin = site.get_model_admin(Item)
-    monkeypatch.setattr(model_admin, "form", OfficeForm)
+    use_row_form(monkeypatch, OfficeForm)
     monkeypatch.setattr(model_admin, "list_editable", ["category", "quantity"])
     data = {
         **management("form", 1, 1),
@@ -1721,7 +1727,7 @@ def test_list_editable_names_a_stored_value_that_is_no_longer_valid_until_the_ad
     assert cell["data-field"] == "category"
     assert "The stored value “Kitchen” is no longer valid. Select a valid choice." in cell.get_text()
 
-    monkeypatch.setattr(model_admin, "form", _trust_stored_values(OfficeForm, trusted_by, settings))
+    use_row_form(monkeypatch, _trust_stored_values(OfficeForm, trusted_by, settings))
     assert admin_client.post(url(Item, "changelist"), data).status_code == 302
     catalog.alpha.refresh_from_db()
     assert (catalog.alpha.category, catalog.alpha.quantity) == (catalog.kitchen, 7)
@@ -1763,7 +1769,7 @@ def test_list_editable_cell_control_is_described_by_its_help_and_its_error(admin
             fields = ["quantity"]
             help_texts = {"quantity": "Units in stock."}
 
-    monkeypatch.setattr(site.get_model_admin(Item), "form", HelpForm)
+    use_row_form(monkeypatch, HelpForm)
     data = {**management("form", 1, 1), "form-0-id": catalog.alpha.pk, "form-0-quantity": "-1", "_save": "1"}
 
     soup = BeautifulSoup(admin_client.post(url(Item, "changelist"), data).content, "html.parser")
@@ -1796,7 +1802,7 @@ def test_list_editable_row_error_shows_above_its_row(admin_client, catalog, monk
         def clean(self):
             raise forms.ValidationError("This quantity clashes with the category.")
 
-    monkeypatch.setattr(site.get_model_admin(Item), "form", ClashForm)
+    use_row_form(monkeypatch, ClashForm)
     data = {**management("form", 1, 1), "form-0-id": catalog.alpha.pk, "form-0-quantity": "7", "_save": "1"}
 
     soup = BeautifulSoup(admin_client.post(url(Item, "changelist"), data).content, "html.parser")
@@ -1894,7 +1900,7 @@ def test_list_editable_locked_row_takes_no_field_from_the_projects_form_and_form
 
     model_admin = site.get_model_admin(Item)
     get_formset = model_admin.get_changelist_formset
-    monkeypatch.setattr(model_admin, "form", RowForm)
+    use_row_form(monkeypatch, RowForm)
     monkeypatch.setattr(
         model_admin,
         "get_changelist_formset",
@@ -2689,14 +2695,17 @@ def test_change_form_puts_formwork_widgets_in_place_of_djangos(admin_request, mo
 @pytest.mark.parametrize(
     ("owner", "name", "form_of"),
     [
-        (site.get_model_admin(Item), "notes", lambda request: site.get_model_admin(Item).get_changelist_form(request)),
-        (ReviewInline, "text", lambda request: ReviewInline(Item, site).get_formset(request).form),
+        (
+            site.get_model_admin(Item),
+            "notes",
+            lambda request, form: site.get_model_admin(Item).get_changelist_form(request, form=form),
+        ),
+        (ReviewInline, "text", lambda request, form: ReviewInline(Item, site).get_formset(request, form=form).form),
     ],
     ids=["changelist", "inline"],
 )
 def test_list_and_inline_forms_put_formwork_widgets_in_place_of_djangos(
     admin_request,
-    monkeypatch,
     owner,
     name,
     form_of,
@@ -2707,9 +2716,8 @@ def test_list_and_inline_forms_put_formwork_widgets_in_place_of_djangos(
         fields="__all__",
         widgets={name: django_widgets.AdminTextareaWidget},
     )
-    monkeypatch.setattr(owner, "form", form)
 
-    assert type(form_of(admin_request).base_fields[name].widget) is Textarea
+    assert type(form_of(admin_request, form).base_fields[name].widget) is Textarea
 
 
 def test_split_datetime_field_saves_the_day_and_the_time_it_posts(admin_client, catalog, monkeypatch):
@@ -3992,7 +4000,7 @@ def test_a_list_of_stubs_and_its_relation_filter_run_the_queries_of_the_full_lis
     model_admin = site.get_model_admin(Item)
     monkeypatch.setattr(model_admin, "list_filter", ["category"])
     if form is not None:
-        monkeypatch.setattr(model_admin, "form", form)
+        use_row_form(monkeypatch, form)
 
     def queries(*, stubs):
         monkeypatch.setattr(model_admin, "list_editable_stubs", stubs)
@@ -4043,7 +4051,7 @@ class _RowNameForm(FormworkModelForm):
 
 def test_the_select_stubs_of_a_list_keep_the_widget_attrs_that_each_row_sets(admin_client, stub_list, monkeypatch):
     model_admin = site.get_model_admin(Item)
-    monkeypatch.setattr(model_admin, "form", _RowNameForm)
+    use_row_form(monkeypatch, _RowNameForm)
     monkeypatch.setattr(model_admin, "share_choices", True)
     gamma = Item.objects.create(name="Gamma kettle", category=stub_list.kitchen, status=Item.Status.ARCHIVED)
 
@@ -4075,7 +4083,7 @@ def test_the_stub_of_a_row_with_its_own_choices_sizes_its_trigger_with_the_rows_
     monkeypatch,
 ):
     model_admin = site.get_model_admin(Item)
-    monkeypatch.setattr(model_admin, "form", _OwnCategoryForm)
+    use_row_form(monkeypatch, _OwnCategoryForm)
 
     def cells():
         soup = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser")
@@ -4315,31 +4323,23 @@ class _RowFormSet(FormworkBaseInlineFormSet):
         return super().get_form_kwargs(index)
 
 
+def _rows_inline(**options):
+    return {"inlines": [type("RowsInline", (admin.TabularInline,), {"model": Item, **options})]}
+
+
 _EDITABLE_CATEGORY = {"list_display": ["name", "category"], "list_editable": ["category"]}
 
 
 @pytest.mark.parametrize(
     ("model", "options", "errors"),
     [
-        (Item, {**_EDITABLE_CATEGORY, "form": _RowForm}, ["formwork_admin.E504"]),
-        (Item, {**_EDITABLE_CATEGORY, "form": _RowForm, "share_choices": True}, []),
-        (Item, {**_EDITABLE_CATEGORY, "form": _RowForm, "share_choices": False}, []),
-        (Item, _EDITABLE_CATEGORY, []),
-        (Item, {"form": _RowForm}, []),
-        (
-            Category,
-            {"inlines": [type("RowsInline", (admin.TabularInline,), {"model": Item, "formset": _RowFormSet})]},
-            ["formwork_admin.E504"],
-        ),
-        (
-            Category,
-            {
-                "inlines": [
-                    type("NameInline", (admin.TabularInline,), {"model": Item, "fields": ["name"], "form": _RowForm}),
-                ],
-            },
-            [],
-        ),
+        (Item, {**_EDITABLE_CATEGORY, "form": _RowForm}, []),
+        (Category, _rows_inline(form=_RowForm), ["formwork_admin.E504"]),
+        (Category, _rows_inline(form=_RowForm, share_choices=True), []),
+        (Category, _rows_inline(form=_RowForm, share_choices=False), []),
+        (Category, _rows_inline(), []),
+        (Category, _rows_inline(formset=_RowFormSet), ["formwork_admin.E504"]),
+        (Category, _rows_inline(form=_RowForm, fields=["name"]), []),
     ],
 )
 def test_check_asks_rows_that_can_get_their_own_choices_to_set_share_choices(model, options, errors):
@@ -4423,3 +4423,80 @@ def test_change_form_failed_save_keeps_every_change_marked(admin_client, catalog
 
     marked = {el.find(["input", "select", "textarea"])["name"] for el in soup.select("[data-formwork-changed]")}
     assert {"name", "parts-0-name", "quantity", "parts-0-quantity"} <= marked
+
+
+class _InputsForm(FormworkModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        assert not any(isinstance(field, DisplayField) for field in self.fields.values())
+
+
+def test_form_code_never_meets_a_read_only_value(admin_client, catalog, monkeypatch):
+    model_admin = site.get_model_admin(Item)
+    monkeypatch.setattr(model_admin, "form", _InputsForm)
+    monkeypatch.setattr(model_admin, "fieldsets", None)
+    monkeypatch.setattr(model_admin, "fields", ["name", "category", "notes"])
+    monkeypatch.setattr(model_admin, "readonly_fields", ["notes", "category"])
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "change", catalog.alpha.pk)).content, "html.parser")
+
+    assert "Kitchen" in soup.select_one('[data-field="category"]').text
+    assert soup.select_one("[name=category]") is None
+
+
+def test_form_code_of_an_inline_never_meets_a_read_only_value(admin_client, catalog, monkeypatch):
+    inline = type(
+        "ItemsInline",
+        (admin.TabularInline,),
+        {"model": Item, "fields": ["notes", "name"], "readonly_fields": ["notes"], "form": _InputsForm},
+    )
+    monkeypatch.setattr(site.get_model_admin(Category), "inlines", [inline])
+    Item.objects.filter(pk=catalog.alpha.pk).update(notes="Dishwasher safe")
+
+    soup = BeautifulSoup(admin_client.get(url(Category, "change", catalog.kitchen.pk)).content, "html.parser")
+
+    cells = soup.select("#items-group tbody tr:first-of-type td")
+    assert [index for index, cell in enumerate(cells) if "Dishwasher safe" in cell.text] < [
+        index for index, cell in enumerate(cells) if cell.select_one("[name=items-0-name]")
+    ]
+
+
+class _NotesForm(FormworkModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["notes"].widget.attrs["rows"] = 3
+
+    def clean(self):
+        if self.cleaned_data["price"] < 0:
+            raise forms.ValidationError("No")
+        return super().clean()
+
+
+def test_list_does_not_run_the_code_of_the_change_form(admin_client, catalog, monkeypatch):
+    model_admin = site.get_model_admin(Item)
+    monkeypatch.setattr(model_admin, "form", _NotesForm)
+    monkeypatch.setattr(model_admin, "list_display", ["name", "quantity"])
+    monkeypatch.setattr(model_admin, "list_editable", ["quantity"])
+    assert admin_client.get(url(Item, "changelist")).status_code == 200
+    data = {"form-TOTAL_FORMS": 1, "form-INITIAL_FORMS": 1, "form-0-id": catalog.alpha.pk, "form-0-quantity": 9}
+
+    admin_client.post(url(Item, "changelist"), {**data, "_save": "Save"})
+
+    assert Item.objects.get(pk=catalog.alpha.pk).quantity == 9
+
+
+def test_rows_of_the_list_take_the_form_of_get_changelist_form(rf, admin_user):
+    class RowForm(FormworkModelForm):
+        pass
+
+    class RowAdmin(admin.ModelAdmin):
+        list_display = ["name", "quantity"]
+        list_editable = ["quantity"]
+
+        def get_changelist_form(self, request, **kwargs):
+            return super().get_changelist_form(request, form=RowForm, **kwargs)
+
+    request = rf.get("/")
+    request.user = admin_user
+
+    assert issubclass(RowAdmin(Item, site).get_changelist_formset(request).form, RowForm)

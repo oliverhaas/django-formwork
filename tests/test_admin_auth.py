@@ -155,3 +155,18 @@ def test_group_permissions_are_grouped_by_model(admin_client):
 
     title = soup.find("li", class_="menu-title", string="Authentication and Authorization | user")
     assert title.find_next_sibling("li")["data-label"] == "Can add user"
+
+
+@pytest.mark.parametrize(("codenames", "readonly"), [(["view_user"], ()), (["change_user"], ("user_permissions",))])
+def test_user_change_page_opens_with_read_only_permissions(client, ada, monkeypatch, codenames, readonly):
+    monkeypatch.setattr(site.get_model_admin(User), "readonly_fields", readonly)
+    ada.user_permissions.add(Permission.objects.get(codename="delete_group"))
+    staff = User.objects.create_user("staff", is_staff=True)
+    staff.user_permissions.add(*Permission.objects.filter(codename__in=codenames))
+    client.force_login(staff)
+
+    response = client.get(url(User, "change", ada.pk))
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert "Can delete group" in soup.select_one('[data-field="user_permissions"]').text
+    assert soup.select_one("[name=user_permissions]") is None

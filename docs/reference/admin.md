@@ -629,7 +629,7 @@ stays enabled.
 A failed save counts the errors above the rows. A cell's error shows in a tooltip under
 the cell while the pointer is over the cell or the focus is in it, so the rows keep their
 height. The first cell with an error takes the focus, and Escape closes the tooltip. An
-error of a whole row, from the form's `clean()`, shows on a line above the row, as in
+error of a whole row, from the row form's `clean()`, shows on a line above the row, as in
 Django's admin. A screen reader reads a cell's help text and error with its control.
 
 The list asks `has_change_permission(request, obj)` for each row. A row the user cannot
@@ -644,9 +644,24 @@ Save also validates the other cells of a changed row. A cell whose stored value 
 longer valid, such as a relation to an archived row, shows that value with an error that
 names it, and the row does not save until the user picks another value or clears an
 optional one. To keep such values, set `unchanged_cells = "trust"` on the `Meta` of the
-`form` of the `ModelAdmin` or of a tabular inline, or `FORMWORK_UNCHANGED_CELLS = "trust"`
-in the settings for the whole project
+rows' form, or `FORMWORK_UNCHANGED_CELLS = "trust"` in the settings for the whole project
 (see [Unchanged cells](formsets.md#unchanged-cells)).
+
+The rows don't use the `form` of the `ModelAdmin`, as in Django's admin: its code can count
+on fields that a row does not have. `get_changelist_form()` gives them a form of their own:
+
+```python
+class EventRowForm(FormworkModelForm):
+    class Meta:
+        unchanged_cells = "trust"
+
+
+class EventAdmin(admin.ModelAdmin):
+    list_editable = ["capacity"]
+
+    def get_changelist_form(self, request, **kwargs):
+        return super().get_changelist_form(request, form=EventRowForm, **kwargs)
+```
 
 While cells have unsaved changes:
 
@@ -1412,13 +1427,14 @@ choices only where it sees no such hook:
 - a callable `limit_choices_to` on the relation.
 
 Only the methods of your own classes count, not the ones in Django or formwork. With a
-hook, the rows load their choices one by one, and system check `formwork_admin.E504`
-asks you to set `share_choices` on the `ModelAdmin` or the inline:
+hook, the rows load their choices one by one. For the form and the formset of an inline
+and for a callable `limit_choices_to`, system check `formwork_admin.E504` asks you to set
+`share_choices` on the `ModelAdmin` or the inline:
 
 ```python
-class EventAdmin(admin.ModelAdmin):
-    list_editable = ["venue", "host"]
-    form = EventForm  # its __init__() only sets widget attributes
+class SessionInline(admin.TabularInline):
+    model = Session
+    form = SessionForm  # its __init__() only sets widget attributes
     share_choices = True
 ```
 

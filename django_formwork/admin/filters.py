@@ -167,6 +167,7 @@ class _FieldFilterMixin:
     extra: dict[str, Any]
     parent: AdminFilterSet
     null_param: str | None
+    spawns_duplicates: bool
 
     @property
     def model_field(self) -> Any:

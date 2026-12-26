@@ -493,6 +493,44 @@ class BaseModelAdmin(metaclass=forms.MediaDefiningClass):
         }
 
 
+class _DisplayFieldsLast:
+    """Adds the admin's DisplayFields after the ``__init__()`` of the project's form.
+
+    That code looks up fields by name and expects inputs: Django's forms have no field for a read-only value.
+    """
+
+    _admin_display_fields: frozenset[str] = frozenset()
+
+    if TYPE_CHECKING:
+        base_fields: dict[str, forms.Field]
+        fields: dict[str, forms.Field]
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        # BaseForm copies self.base_fields into self.fields.
+        self.base_fields = {
+            name: field for name, field in type(self).base_fields.items() if name not in self._admin_display_fields
+        }
+        super().__init__(*args, **kwargs)
+        del self.base_fields
+        fields = {}
+        for name, field in self.base_fields.items():
+            if name in self._admin_display_fields:
+                fields[name] = copy.deepcopy(field)
+            elif name in self.fields:
+                fields[name] = self.fields[name]
+        self.fields = {**fields, **self.fields}
+
+
+def _with_display_fields(
+    form_class: type[forms.ModelForm[Any]],
+    display_fields: Mapping[str, forms.Field],
+    attrs: dict[str, None] | None = None,
+) -> type[forms.ModelForm[Any]]:
+    """A subclass of ``form_class`` with the DisplayFields of the admin's read-only values."""
+    namespace = {**(attrs or {}), **display_fields, "_admin_display_fields": frozenset(display_fields)}
+    return type(form_class.__name__, (_DisplayFieldsLast, form_class), namespace)
+
+
 class ModelAdmin(BaseModelAdmin):
     """The admin pages of one model: list, add, change, delete and history."""
 
@@ -670,11 +708,11 @@ class ModelAdmin(BaseModelAdmin):
             shown.extend(name for name in fields or () if name not in readonly_fields and name not in declared)
         if excluded is None and hasattr(self.form, "_meta") and self.form._meta.exclude:
             exclude.extend(self.form._meta.exclude)
-        new_attrs: dict[str, forms.Field | None] = {
+        # A declared field of a read-only name goes, as in Django.
+        removed = {
             name: None for name in readonly_fields if name in declared and not isinstance(declared[name], DisplayField)
         }
-        new_attrs.update(self._display_fields(shown, fields))
-        form = type(self.form.__name__, (self.form,), new_attrs)
+        form = _with_display_fields(self.form, self._display_fields(shown, fields), removed)
         defaults: dict[str, Any] = {
             "form": form,
             "fields": fields,
@@ -718,13 +756,15 @@ class ModelAdmin(BaseModelAdmin):
         return formfield
 
     def get_changelist_form(self, request: HttpRequest, **kwargs: Any) -> type[forms.ModelForm[Any]]:
+        """The form of an editable row. As in Django, it is not ``self.form``, which can count on fields a row lacks."""
         defaults: dict[str, Any] = {
+            "form": FormworkModelForm,
             "formfield_callback": partial(self._changelist_formfield, request=request),
             **kwargs,
         }
         if defaults.get("fields") is None and not modelform_defines_fields(defaults.get("form")):  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             defaults["fields"] = forms.ALL_FIELDS
-        form_class = forms.modelform_factory(self.model, form=self.form, **defaults)
+        form_class = forms.modelform_factory(self.model, **defaults)
         use_formwork_widgets(form_class, self.admin_site)
         return form_class
 
@@ -742,7 +782,7 @@ class ModelAdmin(BaseModelAdmin):
         shown = {
             name: list_display_field(entry, self, self.model) for name, entry in columns.items() if name not in editable
         }
-        formset.form = type(formset.form.__name__, (formset.form,), shown)
+        formset.form = _with_display_fields(formset.form, shown)
         _lay_out(formset.form, list(columns))
         # A new row has no values for the columns to show.
         formset.can_add = False
@@ -2510,7 +2550,7 @@ class InlineModelAdmin(BaseModelAdmin):
         can_delete = self.can_delete and self.has_delete_permission(request, obj)
         display_fields = self._display_fields(readonly_fields, fields, saved_only=True)
         defaults: dict[str, Any] = {
-            "form": type(self.form.__name__, (self.form,), display_fields),
+            "form": _with_display_fields(self.form, display_fields),
             "formset": self.formset,
             "fk_name": self.fk_name,
             "fields": fields,

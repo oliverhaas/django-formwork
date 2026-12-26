@@ -2,6 +2,7 @@
 
 import io
 import re
+from functools import partial
 from urllib.parse import parse_qs
 
 import django_filters
@@ -18,7 +19,7 @@ from PIL import Image
 from playwright.sync_api import expect
 
 from django_formwork import FormworkModelForm
-from django_formwork.admin import VERTICAL, ActionLocation, TabularInline, action, site, slot
+from django_formwork.admin import VERTICAL, ActionLocation, ModelAdmin, TabularInline, action, site, slot
 from django_formwork.search import SEARCH_PAGE_SIZE
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -1189,7 +1190,9 @@ def test_a_list_save_names_a_stored_relation_the_form_no_longer_offers_until_the
         category = forms.ModelChoiceField(Category.objects.exclude(slug="attic"))
 
     model_admin = site.get_model_admin(Item)
-    monkeypatch.setattr(model_admin, "form", OpenItemForm)
+    monkeypatch.setattr(
+        model_admin, "get_changelist_form", partial(ModelAdmin.get_changelist_form, model_admin, form=OpenItemForm)
+    )
     monkeypatch.setattr(model_admin, "list_editable", ["category", "quantity"])
     attic = Category.objects.create(name="Attic", slug="attic")
     item = Item.objects.create(name="Kettle", category=attic, quantity=3)
@@ -1396,7 +1399,11 @@ class _NativeCategoryForm(FormworkModelForm):
 
 def test_a_native_select_at_rest_shows_its_label_where_the_arrow_was(admin_page, live_server, kitchen, monkeypatch):
     model_admin = site.get_model_admin(Item)
-    monkeypatch.setattr(model_admin, "form", _NativeCategoryForm)
+    monkeypatch.setattr(
+        model_admin,
+        "get_changelist_form",
+        partial(ModelAdmin.get_changelist_form, model_admin, form=_NativeCategoryForm),
+    )
     monkeypatch.setattr(model_admin, "list_editable", ["category"])
     Item.objects.create(name="Kettle", category=kitchen)
     admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
