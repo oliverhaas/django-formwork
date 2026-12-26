@@ -317,6 +317,9 @@ food = forms.CharField(
 
 A picked suggestion's icon shows beside the text in the closed input.
 
+Enter picks the suggestion that the arrow keys highlight, or the one that the typed
+text spells out in any letter case. Other text stays as typed.
+
 ### ComboBoxMultiple
 
 **Parent class:** `ComboBox`

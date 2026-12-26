@@ -2,11 +2,20 @@
 // dropdowns (formworkSelect, formworkSelectMultiple, formworkComboBox).
 
 // Reset that also notifies x-model and any htmx trigger bound to `input`.
-export const clearInput = (input) => {
+export const emptyInput = (input) => {
   input.value = "";
   input.dispatchEvent(new Event("input", { bubbles: true }));
+};
+
+export const clearInput = (input) => {
+  emptyInput(input);
   input.focus();
 };
+
+// The keys of an input method (Japanese, Chinese) choose its candidates.
+// Safari ends the composition before the Enter that confirms it; that Enter
+// still has key code 229.
+export const composing = (event) => event.isComposing || event.keyCode === 229;
 
 // Mirrors the file input's `accept` list: MIME types, `type/*` and extensions.
 export const acceptsFile = (file, accept) =>
@@ -472,6 +481,10 @@ const baseData = () => ({
   highlightId: "",
   dropUp: false,
   hasError: false,
+  // The search text that the rows of a searched list answer, and whether an
+  // Enter waits for the answer to the current text.
+  _answered: "",
+  _confirmWaits: false,
   _unfollow: null,
   _panelWidth: 0,
   _unfilteredHeight: null,
@@ -530,7 +543,7 @@ const baseData = () => ({
   // clearing itself, so the query is cleared here. Focus inside the closing
   // panel goes back to the trigger instead of to the page.
   onEscape(event) {
-    if (!this.isOpen) return;
+    if (!this.isOpen || composing(event)) return;
     event.preventDefault();
     event.stopPropagation();
     const refocus = this.$refs.panel?.contains(document.activeElement);
@@ -756,14 +769,29 @@ const baseData = () => ({
   },
 
   onNav(event, dir) {
-    if (!this.isOpen) return;
+    if (!this.isOpen || composing(event)) return;
     event.preventDefault();
     this.nav(dir);
   },
 
   onEnter(event) {
-    if (!this.isOpen || event.target.closest("button")) return;
+    if (!this.isOpen || composing(event) || event.target.closest("button")) return;
     event.preventDefault();
+    // The first row answers an older text until the server's answer is here.
+    if (this.highlightedOption() || this.listIsCurrent()) this.confirm();
+    else this._confirmWaits = true;
+  },
+
+  // A list that opens for the first time holds a row that loads its first page.
+  listIsCurrent() {
+    if (!this.hasSearchUrl) return true;
+    return this._answered === this.query && !this.$refs.options.querySelector("[hx-trigger=revealed]");
+  },
+
+  confirmWaiting() {
+    if (!this._confirmWaits || !this.listIsCurrent()) return;
+    this._confirmWaits = false;
+    this.syncChecked?.();
     this.confirm();
   },
 
@@ -781,6 +809,7 @@ const baseData = () => ({
 
   clearHighlight() {
     this.highlighted = null;
+    this._confirmWaits = false;
   },
 
   // Shows the rows that match the search and marks the selected and the
@@ -812,7 +841,10 @@ const baseData = () => ({
       } else if (row.id) row.removeAttribute("id");
     }
     if (!list._formworkRows) {
-      list._formworkRows = new MutationObserver(() => this.syncRows());
+      list._formworkRows = new MutationObserver(() => {
+        this.syncRows();
+        this.confirmWaiting();
+      });
       list._formworkRows.observe(list, { childList: true, subtree: true, attributeFilter: ROW_ATTRIBUTES });
     }
     // These writes need no second pass.
@@ -828,6 +860,7 @@ const baseData = () => ({
   nav(dir) {
     const visible = visibleOptions(this);
     if (!visible.length) return;
+    this._confirmWaits = false;
     let idx = visible.findIndex((el) => el.dataset.value === this.highlighted);
     if (idx === -1) idx = dir > 0 ? 0 : visible.length - 1;
     else idx = (idx + dir + visible.length) % visible.length;
@@ -847,10 +880,13 @@ const baseData = () => ({
     row.scrollIntoView({ block: "nearest" });
   },
 
-  // The highlighted row's option, else the first visible one.
+  highlightedOption() {
+    if (this.highlighted === null) return undefined;
+    return visibleOptions(this).find((el) => el.dataset.value === this.highlighted);
+  },
+
   confirmTarget() {
-    const visible = visibleOptions(this);
-    return visible.find((el) => el.dataset.value === this.highlighted) ?? visible[0];
+    return this.highlightedOption() ?? visibleOptions(this)[0];
   },
 
   // The rows a typed search brought in are the answer to that search; the
@@ -861,7 +897,11 @@ const baseData = () => ({
     const list = this.$refs.options;
     if (!list) return;
     const elsewhere = () => this.hasSearchUrl || "options" in list.dataset;
-    list._formworkAcceptMorph = () => !(elsewhere() && (this.query || this.isOpen));
+    list._formworkAcceptMorph = () => {
+      if (elsewhere() && (this.query || this.isOpen)) return false;
+      this._answered = "";
+      return true;
+    };
   },
 
   // htmx 4 builds the GET query from the request body. The search box has no
@@ -871,21 +911,25 @@ const baseData = () => ({
     const body = event.detail.ctx.request.body;
     if (this.$root.dataset.name) body.delete(this.$root.dataset.name);
     body.set("q", this.query);
+    event.detail.ctx.formworkQuery = this.query;
   },
 
   // Bound on the root, so it also covers "Load more". An error response must
   // not replace the list; a real one clears a previous error.
   onSearchBeforeSwap(event) {
-    const status = event.detail.ctx?.response?.status;
+    const ctx = event.detail.ctx;
+    const status = ctx?.response?.status;
     if (status >= 400) {
       event.preventDefault();
       return;
     }
     if (status) this.hasError = false;
+    if (ctx?.formworkQuery !== undefined) this._answered = ctx.formworkQuery;
   },
 
   onSearchError() {
     this.hasError = true;
+    this._confirmWaits = false;
   },
 });
 

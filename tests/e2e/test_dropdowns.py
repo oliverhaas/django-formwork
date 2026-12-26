@@ -83,6 +83,56 @@ def test_attribute_search_swaps_in_rows_beyond_the_seeded_page(dropdowns_page):
     expect(rows.filter(has_text="Singapore")).to_have_count(1)
 
 
+@pytest.mark.parametrize("name", ["city", "cities"])
+def test_enter_right_after_typing_picks_from_the_answer_to_the_typed_text(dropdowns_page, name):
+    panel = _open(dropdowns_page, f"id_{name}")
+    expect(panel.locator("li[role=option]")).not_to_have_count(0)
+    panel.locator("input[type=search]").press_sequentially("Singapore")
+    dropdowns_page.keyboard.press("Enter")
+    expect(dropdowns_page.locator(f"summary#id_{name} [x-html], summary#id_{name} [x-text]")).to_contain_text(
+        ["Singapore"] if name == "cities" else ["", "Singapore"]
+    )
+
+
+def test_enter_waits_for_no_answer_once_the_text_changes_again(dropdowns_page):
+    panel = _open(dropdowns_page, "id_city")
+    rows = panel.locator("li[role=option]")
+    expect(rows).not_to_have_count(0)
+    search = panel.locator("input[type=search]")
+    search.press_sequentially("Singapor")
+    search.press("Enter")
+    search.press_sequentially("e")
+    expect(rows).to_have_count(1)
+    expect(panel).to_be_visible()
+
+
+def test_a_select_lists_every_option_again_after_a_searched_pick(dropdowns_page):
+    panel = _open(dropdowns_page, "id_city")
+    rows = panel.locator("li[role=option]")
+    panel.locator("input[type=search]").fill("Singapore")
+    expect(rows).to_have_count(1)
+    rows.locator("button").click()
+    expect(panel).to_be_hidden()
+    dropdowns_page.locator("summary#id_city").click()
+    expect(panel.locator("input[type=search]")).to_have_value("")
+    expect(rows.nth(SEARCH_PAGE_SIZE - 1)).to_be_visible()
+
+
+@pytest.mark.parametrize("name", ["city", "cities"])
+@pytest.mark.parametrize("init", [{"isComposing": True}, {"keyCode": 229}])
+def test_enter_that_ends_a_composition_picks_nothing(dropdowns_page, name, init):
+    """An input method confirms its candidate with Enter; in Safari only key code 229 tells."""
+    panel = _open(dropdowns_page, f"id_{name}")
+    expect(panel.locator("li[role=option]")).not_to_have_count(0)
+    handled = panel.locator("input[type=search]").evaluate(
+        """(el, init) => !el.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }))""",
+        init,
+    )
+    assert not handled
+    expect(panel).to_be_visible()
+
+
 @pytest.mark.parametrize(("name", "gutter"), [("brand", "auto"), ("city", "stable"), ("cities", "stable")])
 def test_a_list_that_scrolls_reserves_its_scrollbar_gutter(dropdowns_page, name, gutter):
     """Rows and search keep their width whether the results scroll or not."""

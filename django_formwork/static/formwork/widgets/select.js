@@ -1,7 +1,7 @@
 // Alpine.data component for the formwork Select widget.
 // Loaded as an ES module via Media.js or imported by formwork.js.
 
-import { dropdownBase } from "./_helpers.js";
+import { dropdownBase, emptyInput } from "./_helpers.js";
 
 const CHOICE_ATTRIBUTES = ["data-value", "data-label", "data-icon", "data-label-html", "data-selected-toggle-class"];
 
@@ -110,7 +110,8 @@ document.addEventListener("alpine:init", () => {
         // readChoice() reads these, so a cloned or restored copy keeps this
         // choice, and a morph to a different server choice is seen as a change.
         Object.assign(this.$root.dataset, choice);
-        this.search = "";
+        // The next open lists every option again, not the answer to this search.
+        if (this.search) emptyInput(this.$refs.search);
         this._v++;
         this.clearHighlight();
         this.$nextTick(() => {

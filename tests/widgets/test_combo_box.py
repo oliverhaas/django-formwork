@@ -1132,14 +1132,44 @@ def test_combo_box_single_keyboard_enter_picks_and_closes(combobox_page):
 
 
 @pytest.mark.e2e
-def test_combo_box_single_keyboard_enter_no_highlight_picks_first(combobox_page):
-    """With no highlight, Enter picks the first visible suggestion."""
+@pytest.mark.parametrize(("typed", "kept"), [("va", "va"), ("GO", "Go")])
+def test_combo_box_enter_keeps_the_typed_text(combobox_page, typed, kept):
+    """A suggestion that only contains the text does not replace it; one that it spells out does."""
+    from playwright.sync_api import expect
+
+    combo = combobox_page.locator(".dropdown.formwork-combobox").first
     inp = open_combo_box(combobox_page, "language_single")
-    inp.fill("Go")
-    combobox_page.wait_for_timeout(150)
+    inp.press_sequentially(typed)
+    expect(combo.locator("li[role=option]:visible")).not_to_have_count(0)
     inp.press("Enter")
-    combobox_page.wait_for_timeout(150)
-    assert inp.input_value() == "Go"
+    expect(combo.locator("[x-ref=panel]")).to_be_hidden()
+    expect(inp).to_have_value(kept)
+
+
+@pytest.mark.e2e
+def test_combo_box_multiple_enter_adds_the_typed_text(combobox_page):
+    from playwright.sync_api import expect
+
+    combo = combobox_page.locator(_TOPPINGS)
+    inp = open_combo_box(combobox_page, "toppings_multi")
+    inp.press("Enter")
+    expect(combo.locator("[data-chip]")).to_have_count(0)
+    inp.press_sequentially("izz")
+    inp.press("Enter")
+    expect(combo.locator("[data-chip]")).to_have_text(["izz"])
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("name", ["language_single", "toppings_multi"])
+def test_combo_box_enter_that_ends_a_composition_commits_nothing(combobox_page, name):
+    inp = open_combo_box(combobox_page, name)
+    inp.press_sequentially("a")
+    handled = inp.evaluate(
+        """el => !el.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: true }))"""
+    )
+    assert not handled
+    assert inp.input_value() == "a"
 
 
 @pytest.mark.e2e

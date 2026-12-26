@@ -4,7 +4,7 @@
 // iconMap is hydrated from data-icons and grows as the user picks
 // icon-bearing suggestions.
 
-import { dropdownBase, outside } from "./_helpers.js";
+import { composing, dropdownBase, outside } from "./_helpers.js";
 
 const splitValues = (v) => v.split(",").map((s) => s.trim()).filter(Boolean);
 
@@ -164,16 +164,29 @@ document.addEventListener("alpine:init", () => {
         if (btn) this.pick(btn);
       },
       onEnter(event) {
-        if (event.target.closest("button")) return;
+        if (composing(event) || event.target.closest("button")) return;
         // A closed box lets Enter submit the form, with the typed value in it.
         if (!this.isOpen) {
           if (this.multiple) this.commitTyped();
           return;
         }
         event.preventDefault();
-        const target = this.confirmTarget();
+        // Typed text is a value of its own, also when a suggestion contains it.
+        const target = this.highlightedOption() ?? (this.multiple ? undefined : this.typedOption());
         if (target) this.pick(target);
         else if (this.multiple) this.commitTyped();
+        else this.keepTyped();
+      },
+      // The suggestion that the typed text spells out, in any letter case.
+      typedOption() {
+        const typed = this.query.toLowerCase();
+        const options = this.$refs.options.querySelectorAll("button[data-value]");
+        return [...options].find((el) => el.dataset.label.toLowerCase() === typed);
+      },
+      keepTyped() {
+        this.close();
+        const inp = this.$refs.input;
+        if (inp.value !== inp.defaultValue) inp.dispatchEvent(new Event("change", { bubbles: true }));
       },
       pick(el) {
         const text = el.dataset.label;
