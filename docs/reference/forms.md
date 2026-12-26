@@ -386,9 +386,13 @@ call `await form.asave_m2m()` after saving the instance. Calling the sync
 `save_m2m` hook on a form saved with `asave(commit=False)` raises
 `RuntimeError` that points to `asave_m2m()`.
 
+A `validate_unique()`, `validate_constraints()` or `save()` that the form
+overrides runs too, in a worker thread. A form that also overrides `asave()`
+runs only that one.
+
 Set `FORMWORK_FORCE_ASYNC = True` in settings to make the sync entry points
 (`is_valid()`, `full_clean()`, `save()`) raise `RuntimeError`. Use it to keep
-accidental sync calls out of an async codebase.
+accidental sync calls out of an async codebase. An unbound form still renders.
 
 Without the setting, a form with an async `clean_<field>()` or `clean()` that
 validates through the sync `is_valid()` stores the un-awaited coroutine in

@@ -339,6 +339,16 @@ def test_a_self_saving_row_that_names_no_cell_posts_in_full():
     assert (obj.code, obj.label) == ("Z", "")
 
 
+def test_a_row_saves_by_itself_while_force_async_is_on(settings):
+    settings.FORMWORK_FORCE_ASYNC = True
+    obj = UniqueCode.objects.create(code="A", label="alpha")
+
+    CodeLabelSave().post(RequestFactory().post("/save/", {"code": "Z", "id": str(obj.pk), PREFIX_INPUT_NAME: ""}))
+
+    obj.refresh_from_db()
+    assert obj.code == "Z"
+
+
 class AttachmentRowForm(CodeRowForm):
     attachment = forms.FileField()
 

@@ -470,6 +470,7 @@ async def test_asave_unvalidated_invalid_form_raises_value_error():
 async def test_asave_commit_false_exposes_asave_m2m():
     """asave(commit=False) binds the async M2M hook under the asave_m2m name."""
     form = BasicModelForm(data={"name": "alice", "email": "a@b.com", "message": "hi"})
+    await form.asave(commit=False)
     instance = await form.asave(commit=False)
     assert instance.pk is None
     await instance.asave()
@@ -483,6 +484,89 @@ async def test_sync_save_m2m_after_asave_commit_false_raises():
     await form.asave(commit=False)
     with pytest.raises(RuntimeError, match="asave_m2m"):
         form.save_m2m()
+
+
+class OwnRulesForm(FormworkModelForm):
+    class Meta:
+        model = Item
+        fields = ["name", "category", "tags"]
+
+    def validate_unique(self):
+        self.add_error("name", "Own uniqueness.")
+        super().validate_unique()
+
+    def validate_constraints(self):
+        self.add_error("name", "Own constraint.")
+        super().validate_constraints()
+
+
+@pytest.fixture
+def item_data(db):
+    return {"name": "Lamp", "category": Category.objects.create(name="Light").pk, "tags": [Tag.objects.create().pk]}
+
+
+@pytest.mark.parametrize("force_async", [False, True])
+def test_ais_valid_runs_the_uniqueness_and_constraint_checks_of_the_form(item_data, settings, force_async):
+    settings.FORMWORK_FORCE_ASYNC = force_async
+    form = OwnRulesForm(item_data)
+
+    assert not async_to_sync(form.ais_valid)()
+
+    assert form.errors == {"name": ["Own uniqueness.", "Own constraint."]}
+
+
+class OwnSaveForm(FormworkModelForm):
+    class Meta:
+        model = Item
+        fields = ["name", "category", "tags"]
+
+    def save(self, *, commit=True):
+        item = super().save(commit=False)
+        item.name += " (new)"
+        save_tags = self.save_m2m
+
+        def save_m2m():
+            save_tags()
+            item.tags.add(Tag.objects.create(name="added on save"))
+
+        self.save_m2m = save_m2m
+        if commit:
+            item.save()
+            self.save_m2m()
+        return item
+
+
+@pytest.mark.parametrize("commit", [False, True])
+@pytest.mark.parametrize("force_async", [False, True])
+def test_asave_runs_the_save_of_the_form(item_data, settings, commit, force_async):
+    settings.FORMWORK_FORCE_ASYNC = force_async
+    form = OwnSaveForm(item_data)
+
+    async def save():
+        item = await form.asave(commit=commit)
+        if not commit:
+            assert item.pk is None
+            await item.asave()
+            await form.asave_m2m()
+        return item
+
+    item = async_to_sync(save)()
+
+    item.refresh_from_db()
+    assert item.name == "Lamp (new)"
+    assert item.tags.count() == 2
+
+
+def test_a_form_that_overrides_save_and_asave_runs_only_its_asave(item_data):
+    class BothForm(OwnSaveForm):
+        async def asave(self, *, commit=True):
+            item = await super().asave(commit=commit)
+            item.name += " (async)"
+            return item
+
+    item = async_to_sync(BothForm(item_data).asave)()
+
+    assert item.name == "Lamp (async)"
 
 
 # ---------------------------------------------------------------------------
@@ -509,6 +593,10 @@ class TestForceAsync:
         form = SyncCleanForm(data={"name": "alice", "email": "a@b.com"})
         with pytest.raises(RuntimeError, match="afull_clean"):
             _ = form.errors
+
+    @override_settings(FORMWORK_FORCE_ASYNC=True)
+    def test_an_unbound_form_renders(self):
+        assert 'name="email"' in str(SyncCleanForm())
 
     @override_settings(FORMWORK_FORCE_ASYNC=True)
     def test_save_raises(self):

@@ -19,7 +19,6 @@ Both classes register the server search of each field whose widget takes a
 from __future__ import annotations
 
 import copy
-import inspect
 import json
 from collections.abc import Mapping
 from contextlib import contextmanager, nullcontext, suppress
@@ -50,7 +49,7 @@ from django.utils.safestring import mark_safe
 from django.utils.text import Truncator
 from django.utils.translation import gettext as _
 
-from django_formwork.async_forms import AsyncFormMixin, AsyncModelFormMixin
+from django_formwork.async_forms import AsyncFormMixin, AsyncModelFormMixin, run_method
 from django_formwork.boundfield import FormworkBoundField
 from django_formwork.fields import DisplayField
 from django_formwork.renderers import FormworkRenderer, formwork_renderer
@@ -352,11 +351,7 @@ class _DirtyOnlyFormMixin:
                 self.cleaned_data[name] = await sync_to_async(self._clean_field)(bf)
                 method = getattr(self, f"clean_{name}", None)
                 if method is not None:
-                    if inspect.iscoroutinefunction(method):
-                        value = await method()
-                    else:
-                        value = await sync_to_async(method)()
-                    self.cleaned_data[name] = value
+                    self.cleaned_data[name] = await run_method(method)
             except ValidationError as e:
                 self.add_error(name, e)
 
@@ -777,10 +772,6 @@ class _DirtyOnlyModelFormMixin(StoredRowMixin, _DirtyOnlyFormMixin):
     def _save_m2m(self) -> None:
         with self._without(self._kept_many_to_many()):
             super()._save_m2m()  # type: ignore[misc]
-
-    async def _asave_m2m(self) -> None:
-        with self._without(await sync_to_async(self._kept_many_to_many)()):
-            await super()._asave_m2m()  # type: ignore[misc]
 
     def _clean_instance(self) -> None:
         """Fill the instance and run its ``full_clean()``, for both ``_post_clean()`` and ``_apost_clean()``.
