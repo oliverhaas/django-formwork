@@ -1,6 +1,8 @@
 // Helpers shared by the formwork Alpine.data components, and the base of the
 // dropdowns (formworkSelect, formworkSelectMultiple, formworkComboBox).
 
+import { loginUrl } from "./_login.js";
+
 // Reset that also notifies x-model and any htmx trigger bound to `input`.
 export const emptyInput = (input) => {
   input.value = "";
@@ -376,10 +378,15 @@ if (typeof document !== "undefined") {
       const url = `${stub.dataset.formworkStub}&${query}`;
       const content = contentOf(stub);
       const done = fetch(url, { credentials: "same-origin" })
-        .then((response) => (response.ok ? response.text() : Promise.reject(new Error(response.statusText))))
-        .then((html) => {
-          if (contentOf(stub) === content) return swapIn(stub, html);
+        .then(async (response) => {
+          if (!response.ok) throw new Error(response.statusText);
+          const login = loginUrl(response, url);
+          const html = login ? "" : await response.text();
+          if (!login && contentOf(stub) === content) return swapIn(stub, html);
+          // Only a press leaves the page: a hover or a Tab over the stub asks for nothing.
+          if (login && stub._formworkPress) location.assign(login);
           loading.delete(stub);
+          if (login) return;
           delete stub._formworkPress;
           if (stub.contains(document.activeElement)) load(stub);
         })

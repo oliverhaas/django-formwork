@@ -1,5 +1,11 @@
 """E2e tests for ValidatedTextarea inline htmx validation."""
 
+import re
+
+from django.contrib.auth.decorators import login_required
+from e2e.views import E2EBioValidateView
+from playwright.sync_api import expect
+
 
 class TestValidatedTextareaInline:
     """Inline htmx validation adds and removes the error state as the text changes."""
@@ -97,3 +103,18 @@ class TestValidatedTextareaInline:
         overflow = textarea.evaluate("el => el.scrollHeight - el.clientHeight")
         assert overflow <= 0
         assert textarea_page.locator("#id_bio_highlights mark").count() == 1
+
+
+def test_a_check_after_the_session_ended_keeps_the_text_and_leaves_the_login_page_out(
+    textarea_page, settings, monkeypatch
+):
+    settings.LOGIN_URL = "/elements/"
+    monkeypatch.setattr(E2EBioValidateView, "validate_decorator", staticmethod(login_required))
+
+    with textarea_page.expect_response(re.compile("/elements/")):
+        textarea_page.locator("textarea").fill("hello")
+    expect(textarea_page.locator(".htmx-request")).to_have_count(0)
+
+    expect(textarea_page.locator("textarea")).to_have_value("hello")
+    expect(textarea_page.locator(".validated-textarea-highlights")).not_to_contain_text("Login")
+    expect(textarea_page.locator(".validated-textarea-highlights *")).to_have_count(0)

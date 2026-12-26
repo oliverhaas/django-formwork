@@ -1,13 +1,16 @@
 """E2e tests for the behaviour Select and SelectMultiple share: placement, paging, read-only state."""
 
+import re
+
 import pytest
 from django import forms
+from django.contrib.auth.decorators import login_required
 from e2e.models import SearchOption
 from playwright.sync_api import expect
 
 from django_formwork.forms import FormworkForm
 from django_formwork.search import SEARCH_PAGE_SIZE
-from django_formwork.widgets import SelectMultiple
+from django_formwork.widgets import Select, SelectMultiple
 
 CITY_COUNT = 24
 VIEWPORT = {"width": 1280, "height": 520}
@@ -100,6 +103,25 @@ class _ShadeForm(FormworkForm):
         initial=[f"s{number}" for number in range(130, 190)],
         widget=SelectMultiple(search_fields=["name"], search_queryset=_shades, search_decorator=None),
     )
+
+
+class _PrivateShadeForm(FormworkForm):
+    shade = forms.ModelChoiceField(
+        SearchOption.objects.all(),
+        widget=Select(search_fields=["name"], search_queryset=_shades, search_decorator=login_required),
+    )
+
+
+def test_a_search_after_the_session_ended_goes_to_the_login_page_and_from_there_back_to_the_form(morph_page, settings):
+    settings.LOGIN_URL = "/elements/"
+    codes = [f"s{number}" for number in range(SEARCH_PAGE_SIZE + 1)]
+    SearchOption.objects.bulk_create(SearchOption(kind="shade", code=code, name=code) for code in codes)
+    morph_page.open(_PrivateShadeForm)
+
+    morph_page.page.locator("summary#id_shade").click()
+    morph_page.page.keyboard.type("s7")
+
+    morph_page.page.wait_for_url(re.compile(r"/elements/\?next=%2Fmorph%2F$"))
 
 
 def test_load_more_skips_the_pages_whose_rows_the_list_holds(morph_page):

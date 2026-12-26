@@ -1,6 +1,8 @@
 """Browser tests for the rows of ``formset.as_rows``, with full widgets or with stubs."""
 
 import datetime as dt
+import re
+from urllib.parse import quote
 
 import pytest
 from admin_app.models import Category, Item, Tag
@@ -967,3 +969,35 @@ def test_a_blank_option_of_a_multiple_select_counts_as_a_change(rows_page, items
 
     expect(rows_page.page.locator(".formwork-dirty")).to_have_count(1)
     assert _posted(rows_page).getlist("form-0-sizes") == [""]
+
+
+_LOGIN = re.compile(r"/elements/\?next=%2Frows%2F$")
+
+
+def _end_session(rows_page, path):
+    """Redirect ``path`` to a login page, as ``login_required`` does."""
+    login = f"/elements/?next={quote(path)}"
+    rows_page.page.route(f"**{path}*", lambda route: route.fulfill(status=302, headers={"location": login}))
+
+
+def test_a_row_save_after_the_session_ended_goes_to_the_login_page_and_from_there_back_to_the_table(rows_page, items):
+    rows_page.open(names, save_view=NameSave)
+    _end_session(rows_page, "/rows/save/")
+
+    _change(rows_page.page, "#id_form-0-name", "Kettle one")
+
+    rows_page.page.wait_for_url(_LOGIN)
+
+
+def test_a_stub_goes_to_the_login_page_after_the_session_ended_only_when_it_is_pressed(rows_page, items):
+    rows_page.open(rows, RowCell)
+    _end_session(rows_page, "/rows/cell/")
+    page = rows_page.page
+    stub = page.locator("[data-formwork-stub]:has(summary)").first
+
+    with page.expect_response(re.compile("/elements/")):
+        stub.hover()
+    expect(page.locator("[data-formwork-stub]")).to_have_count(18)
+    stub.locator("summary").click()
+
+    page.wait_for_url(_LOGIN)

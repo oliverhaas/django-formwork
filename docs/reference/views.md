@@ -121,6 +121,10 @@ widgets.Select(
 widgets.Select(search_queryset=cities, search_fields=["name"], search_decorator=None)  # public
 ```
 
+When the session ends while the form is open, the next search takes the browser
+to the login page and from there back to the form. What the user typed since the
+form loaded is lost, as with any submit after the session ended.
+
 A request for an unknown key from an anonymous user redirects to
 `settings.LOGIN_URL` when `django.contrib.auth` is installed, so the response
 does not tell a missing key from a protected one. Otherwise an unknown key
@@ -314,7 +318,7 @@ class SpellCheckView(FormworkValidateView):
     validate_decorator = login_required
 ```
 
-`None` (the default) leaves the endpoint public. Set a decorator on a subclass that does expensive work, such as a spell check, an LLM call or a database lookup: without one, anyone can call the endpoint, and formwork applies no rate limit.
+`None` (the default) leaves the endpoint public. Set a decorator on a subclass that does expensive work, such as a spell check, an LLM call or a database lookup: without one, anyone can call the endpoint, and formwork applies no rate limit. After the session ends, the text stays as it is and is not checked.
 
 ### `MAX_TEXT_LENGTH`
 

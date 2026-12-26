@@ -38,6 +38,7 @@
 import "./formwork-core.js";
 import "./layout.js";
 import "./tables.js";
+import "./widgets/_login.js";
 import "./widgets/select.js";
 import "./widgets/select_multiple.js";
 import "./widgets/clearable_file_input.js";
