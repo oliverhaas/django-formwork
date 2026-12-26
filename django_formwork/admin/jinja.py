@@ -144,7 +144,6 @@ def environment(**options: Any) -> jinja2.Environment:
             "list_html": list_html,
             "number": number,
             "deleted_groups": deleted_groups,
-            "get_language": get_language,
         },
     )
     env.filters.update(

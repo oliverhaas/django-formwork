@@ -71,6 +71,9 @@ _sites: WeakValueDictionary[str, AdminSite] = WeakValueDictionary()
 # Every site, also one that a later site of the same name replaced in _sites.
 _all_sites: WeakSet[AdminSite] = WeakSet()
 
+# The ends of the URL names whose views answer with a part of a page, for htmx to swap in.
+_FRAGMENT_VIEWS = ("_slot", "_cell", "_row_details")
+
 
 def get_site(name: str) -> AdminSite | None:
     """The site registered under ``name``, None for an unknown name."""
@@ -312,7 +315,11 @@ class AdminSite:
                 if request.headers.get("HX-Request") == "true":
                     # A swapped-in login page would land inside the list; send the browser there instead.
                     response = HttpResponse(status=204)
-                    response["HX-Redirect"] = redirect_to_login(request.get_full_path(), login_url).url
+                    address = request.get_full_path()
+                    if (match := request.resolver_match) and (match.url_name or "").endswith(_FRAGMENT_VIEWS):
+                        # The login view checks the host, as it does for any address in the URL.
+                        address = request.headers.get("HX-Current-URL", address)
+                    response["HX-Redirect"] = redirect_to_login(address, login_url).url
                     return response
                 return redirect_to_login(request.get_full_path(), login_url)
             with self.history.context(request):

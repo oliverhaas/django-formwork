@@ -255,6 +255,16 @@ def test_the_login_leads_back_to_the_list_with_every_filter(client, django_user_
     assert response["Location"] == address
 
 
+def test_the_login_after_a_request_for_a_part_of_a_page_leads_back_to_the_page(client, django_user_model):
+    django_user_model.objects.create_superuser("ada", password="pw-12345")
+    page = "http://testserver" + url(Item, "changelist") + "?q=a%26b"
+
+    response = client.get(url(Item, "row_details", 1), headers={"HX-Request": "true", "HX-Current-URL": page})
+    response = client.post(response["HX-Redirect"], {"username": "ada", "password": "pw-12345"})
+
+    assert response["Location"] == page
+
+
 def test_unknown_url_sends_a_signed_out_visitor_to_login(client):
     response = client.get("/admin/admin_app/nope/")
 
@@ -4895,6 +4905,15 @@ def test_rows_of_the_list_take_the_form_of_get_changelist_form(rf, admin_user):
     request.user = admin_user
 
     assert issubclass(RowAdmin(Item, site).get_changelist_formset(request).form, RowForm)
+
+
+def test_relation_search_for_a_reverse_relation_is_not_found(admin_client):
+    reverse_relation = Item._meta.get_field("category").remote_field.name
+    params = {"widget": "select", "site": "admin", "model": "admin_app.category", "field": reverse_relation}
+
+    response = admin_client.get(reverse("formwork:search", args=[RELATION_SEARCH_KEY]), params)
+
+    assert response.status_code == 404
 
 
 def test_relation_search_answers_for_a_model_that_only_an_inline_edits(admin_client, catalog):
