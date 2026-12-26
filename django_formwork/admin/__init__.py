@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from django.contrib.admin.filters import (
+        AllValuesFieldListFilter,
         BooleanFieldListFilter,
         ChoicesFieldListFilter,
         DateFieldListFilter,
@@ -41,6 +42,7 @@ _EXPORTS = {
     "Action": "django_formwork.admin.options",
     "ActionLocation": "django_formwork.admin.options",
     "AdminSite": "django_formwork.admin.sites",
+    "AllValuesFieldListFilter": "django.contrib.admin.filters",
     "BooleanFieldListFilter": "django.contrib.admin.filters",
     "ChoicesFieldListFilter": "django.contrib.admin.filters",
     "DateFieldListFilter": "django.contrib.admin.filters",
@@ -70,6 +72,7 @@ __all__ = [
     "Action",
     "ActionLocation",
     "AdminSite",
+    "AllValuesFieldListFilter",
     "BooleanFieldListFilter",
     "ChoicesFieldListFilter",
     "DateFieldListFilter",

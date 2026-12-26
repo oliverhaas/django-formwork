@@ -7,12 +7,16 @@ from __future__ import annotations
 
 import copy
 from datetime import date, datetime, time, timedelta
+from functools import partial
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, cast
+from urllib.parse import parse_qs, parse_qsl
 
 import django_filters
 from django import forms
 from django.conf import settings
 from django.contrib.admin.filters import (
+    AllValuesFieldListFilter,
     BooleanFieldListFilter,
     ChoicesFieldListFilter,
     DateFieldListFilter,
@@ -30,6 +34,7 @@ from django.contrib.admin.utils import (
     prepare_lookup_value,
     reverse_field_path,
 )
+from django.contrib.admin.views.main import ChangeList as DjangoChangeList
 from django.core.exceptions import ImproperlyConfigured, SuspiciousOperation
 from django.db import models
 from django.db.models.constants import LOOKUP_SEP
@@ -37,6 +42,7 @@ from django.db.models.fields.related import RelatedField
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from django.utils.html import format_html
+from django.utils.http import urlencode
 from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 from django_filters.widgets import RangeWidget, SuffixedMultiWidget
@@ -547,20 +553,38 @@ class DateRangeFilter(_FieldFilterMixin, django_filters.DateFromToRangeFilter):
         return qs.filter(**lookups)
 
 
-class SimpleFilter(django_filters.ChoiceFilter):
-    """A Django ``SimpleListFilter``: its ``lookups()`` are the options, its ``queryset()`` filters."""
+class _ListFilter(django_filters.ChoiceFilter):
+    """A list filter class of the project, which gives the options and the rows itself."""
 
     parent: AdminFilterSet
+    label: Any
+    instance: Any
+    # The option that filters the rows without a parameter.
+    default: str | None = None
+
+    @property
+    def field(self) -> forms.Field:
+        field = super().field
+        field.label = ""
+        return field
+
+    def filter(self, qs: QuerySet[Any], value: str) -> QuerySet[Any]:
+        # Django calls queryset() whether or not the filter has a value, so a filter can apply a default.
+        # The check is for None: the truth of a queryset loads all of its rows.
+        filtered = self.instance.queryset(self.parent.request, qs)
+        return qs if filtered is None else filtered
+
+
+class SimpleFilter(_ListFilter):
+    """A Django ``SimpleListFilter``: its ``lookups()`` are the options, its ``queryset()`` filters."""
 
     def __init__(self, list_filter: type[SimpleListFilter], **kwargs: Any) -> None:
         self.list_filter = list_filter
-        self.instance: SimpleListFilter
-        self.default: str | None = None
         super().__init__(field_name=list_filter.parameter_name, label=list_filter.title, **kwargs)
 
-    def bind(self, request: HttpRequest, data: QueryDict, model_admin: Any) -> None:
+    def bind(self, name: str, data: QueryDict) -> None:
+        request, model_admin = self.parent.request, self.parent.model_admin
         # The form posts a blank value where Django's links leave the parameter out.
-        name = str(self.field_name)
         params = {name: data.getlist(name)} if data.get(name) else {}
         self.instance = self.list_filter(request, params, model_admin.model, model_admin)
         titles: dict[Any, Any] = dict(self.instance.lookup_choices)
@@ -590,18 +614,6 @@ class SimpleFilter(django_filters.ChoiceFilter):
     def written_params(self, name: str, form_data: QueryDict) -> list[tuple[str, str]]:
         return [(name, value) for value in form_data.getlist(name) if value not in {"", self.default}]
 
-    @property
-    def field(self) -> forms.Field:
-        field = super().field
-        field.label = ""
-        return field
-
-    def filter(self, qs: QuerySet[Any], value: str) -> QuerySet[Any]:
-        # Django calls queryset() whether or not the filter has a value, so a filter can apply a default.
-        # The check is for None: the truth of a queryset loads all of its rows.
-        filtered = self.instance.queryset(self.parent.request, qs)
-        return qs if filtered is None else filtered
-
     def facet_counts(self, qs: QuerySet[Any]) -> dict[str, int]:
         # Django's own count of each lookup: rows of qs that queryset() keeps with that value set.
         expressions = self.instance.get_facet_counts("pk", qs)
@@ -611,6 +623,58 @@ class SimpleFilter(django_filters.ChoiceFilter):
             for index, (value, _title) in enumerate(self.instance.lookup_choices)
             if f"{index}__c" in counts
         }
+
+
+class OwnFieldFilter(_ListFilter):
+    """A ``FieldListFilter`` class that is not one of Django's: its ``choices()`` are the options.
+
+    An option posts the query string of its link, and the URL keeps the parameters in it, as in Django."""
+
+    params: tuple[str, ...]
+
+    def __init__(self, list_filter: type[FieldListFilter], path: str, **kwargs: Any) -> None:
+        self.list_filter = list_filter
+        self.path = path
+        super().__init__(field_name=path, **kwargs)
+
+    def create(self, request: HttpRequest, params: dict[str, list[str]], model_admin: Any) -> FieldListFilter:
+        model_field: Any = get_fields_from_path(model_admin.model, self.path)[-1]
+        return self.list_filter(model_field, request, params, model_admin.model, model_admin, self.path)
+
+    def bind(self, name: str, data: QueryDict) -> None:
+        request, model_admin = self.parent.request, self.parent.model_admin
+        picked = data.get(name)
+        given = parse_qs(picked, keep_blank_values=True) if picked else dict(data.lists())
+        # The filter takes its parameters out of the dictionary.
+        self.instance = self.create(request, {**given}, model_admin)
+        own = {key: given[key] for key in self.instance.expected_parameters() if key and key in given}
+        if own:
+            self.params = tuple(own)
+        links: Any = SimpleNamespace(add_facets=False, filter_params=own)
+        links.get_query_string = partial(DjangoChangeList.get_query_string, links)
+        titles: dict[str, Any] = {}
+        selected = ""
+        for choice in self.instance.choices(links):
+            query = choice["query_string"].removeprefix("?")
+            titles[query] = choice["display"]
+            if choice["selected"]:
+                selected = query or selected
+        empty_label = titles.pop("", None)
+        if own:
+            # A value that no option has goes in as it is, so the form rejects it and the filter shows that.
+            self.parent.data[name] = selected or urlencode(own, doseq=True)
+        elif selected:
+            self.default = self.parent.data[name] = selected
+        self.label = self.instance.title
+        self.extra.update(
+            choices=list(titles.items()),
+            empty_label=empty_label if self.default is None else None,
+            widget=Select(**_floating(self.label, allow_clear=empty_label is not None and self.default is None)),
+        )
+
+    def written_params(self, name: str, form_data: QueryDict) -> list[tuple[str, str]]:
+        value = form_data.get(name) or ""
+        return [] if value == self.default else parse_qsl(value, keep_blank_values=True)
 
 
 class AdminFilterSet(django_filters.FilterSet):
@@ -630,8 +694,8 @@ class AdminFilterSet(django_filters.FilterSet):
         # The form reads its own inputs; Django's parameters turn into their values first.
         self.data = data.copy()
         for name, filter_ in self.filters.items():
-            if isinstance(filter_, SimpleFilter):
-                filter_.bind(request, data, model_admin)
+            if isinstance(filter_, SimpleFilter | OwnFieldFilter):
+                filter_.bind(name, data)
             null_param = filter_.null_param
             if null_param and not data.get(name) and _truthy(data.get(null_param, "")):
                 self.data[name] = NULL_VALUE
@@ -639,9 +703,14 @@ class AdminFilterSet(django_filters.FilterSet):
                 reader(name, data, self.data)
 
     @classmethod
-    def claimed_params(cls, data: QueryDict) -> set[str]:
-        """The keys of ``data`` that a filter reads; Django's changelist applies the rest as lookups."""
-        return {key for name in cls.base_filters for key in cls.claimed_by(name, data)}
+    def claimed_params(cls, request: HttpRequest, model_admin: Any) -> set[str]:
+        """The keys of the query that a filter reads; Django's changelist applies the rest as lookups."""
+        for name, filter_ in cls.base_filters.items():
+            # Only an instance knows its parameters. They stay with the class, as a filter can load its options for it.
+            if isinstance(filter_, OwnFieldFilter) and filter_.params == (name,):
+                expected = filter_.create(request, {}, model_admin).expected_parameters()
+                filter_.params = (name, *(param for param in expected if param))
+        return {key for name in cls.base_filters for key in cls.claimed_by(name, request.GET)}
 
     @classmethod
     def claimed_by(cls, name: str, data: QueryDict) -> set[str]:
@@ -716,11 +785,11 @@ class AdminFilterSet(django_filters.FilterSet):
 
         Django's admin shows the same ones: its lookup usually finds none."""
         filter_ = self.filters[name]
-        if isinstance(filter_, SimpleFilter):
+        self.may_have_duplicates |= filter_.spawns_duplicates
+        if isinstance(filter_, _ListFilter):
             return filter_.filter(queryset, "")
         if not isinstance(filter_, _FieldFilterMixin):
             return queryset.none()
-        self.may_have_duplicates |= filter_.spawns_duplicates
         claimed = self.claimed_by(name, self.query)
         return filter_lookups(queryset, {key: self.query.getlist(key) for key in claimed})
 
@@ -753,24 +822,28 @@ def _bind(
     return filter_
 
 
-def _list_filter_class(model_field: Any) -> type[FieldListFilter]:
-    """The filter Django's admin picks for a field name, tested in the order Django registers them."""
-    if model_field.remote_field:
-        return RelatedFieldListFilter
-    if isinstance(model_field, models.BooleanField):
-        return BooleanFieldListFilter
-    if model_field.choices:
-        return ChoicesFieldListFilter
-    if isinstance(model_field, models.DateField):
-        return DateFieldListFilter
-    return FieldListFilter
+# The filters whose options and rows the classes of this module give; another class decides on its own.
+_DJANGO_FILTERS: tuple[type[FieldListFilter], ...] = (
+    AllValuesFieldListFilter,
+    BooleanFieldListFilter,
+    ChoicesFieldListFilter,
+    DateFieldListFilter,
+    EmptyFieldListFilter,
+    RelatedFieldListFilter,
+    RelatedOnlyFieldListFilter,
+)
 
 
-def _field_filter(model: type[models.Model], path: str, kind: type[FieldListFilter] | None) -> tuple[str, Any]:
+def _field_filter(model: type[models.Model], path: str, own: type[FieldListFilter] | None) -> tuple[str, Any]:
     """The filter of a field path, under the parameter names of Django's filter of that kind."""
     model_field: Any = get_fields_from_path(model, path)[-1]
-    kind = kind or _list_filter_class(model_field)
+    # Without a class, the one that Django's admin or the project registers for the field.
+    registered = cast("Any", FieldListFilter)._field_list_filters
+    kind: type[FieldListFilter] = own or next(kind for test, kind in registered if test(model_field))
     spawns = lookup_spawns_duplicates(model._meta, path)
+    if kind not in _DJANGO_FILTERS:
+        name = f"_filter_{path}"
+        return name, _bind(OwnFieldFilter(kind, path), (name,), spawns=spawns)
     isnull = f"{path}__isnull"
     if issubclass(kind, EmptyFieldListFilter):
         name = f"{path}__isempty"
@@ -792,7 +865,7 @@ def _field_filter(model: type[models.Model], path: str, kind: type[FieldListFilt
         lookups = ("gte", "lt", "lte", "year", "month", "day")
         params = tuple(f"{path}__{lookup}" for lookup in lookups)
         return path, _bind(DateRangeFilter(field_name=path), params, null_param=isnull if model_field.null else None)
-    # AllValuesFieldListFilter and the like: the field's value under its own name.
+    # AllValuesFieldListFilter: the field's value under its own name.
     if model_field.flatchoices:
         has_none = bool(dict(model_field.flatchoices).get(None))
         return path, _bind(

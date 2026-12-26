@@ -488,7 +488,10 @@ An entry can be:
 - a `SimpleListFilter` subclass, as in Django. When its `value()` returns a default for a
   URL without the parameter, the filter shows that option and has no All.
 - a tuple such as `("field", admin.EmptyFieldListFilter)` or
-  `("category", admin.RelatedOnlyFieldListFilter)`.
+  `("category", admin.RelatedOnlyFieldListFilter)`. A `FieldListFilter` class of your own
+  gives the options with its `choices()` and the rows with its `queryset()`. Its
+  `template` is not used, and its options show no counts. `FieldListFilter.register()`
+  works as in Django.
 - a `django_filters.Filter` with its `field_name` set, for any lookup django-filter
   supports. A `django_filters.RangeFilter` shows a min and a max input in one field,
   which post `field__gte` and `field__lte`.

@@ -707,6 +707,71 @@ def test_a_filter_with_a_default_shows_the_option_that_filters_the_rows(
     assert cl.is_filtered
 
 
+class QuantityFilter(admin.FieldListFilter):
+    def expected_parameters(self):
+        return ["at_least"]
+
+    def choices(self, changelist):
+        yield {
+            "selected": not self.used_parameters,
+            "query_string": changelist.get_query_string({}, ["at_least"]),
+            "display": "Any",
+        }
+        for number in ("10", "40"):
+            yield {
+                "selected": self.used_parameters.get("at_least") == [number],
+                "query_string": changelist.get_query_string({"at_least": number}),
+                "display": f"{number} or more",
+            }
+
+    def queryset(self, request, queryset):
+        return queryset.filter(quantity__gte=self.used_parameters["at_least"][0]) if self.used_parameters else queryset
+
+
+@pytest.mark.usefixtures("catalog")
+@pytest.mark.parametrize(
+    ("query", "rows", "expected"),
+    [
+        ("", ["Alpha kettle", "Beta lamp"], ("", "", False)),
+        ("at_least=10", ["Beta lamp"], ("at_least=10", "at_least=10", False)),
+        ("_filter_quantity=at_least%3D10", ["Beta lamp"], ("at_least=10", "at_least=10", False)),
+        ("at_least=60", [], ("", "at_least=60", True)),
+    ],
+    ids=["no_parameter", "link", "posted_option", "value_without_an_option"],
+)
+def test_a_field_list_filter_of_the_project_gives_its_own_options_and_rows(
+    admin_request, monkeypatch, query, rows, expected
+):
+    monkeypatch.setattr(site.get_model_admin(Item), "list_filter", [("quantity", QuantityFilter)])
+    admin_request.GET = QueryDict(query)
+
+    cl = site.get_model_admin(Item).get_changelist_instance(admin_request)
+    (bar_filter,) = cl.bar_filters
+    soup = BeautifulSoup(str(bar_filter.field), "html.parser")
+
+    chosen = soup.find("input", attrs={"name": "_filter_quantity"})["value"]
+    assert (chosen, cl.encoded_params, bar_filter.invalid) == expected
+    assert option_texts(soup, "_filter_quantity") == {
+        "": "Any",
+        "at_least=10": "10 or more",
+        "at_least=40": "40 or more",
+    }
+    assert sorted(item.name for item in cl.result_list) == rows
+
+
+def test_a_filter_registered_for_a_type_of_field_filters_it(admin_request, catalog, monkeypatch):
+    monkeypatch.setattr(admin.FieldListFilter, "_field_list_filters", admin.FieldListFilter._field_list_filters[:])
+    monkeypatch.setattr(admin.FieldListFilter, "_take_priority_index", 0)
+    admin.FieldListFilter.register(lambda field: field.name == "quantity", QuantityFilter, take_priority=True)
+    monkeypatch.setattr(site.get_model_admin(Item), "list_filter", ["quantity", "status"])
+    admin_request.GET = QueryDict("at_least=10")
+
+    cl = site.get_model_admin(Item).get_changelist_instance(admin_request)
+
+    assert cl.result_list == [catalog.beta]
+    assert cl.filter_names == ["_filter_quantity", "status__exact"]
+
+
 def test_an_option_without_a_value_names_the_unfiltered_choice(admin_request, monkeypatch):
     class DraftsUnlessAll(DraftsFirstFilter):
         def lookups(self, request, model_admin):

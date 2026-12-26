@@ -154,7 +154,8 @@ class ChangeList:
     @cached_property
     def remaining_lookups(self) -> dict[str, list[str]]:
         """The lookups no filter reads, such as ``?author__id__exact=3`` from a link elsewhere."""
-        claimed = self.filterset_class.claimed_params(self.request.GET) if self.filterset_class else set()
+        cls = self.filterset_class
+        claimed = cls.claimed_params(self.request, self.model_admin) if cls is not None else set()
         return {key: values for key, values in self.lookup_params.items() if key not in claimed}
 
     @cached_property
