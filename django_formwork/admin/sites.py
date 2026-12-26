@@ -312,7 +312,7 @@ class AdminSite:
                 if request.headers.get("HX-Request") == "true":
                     # A swapped-in login page would land inside the list; send the browser there instead.
                     response = HttpResponse(status=204)
-                    response["HX-Redirect"] = f"{login_url}?{REDIRECT_FIELD_NAME}={request.get_full_path()}"
+                    response["HX-Redirect"] = redirect_to_login(request.get_full_path(), login_url).url
                     return response
                 return redirect_to_login(request.get_full_path(), login_url)
             with self.history.context(request):

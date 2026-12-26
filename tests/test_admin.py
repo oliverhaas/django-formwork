@@ -234,6 +234,18 @@ def test_anonymous_htmx_request_sends_the_browser_to_login(client):
     assert response["HX-Redirect"].startswith(reverse("admin:login"))
 
 
+@pytest.mark.parametrize("headers", [{}, {"HX-Request": "true"}], ids=["page", "htmx"])
+def test_the_login_leads_back_to_the_list_with_every_filter(client, django_user_model, headers):
+    django_user_model.objects.create_superuser("ada", password="pw-12345")
+    address = url(Item, "changelist") + "?q=a%26b&status__exact=active"
+
+    response = client.get(address, headers=headers)
+    login = response.headers.get("HX-Redirect") or response["Location"]
+    response = client.post(login, {"username": "ada", "password": "pw-12345"})
+
+    assert response["Location"] == address
+
+
 def test_unknown_url_sends_a_signed_out_visitor_to_login(client):
     response = client.get("/admin/admin_app/nope/")
 
