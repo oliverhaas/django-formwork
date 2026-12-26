@@ -214,3 +214,47 @@ def test_stepper_number_buttons_leave_a_readonly_value(new_widgets_page):
     inp.evaluate("el => { el.readOnly = true; }")
     field.locator("button[aria-label='Increase']").click()
     expect(inp).to_have_value("1")
+
+
+class _StepsForm(FormworkForm):
+    quarter = forms.DecimalField(initial="1.25", widget=StepperNumberInput(attrs={"step": "0.5"}))
+    below_zero = forms.DecimalField(initial="-0.05", widget=StepperNumberInput(attrs={"step": "0.1"}))
+    tiny = forms.DecimalField(initial="0", widget=StepperNumberInput(attrs={"step": "1e-7"}))
+    long = forms.IntegerField(initial=12345678901234567890, widget=StepperNumberInput(integer=True))
+    blank = forms.IntegerField(widget=StepperNumberInput)
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("quarter", "1.75"),
+        ("below_zero", "0.05"),
+        ("tiny", "0.0000001"),
+        ("long", "12345678901234567891"),
+        ("blank", "1"),
+    ],
+)
+def test_stepper_number_steps_exactly(morph_page, name, expected):
+    from playwright.sync_api import expect
+
+    morph_page.open(_StepsForm)
+    morph_page.page.locator(f"#id_{name}_field").get_by_role("button", name="Increase").click()
+    expect(morph_page.page.locator(f"#id_{name}")).to_have_value(expected)
+
+
+class _MinForm(FormworkForm):
+    amount = forms.IntegerField(widget=StepperNumberInput(min=10))
+
+
+@pytest.mark.e2e
+def test_stepper_number_min_kwarg_bounds_the_buttons_and_not_the_typed_text(morph_page):
+    from playwright.sync_api import expect
+
+    morph_page.open(_MinForm)
+    amount = morph_page.page.locator("#id_amount")
+    amount.fill("3")
+    amount.blur()
+    expect(amount).to_have_value("3")
+    morph_page.page.locator("#id_amount_field").get_by_role("button", name="Decrease").click()
+    expect(amount).to_have_value("10")

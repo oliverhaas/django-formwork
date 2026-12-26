@@ -472,13 +472,13 @@ the same time.
 **Parent class:** `forms.NumberInput`
 
 Number input between a - and a + button that step it by its `step` attribute.
-The value is clamped when the user commits it.
+A typed value is clamped to the `min` and `max` attributes when the user commits it.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `attrs` | `dict \| None` | `None` | HTML attributes, such as `step` and `max` |
 | `integer` | `bool` | `False` | Drop the decimals |
-| `min` | `float \| None` | `None` | Lower bound for the buttons, without a native `min` attribute |
+| `min` | `float \| None` | `None` | Lower bound for the buttons, without a native `min` attribute. Typed text can go below it |
 | `trailing_buttons` | `bool` | `False` | Put both buttons after the input |
 
 ```python
