@@ -36,16 +36,103 @@
   unchanged. A view that saves rows of `as_rows()` through a form of its own or
   through Django's formset blanks the cells the page left out. Bind the formwork
   formset, or render the rows with a `save_url`.
+- Starting a background export now deletes the jobs that finished more than
+  seven days ago, with their files. The `delete()` of a queryset of jobs
+  deletes their files too. Before you upgrade, copy the files you want to keep.
+- The history panel, the history list and its export showed values of fields
+  and inline rows that the reader cannot see. They now check the reader's
+  fieldsets and inline permissions. A history backend of your own must supply
+  `FieldChange.name`, and `Change.inline`, the lower-case label of the model,
+  for the changes of an inline.
+- An import saved an unknown boolean word as true and dropped the cells of a
+  CSV row past the header. Such a file now fails the check. Use `true` and
+  `false`, `1` and `0`, or `yes` and `no`, in English or in the active
+  language. A CSV row may still leave out empty cells at its end.
+- The view behind `save_url` must be a `FormworkRowSaveMixin`. A row that saves
+  by itself now leaves out its unchanged cells and names them, so a view that
+  binds the form itself sees them as empty. A row from a template of your own
+  with `{{ form.row_hidden_inputs }}` still posts in full.
+- Sync `is_valid()` on a form with an async `clean_<field>()`, `clean()`,
+  `validate_unique()` or `validate_constraints()` skipped the check and stored
+  the coroutine as the value. It raises a `RuntimeError` that names the method
+  now. Use `ais_valid()`.
+- `django_formwork.FormworkChoiceLabel`, the name from 0.1.0a2, is gone. Use
+  `ChoiceLabel`.
+- A row template of your own that overrides the `row_attrs` block of
+  `formwork/tables/row.html` needs `data-formwork-pk="{{ record }}"` next to
+  `data-formset-row`, or typed text can move to another record when the rows
+  are sorted while a request runs. The same goes for a copy of the admin's
+  `edit_inline/stacked.html`, which takes `{{ admin_form.original.pk }}`.
+- The slider of `Range` has no `name` any more. A hidden input next to it posts
+  the value, and takes the widget's `data-*` and `hx-*` attrs. The widget now
+  needs its script, from `{% formwork_js %}` or `{{ form.media }}`. A selector
+  such as `input[type=range][name=volume]` finds nothing; use the id.
+- The search endpoint no longer reads `exclude`, and a param of a
+  `search_queryset` cannot be named `page_only`, which the endpoint reads
+  itself.
+- The key in the URL of a widget's search now depends on the code of its
+  `search_queryset`, not on the line it stands on. A deploy that moved the line
+  used to stop the search in every open page. This upgrade changes every search
+  URL once. Two forms of the same name whose `search_queryset` functions have
+  the same code but use different outer variables now raise
+  `ImproperlyConfigured`.
+- A date picker leaves a date typed without separators, such as `28112026`, as
+  it is, and the field reports it.
+- The rows of an admin list no longer use `ModelAdmin.form`: an `__init__()` or
+  a `clean()` that reads a field outside `list_editable` broke the list with a
+  `KeyError`. As in Django's admin, the rows get a plain model form. Return a
+  form of your own from `get_changelist_form()`, for example for its
+  `Meta.unchanged_cells` or `Meta.help_texts`.
+- The `__init__()` of an admin form no longer finds the read-only fields in
+  `self.fields`. They are added after it, as Django's forms never have them.
+  Code that reads one by name uses `self.fields.get()`.
+- The application namespace of an admin site's URLs is `admin`, as in Django,
+  instead of `formwork_admin`. URL names such as `admin:helpdesk_ticket_change`
+  stay the same.
+- `manage.py check` now reports what Django's admin checks report, such as an
+  unknown name in `readonly_fields`, `ordering` or an inline's `fk_name`. A
+  many-to-many field in `list_display` is an error (`formwork_admin.E109`),
+  also in `list_editable`. A typo in `raw_id_fields` is `formwork_admin.E002`
+  instead of `E037`.
+
+### Added
+
+- `STORAGES["formwork_exports"]` names the storage of the background exports,
+  for one that is not public. Run `migrate`. The paths of existing files don't
+  change, so move or delete the old files before you set it.
+- `data-formwork-post-all` on a submit button makes an editable table post
+  every row in full, for a view that saves the rows as new objects.
+- Letters, Home and End move to an option in a `Select` or `SelectMultiple`
+  without a search box, as in a native select, and letters open the list.
+- `django_formwork.admin` exports `AllValuesFieldListFilter`, as
+  `django.contrib.admin` does.
+- `manage.py check` warns about a stylesheet of the admin site that no static
+  files finder finds (`formwork_admin.W505`).
+- The script tags for htmx and Alpine.js on the CDNs have an `integrity` hash,
+  in `{% formwork_head %}` and in the admin, so a browser refuses a file that
+  someone changed there. An overridden `formwork_admin/base.html` works without
+  the hashes; copy the script tags again to get them.
+
+### Changed
+
+- The path of a background export could be guessed. A new one holds a random
+  directory. On a public storage, anyone with the URL can still read the file.
+  The worker also checks the user's access to the site, the export permission
+  and the formats again.
+- When the server refuses a save, a search, a filter or a page of the admin, or
+  does not answer, the page says so next to the form's buttons and keeps the
+  changes. Before, nothing happened. A second Enter or Ctrl+S while a form
+  saves no longer sends it again.
 
 ### Fixed
 
-- Staff who can only view users could export every user's password hash, those of
-  superusers included. The default export of a user model now leaves out the
+- Staff who can only view users could export every user's password hash, those
+  of superusers included. The default export of a user model now leaves out the
   `password` field, in `UserAdmin` and in a plain `ModelAdmin`. A project that
   needs the hashes names `password` in `export_fields`. Exports that ran in the
-  background keep their files, so delete the old ones of a user model. Call
-  `delete()` on each `ExportJob`, which removes its file too. The `delete()` of a
-  queryset leaves the files in the storage.
+  background keep their files, so delete the old ones of a user model. The
+  `delete()` of an `ExportJob`, or of a queryset of them, removes the files
+  too.
 - Staff who can view a custom user model in a plain `ModelAdmin`, or the history
   list of a user model that django-pghistory tracks, could work out a password
   hash with lookups such as `?password__startswith=pbkdf2`. Both lists now refuse
@@ -119,6 +206,286 @@
 - In a right-to-left page, the label of a `Select` or `SelectMultiple` stood at
   the left, next to the arrow. It now starts at the right, as in every other
   field.
+- The preview of an import showed stored values to a user who may only add. A
+  row that is refused now hides them and the link to the record. A key that
+  matches several records, and a field that the admin excludes for that record,
+  now block the import.
+- Excel read text that starts with `=` in an export as a formula. It now stays
+  text. A CSV file holds the data as it is, so a spreadsheet may still run it.
+- An Excel export failed with a server error on a control character that Excel
+  does not support, and cut text after 32,767 characters. It now stops and
+  names the row and the column.
+- An import of an Excel file whose sheet states a wrong size left out rows. The
+  admin reads the whole sheet now, and shows an error for a broken one.
+- One damaged byte in a UTF-8 file changed every accented name of a CSV import,
+  because the admin read the file as Windows-1252. It now refuses the file.
+- An unchanged time in the hour that repeats at the end of daylight saving time
+  blocked an import. The row now keeps the stored time.
+- The history list named a record that the user cannot see as deleted. It hides
+  its name and its changes now. The export of the history follows the model's
+  export permission and formats.
+- The history stored the values of API keys and tokens. New entries leave out
+  the value of a field whose name contains `api_key`, `token`, `secret` or
+  `password`. Look through the entries that exist, also those of
+  django-pghistory.
+- In the history, two long texts that start alike looked the same. It now shows
+  them from their first difference on.
+- A `clean()` of a formset that adds up a column over all rows, as the docs
+  show, saw only the rows that changed, because a table posts only those:
+  `cleaned_data` of the others was empty. It now holds the stored values of
+  such a row, also when the form of the formset is a plain `ModelForm`. See
+  [Unchanged rows](formsets.md#unchanged-rows).
+- A failed save of a paged inline showed only the rows that the post held. It
+  shows the whole page again.
+- An inline whose `formset` has a `clean()` of its own checked only the rows of
+  the page on screen. It now shows all its rows, unless the inline sets
+  `per_page`.
+- A formwork formset skipped a `validate_unique()` or `validate_constraints()`
+  that the form or the model overrides, and the `validate()` of a constraint
+  class of the project, so the rows saved without those rules. Such a check now
+  runs for each row, as in Django.
+- A formset failed with a server error on a `CheckConstraint` that no row can
+  meet, such as `Q(status__in=[])`, and on a unique `JSONField`.
+- A form with `validate_dirty_only` raised an `IntegrityError` when a change
+  broke a `CheckConstraint`, a conditional or an expression `UniqueConstraint`
+  or the `unique_together` of a parent model together with a field that the
+  user left alone. It now shows the constraint's error.
+- A form with `validate_dirty_only` that creates an object skipped the fields
+  the user left empty: a required field of the form alone passed, and an empty
+  text or many-to-many field failed with a server error. Such a form now
+  validates every field.
+- A value from `initial=` was not saved when the user posted it unchanged in a
+  form with `validate_dirty_only`.
+- A row that saves by itself wrote back all its cells, so it undid what someone
+  else had saved in another cell of the row meanwhile. The row now names its
+  unchanged cells, and `FormworkRowSaveMixin` keeps their stored values.
+- With `FORMWORK_FORCE_ASYNC`, rendering an unbound form raised `RuntimeError`,
+  and so did each save of a `FormworkRowSaveMixin`. Only a bound form raises
+  now, and the mixin is exempt, as its view is sync.
+- `ais_valid()` and `asave()` ignored a `validate_unique()`,
+  `validate_constraints()` or `save()` that the form overrides. They now run
+  it.
+- `max_span` of a `DateRangeField` or `DateTimeRangeField` failed with a server
+  error on a range that starts near the end of the year 9999.
+- A `DisplayField` that shows an annotation failed on a form that creates an
+  object. It is empty there.
+- A formset row whose template lacks `{{ form.id }}` reported success and saved
+  nothing. It gets Django's error on the missing key again.
+- When someone deletes a row while another user edits it, the table showed no
+  reason why the save failed. The row now says so, and it also shows the errors
+  of its other hidden fields.
+- A posted row key too large for its column failed with a server error on
+  SQLite, in a formset, an inline and a list save. It now names no row, as in
+  Django's formsets.
+- A formset with `max_num=0` still offered "Add another", and saved the new
+  row.
+- Removing a new row changed typed text in the rows below it when the text read
+  like a row's prefix, such as "platform-3" in a formset with the prefix
+  `platform`. Text now stays as it is.
+- A file picked in a row that saves by itself was not saved, and no message
+  said so. The row now posts as multipart.
+- A group from `as_control()`, such as radio buttons, did not name its help
+  text and its error for a screen reader. It has an `aria-describedby` now.
+- The filter form of `formwork/pages/list.html` hid the errors that belong to
+  no field. They show above the filters, and a hidden field no longer takes up
+  a column.
+- Cancel on `formwork/pages/form.html` was a broken link when the view's
+  `success_url` has a placeholder, such as `/projects/{id}/`. It is filled from
+  the object now. A `CreateView`, which has no object yet, shows Cancel only
+  with a `cancel_url`.
+- A disabled foreign key column of a formset ran two queries per row on a post
+  and one per row to show the table. Each is one query for all rows now.
+- A table with a disabled many-to-many field failed with a server error on its
+  empty row.
+- An edit made in an editable table while a save ran lost its mark when the
+  answer came, and the next save left it out. The same happened to a value that
+  the browser puts back after a reload or the Back button. The page now
+  compares each field with the value the server sent.
+- Text typed in an admin list while another sort or page loaded went to the
+  record that took over the row. It is dropped now, and so is a picked file.
+- In an editable table, a hidden field that a script changed, such as a
+  position set by drag and drop, was not saved when no visible cell of the row
+  changed.
+- "Save as new" copied a tabular inline with only the changed cells filled in.
+  It copies the rows in full again.
+- A click on Save on a changed form of the admin moved the save bar out of view,
+  so a slow save showed nothing.
+- A page of the admin that the user kept after Back, by answering "Cancel" to
+  the question about unsaved changes, sent its save to the address of the other
+  page.
+- After "Cancel" to that question, the search box and the filters of the list
+  kept the values that were not applied. They go back to those of the rows
+  shown.
+- Rows whose checkboxes the browser ticks again after Back count as selected.
+- The Add button of an empty lookup dialog forgot the relation that opened the
+  dialog, so the new object was not chosen.
+- In a form or a row that saves by itself, a picked file was uploaded and
+  stored again with every later save. The widget lets go of the file once the
+  answer names a new stored file. That needs an answer rendered from the saved
+  object, as `FormworkRowSaveMixin` does it.
+- A row added to an editable table while an htmx save ran disappeared with its
+  text when the answer came. It stays below the rows of the answer.
+- A sort or another page of an admin list while a save ran could replace or
+  remove the wrong rows when the answer came. An answer now changes only the
+  rows of the records it saved.
+- In a table inside the details of another table's row, unchanged cells of the
+  inner row were taken for cells of the outer one.
+- A value that the user puts back after a refused save is no longer posted.
+- `InputMask` rewrote a stored value that does not fit its mask when the page
+  loaded, so a save of another field stored `(493) 012-3456` for
+  `+49 30 1234567 ext 5`. Such a value now shows and posts as it is, until the
+  user has edited it into the mask's format.
+- A value stored in an `InputMask` of 25 or more `*` slots could run a script
+  when the page loaded. The widget now shows it as text.
+- Text pasted into an `InputMask` with a digit in its literals, such as
+  `+1 (555) 123-4567` for `+1 (###) ###-####`, shifted by that digit. The paste
+  now skips the literals of the mask.
+- `InputMask` repeated characters while an input method composed them.
+- An `icon` or `label_html` of a `ChoiceLabel` that is not marked safe ran as
+  HTML once the user picked the option, although the list showed it as text. It
+  is now escaped everywhere.
+- Clicking into a `DateTimePicker`, `TimePicker` or range picker and leaving it
+  could change its value, because the widget read its own text back. A
+  `DateTimePicker(format="d.m.Y")` lost its time, Hindi lost p.m., Armenian and
+  Azerbaijani moved a date to another month of the same name, and a year with
+  two digits moved a century. The value now stays until the user edits it.
+- `DateTimeRangePicker` dropped the seconds of a range that nobody changed, so
+  an end of 23:59:59 was saved as 23:59:00. It now posts them back.
+- A `DateTimeRangeField(localize=True)` moved an unchanged range by the UTC
+  offset with each save.
+- `28.11` typed into a date picker was read as 2 August 2011 in 24 languages,
+  German among them, and Finnish, Lithuanian and Latvian misread `28.11.2026`
+  in a `DateTimePicker`. A date without its year is now left as typed, and the
+  field reports it.
+- A `Range` posted a number nobody chose: an empty field posted the middle, and
+  a value outside the bounds or between two steps posted the nearest one the
+  slider can show. The stored value now posts until the user moves the slider.
+- Enter right after typing in a searched `Select` or `SelectMultiple` picked
+  the first row of the previous list, because the answer to the typed text was
+  not there yet. Enter now waits for the answer.
+- After a search and a pick, a searched `Select` opened with the old results
+  under an empty search box. It now lists every option again.
+- Enter in a `ComboBox` or `ComboBoxMultiple` replaced the typed text with the
+  first suggestion that contains it, so "ham" became "Shampoo". The typed text
+  now stays, unless the arrow keys highlight a suggestion.
+- The Enter that ends a Japanese or Chinese composition already picked an
+  option or added a value in `Select`, `SelectMultiple`, `ComboBox` and
+  `ComboBoxMultiple`. It now only ends the composition.
+- "Load more" in a searched list could repeat rows and leave others out on
+  PostgreSQL, when the order of `search_queryset` has ties or is missing. The
+  rows now have the pk as their last order key.
+- A search field over a to-many relation, such as `groups__name`, listed a row
+  once for each related row that matches. Each row now shows once.
+- A searched `SelectMultiple` put every selected value past the first page into
+  the URL of its requests, so a few hundred selections made a URL that a server
+  refuses. The values are not in the URL any more, and the script drops the
+  rows that the list holds already.
+- `SelectMultiple` dropped the `data-*`, `hx-*`, `title` and `tabindex` of its
+  `attrs`. As on `Select`, `data-*` and `hx-*` now go on the hidden input and
+  the others on the trigger. An htmx request of the widget sends every selected
+  value.
+- After the session had ended, the login page showed up inside the dropdown, in
+  the highlights of a `ValidatedTextarea` or in place of the table row. A
+  search, a press on a stub and a row save now take the browser to the login
+  page and from there back to the page. The check of a textarea and a hover
+  over a stub change nothing.
+- A `DateField` whose `input_formats` lack ISO rejected every date from a
+  `DatePicker`. The widget now hands the field a date.
+- The buttons of `StepperNumberInput` rounded to the decimals of `step`, so
+  1.25 + 0.5 gave 1.8, and changed the last digits of long numbers. They now
+  calculate exactly. The `min` parameter bounds the buttons only and no longer
+  changes typed text.
+- `ImageDropzoneInput` offered to remove the stored image of a required field,
+  and the save then failed. The button now shows on optional fields only.
+- A code with a space or a dash, such as `123 456`, lost its last digit when
+  pasted into an `OTPInput`. The widget now takes the digits. This needs its
+  script, from `{% formwork_js %}` or `{{ form.media }}`.
+- A posted pk past 64 bits raised `OverflowError` in a `Select` on SQLite. It
+  is now an invalid choice.
+- An option with a value such as `toString` was selected from the start in a
+  `SelectMultiple`.
+- A long option made a `Select`, `SelectMultiple` or `ComboBox` in a form wider
+  than a phone screen.
+- An admin list showed every row for a filter value it does not offer, such as
+  a retired choice, a deleted related row or a date that cannot be read, and an
+  action on "Select all" then changed every row. The list now shows what
+  Django's admin shows, usually no rows, and the filter stands in the row with
+  an error.
+- The change page of a user failed with a server error for staff who may only
+  view users, and for a `UserAdmin` with `user_permissions` in
+  `readonly_fields`.
+- The dropdown of a relation in an admin inline was empty once the related
+  model had more than 20 rows, when the inline's own model has no admin. The
+  search now asks for the admin of the related model only, as Django's
+  autocomplete does.
+- A relation with more than 20 rows said "Search failed" to a user without the
+  view permission on the related model. The add and change forms and the list
+  filter now list every row, as Django's admin does. A field in
+  `autocomplete_fields` still needs the permission.
+- A relation with more than 20 rows ignored the `queryset` of
+  `formfield_for_foreignkey()` and `formfield_for_manytomany()`: the dropdown
+  found all rows of the related admin, and a save refused the ones outside the
+  queryset. It now lists the rows of the queryset without a server search,
+  unless `autocomplete_fields` or `raw_id_fields` names the field.
+- The admin never called `get_autocomplete_fields()`. An override now decides
+  which relations search on the server.
+- A list filter that `get_list_filter()` builds for one user could filter the
+  list of another user, when two filters had the same printed name.
+- The order and the annotations that `get_search_results()` gives its rows were
+  lost, so a ranked search showed its best match anywhere. The search now runs
+  on the ordered rows, as in Django's admin.
+- A `SimpleListFilter` with a default value said All while it hid rows. It now
+  shows the option of the default, and no All, as the list cannot show all rows
+  without the parameter. An option whose value is `None` takes the place of
+  All.
+- `list_filter` replaced a `FieldListFilter` class of the project with the
+  built-in filter for the field. The filter bar now shows the options of its
+  `choices()`, and its `queryset()` filters the rows. A class registered with
+  `FieldListFilter.register()` applies too.
+- On a large PostgreSQL table, a row estimate below the real count hid the last
+  rows of an admin list, and one above it offered empty pages. The list now
+  counts the rows once it gets to the end of the estimate.
+- A link to an admin list with a time, such as
+  `?created__gte=2026-01-01T12:00`, filtered by whole days. It now filters by
+  the time, as in Django. A date filter up to 9999-12-31 no longer fails with a
+  server error.
+- A filter parameter that appears twice in the URL of an admin list filtered by
+  its last value only. The list now shows the rows of every value, as in
+  Django, and marks the filter.
+- A filter with the stored text `null` as its value picked the rows without a
+  value.
+- `django_filters.DateFromToRangeFilter` and similar range filters in
+  `list_filter` work without `django_filters` in `INSTALLED_APPS`. A `Filter`
+  without a `field_name` is a check error (`formwork_admin.E116`) instead of a
+  server error.
+- `?per_page=²` in the URL of an admin list failed with a server error.
+- Every page of the admin failed with a server error when Django's admin ran in
+  the same project under another name.
+- Icons were invisible in a Windows contrast theme, and with them the values of
+  the admin's boolean columns.
+- A screen reader heard the same name for the checkbox and the Details button
+  of every row in an admin list, and nothing after a search. It now hears the
+  row's name, what the list shows after a search, a filter or another page, and
+  whether a menu such as Actions, or the layout's theme and user menu, is open.
+- A user with the change permission but without the view permission got a 403
+  for a row that `has_change_permission()` locks. As in Django, the row opens
+  read-only.
+- The admin's login lost all filters but the first when the session had ended
+  during an htmx request, and it could lead back to a part of a page, such as
+  the details of a row. It now leads back to the page with every filter.
+- The admin's pages said `lang="en"` in a project without `LocaleMiddleware`,
+  whatever its `LANGUAGE_CODE`.
+- `manage.py formwork install` said "Formwork setup complete." when
+  django-iconx found no icons and wrote no CSS. It now stops with an error.
+- The `user_menu` of the page layout failed with a user model that has no
+  `get_full_name()`, `get_short_name()` or `email`.
+- The installation guide has the `NODE_PATH` line for a virtualenv outside the
+  project, where the CSS build stopped with `Can't resolve 'tailwindcss'`, and
+  says what a Content Security Policy must allow.
+- The edit view of the cookbook showed the submitted form again after a save,
+  so a second save counted the stored values as changes.
+- A long name without spaces made the admin's delete page scroll sideways on a
+  phone. It now wraps.
 
 ## 0.2.0 (2026-12-15)
 

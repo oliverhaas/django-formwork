@@ -318,7 +318,9 @@ at the same path in the `jinja2/` directory of an app listed before `django_form
 
 To change part of a row, extend `formwork/tables/row.html` and override its blocks,
 then set `template_name_row` to your template. A field's widget, its changed and
-invalid marks and its errors stay the same.
+invalid marks and its errors stay the same. An override of `row_attrs` keeps
+`data-formset-row` and `data-formwork-pk="{{ record }}"`: the page finds a row and its
+record by them.
 
 | Block                                   | Holds                                                    |
 |-----------------------------------------|----------------------------------------------------------|
