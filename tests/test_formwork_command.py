@@ -1,6 +1,7 @@
 """Tests for the `manage.py formwork` management command."""
 
 from io import StringIO
+from pathlib import Path
 
 import pytest
 from django.conf import settings as django_settings
@@ -19,6 +20,9 @@ def iconx_calls(monkeypatch):
 
     def record(name, *args, **kwargs):
         calls.append((name, *args))
+        if args[0] == "generate":
+            Path(args[-1]).parent.mkdir(parents=True, exist_ok=True)
+            Path(args[-1]).touch()
 
     monkeypatch.setattr(formwork_command, "call_command", record)
     return calls
@@ -60,9 +64,11 @@ def test_install_falls_back_to_base_dir_static(iconx_calls, settings, tmp_path, 
     # Record what iconx sees for STATICFILES_DIRS: the command must inject the
     # fallback so `iconx add` knows where to download the SVGs.
     seen_dirs = []
+    write_css = formwork_command.call_command
 
     def record(name, *args, **kwargs):
         seen_dirs.append(list(django_settings.STATICFILES_DIRS))
+        write_css(name, *args, **kwargs)
 
     monkeypatch.setattr(formwork_command, "call_command", record)
     stdout = StringIO()
@@ -165,6 +171,19 @@ def test_install_generates_icons_css_from_svgs(static_dir_with_svg, settings):
     css = (static_dir_with_svg / "iconx" / "icons.css").read_text()
     assert ".icon-search" in css
     assert "/static/icons/lucide/search.svg" in css
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("earlier_css", [None, ".icon-old {}"])
+def test_install_fails_when_no_icon_css_was_written(static_dir_with_svg, settings, earlier_css):
+    settings.STATICFILES_DIRS = [str(static_dir_with_svg)]
+    settings.ICONX = {"sets": ["brand/"]}
+    if earlier_css:
+        (static_dir_with_svg / "iconx").mkdir()
+        (static_dir_with_svg / "iconx" / "icons.css").write_text(earlier_css)
+
+    with pytest.raises(CommandError, match="found no icons"):
+        call_command("formwork", "install", stdout=StringIO(), stderr=StringIO())
 
 
 @pytest.mark.integration

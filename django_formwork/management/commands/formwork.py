@@ -37,6 +37,10 @@ def _resolve_static_dir() -> Path | None:
     return None
 
 
+def _modified(path: Path) -> int | None:
+    return path.stat().st_mtime_ns if path.exists() else None
+
+
 class Command(BaseCommand):
     help = "Set up django-formwork dependencies."
 
@@ -74,6 +78,8 @@ class Command(BaseCommand):
         css_dir = Path(output) if output else static_dir
         css_path = css_dir / "iconx" / "icons.css"
 
+        css_before = _modified(css_path)
+
         self.stdout.write(f"Installing Lucide {LUCIDE_VERSION} icons via django-iconx...")
         with contextlib.ExitStack() as stack:
             if not getattr(settings, "STATICFILES_DIRS", []):
@@ -94,5 +100,11 @@ class Command(BaseCommand):
                     f"Icon generation via django-iconx failed: {exc}. "
                     "Ensure django-iconx is installed and in INSTALLED_APPS.",
                 ) from exc
+        # iconx only warns when it finds no icons, and leaves a file from an earlier run as it was.
+        if _modified(css_path) == css_before:
+            raise CommandError(
+                f"django-iconx found no icons, so it did not write {css_path}. "
+                "If your settings define ICONX, its sets must include icons/.",
+            )
         self.stdout.write(self.style.SUCCESS(f"Icons CSS written to {css_path}"))
         self.stdout.write(self.style.SUCCESS("Formwork setup complete."))
