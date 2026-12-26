@@ -24,7 +24,7 @@
     <td>
       <input type="checkbox" class="checkbox checkbox-sm" name="{{ select }}" value="{{ form.instance.pk }}"
              form="changelist-actions" x-model="selected" @click="range($event)" @mousedown.shift.prevent data-index="{{ index }}"
-             aria-label="{{ _("Select row") }}">
+             id="{{ row_id }}-select" aria-label="{{ _("Select row") }}" aria-labelledby="{{ row_id }}-select {{ row_id }}-name">
     </td>
     {%- endif %}
     {% for bf in cells %}
@@ -32,7 +32,7 @@
        fields the value is set in from the cell's edge, as the header is, also in a row without a field. #}
     {% set editable = not bf.field.disabled %}
     {% set column = columns[loop.index0] %}
-    <td class="{{ "min-w-48" if column.wrap else "whitespace-nowrap" }}{{ " text-right" if column.numeric }}" data-field="{{ bf.name }}"{% if column.indent %} data-indent{% endif %}{% if editable %} data-editable data-formwork-field{% if form.is_bound and bf.name in form.changed_data %} data-formwork-changed{% if bf.initial_checked %} data-formwork-initial="{{ bf.initial_checked }}"{% endif %}{% endif %}{% if bf.errors %} data-invalid{% endif %}{% endif %}>
+    <td{% if column.names_row %} id="{{ row_id }}-name"{% endif %} class="{{ "min-w-48" if column.wrap else "whitespace-nowrap" }}{{ " text-right" if column.numeric }}" data-field="{{ bf.name }}"{% if column.indent %} data-indent{% endif %}{% if editable %} data-editable data-formwork-field{% if form.is_bound and bf.name in form.changed_data %} data-formwork-changed{% if bf.initial_checked %} data-formwork-initial="{{ bf.initial_checked }}"{% endif %}{% endif %}{% if bf.errors %} data-invalid{% endif %}{% endif %}>
       {% if loop.first %}{{ hidden }}{% endif %}
       {% if editable %}{% call(bf) bf.table_cell() %}
       {# The cell has no <label>, so the field's label names the widget. #}
@@ -63,7 +63,7 @@
       {#- The morph keeps a details' open state; the id holds the row's, so the state stays with its row. #}
       <div class="flex items-center justify-end">
         <details id="{{ details_id }}-toggle" class="[&[open]_[data-chevron]]:rotate-180" data-row-toggle>
-          <summary class="btn btn-ghost btn-xs btn-square list-none text-base-content/60 [&::-webkit-details-marker]:hidden" aria-controls="{{ details_id }}" title="{{ _("Details") }}" aria-label="{{ _("Details") }}">
+          <summary class="btn btn-ghost btn-xs btn-square list-none text-base-content/60 [&::-webkit-details-marker]:hidden" id="{{ row_id }}-details" aria-controls="{{ details_id }}" title="{{ _("Details") }}" aria-label="{{ _("Details") }}" aria-labelledby="{{ row_id }}-details {{ row_id }}-name">
             <i data-chevron class="icon icon-chevron-down size-4 transition-transform motion-reduce:transition-none" aria-hidden="true"></i>
           </summary>
         </details>

@@ -663,6 +663,10 @@ class ChangeList:
                 if direction and len(sorted_columns) > 1:
                     column["priority"] = list(sorted_columns).index(index) + 1
             columns.append(column)
+        # The cell that names the row for a screen reader: the first link, else the first column.
+        named = next((column for column in columns if column["linked"]), columns[0] if columns else None)
+        for column in columns:
+            column["names_row"] = column is named
         return columns
 
     @cached_property

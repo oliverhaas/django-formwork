@@ -92,6 +92,57 @@ def test_a_sorted_list_starts_with_nothing_selected(admin_page, live_server, kit
     assert admin_page.errors == []
 
 
+def test_a_search_says_what_the_list_shows_in_the_same_live_region(admin_page, live_server, kitchen):
+    for name in ("Kettle", "Toaster"):
+        Item.objects.create(name=name, category=kitchen)
+    admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
+    status = admin_page.locator("#changelist-status")
+    expect(status).to_have_text("2 results")
+    region = status.element_handle()
+
+    admin_page.locator("[data-search] input:not([type=hidden])").fill("kettle")
+    expect(status).to_have_text("1 result")
+    admin_page.locator("[data-search] input:not([type=hidden])").fill("nothing")
+    expect(status).to_have_text("No items found")
+
+    assert region.evaluate("region => region.isConnected")
+    expect(admin_page.locator("#changelist tbody input[type=checkbox]")).to_have_count(0)
+    assert admin_page.errors == []
+
+
+@pytest.mark.parametrize("name", ["Account", "Export", "More filters", "Actions"])
+def test_a_menu_button_says_whether_its_menu_is_open(admin_page, live_server, kitchen, name):
+    Item.objects.create(name="Kettle", category=kitchen)
+    admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
+    admin_page.locator("#changelist tbody input[type=checkbox]").first.click()
+    button = admin_page.get_by_role("button", name=name, exact=True)
+    expect(button).to_have_attribute("aria-expanded", "false")
+
+    button.click()
+    expect(button).to_have_attribute("aria-expanded", "true")
+    admin_page.keyboard.press("Tab")
+    expect(button).to_have_attribute("aria-expanded", "true")
+
+    admin_page.locator("h1").click()
+    expect(button).to_have_attribute("aria-expanded", "false")
+    assert admin_page.errors == []
+
+
+def test_a_menu_that_stays_open_through_a_filter_change_still_says_so(admin_page, live_server, kitchen, monkeypatch):
+    monkeypatch.setattr(site.get_model_admin(Item), "show_facets", ShowFacets.ALLOW)
+    Item.objects.create(name="Kettle", category=kitchen)
+    admin_page.goto(f"{live_server.url}/admin/admin_app/item/")
+    button = admin_page.get_by_role("button", name="More filters")
+    button.click()
+
+    admin_page.get_by_label("Show counts").check()
+
+    expect(admin_page).to_have_url(re.compile("_facets=True"))
+    expect(admin_page.get_by_label("Show counts")).to_be_visible()
+    expect(button).to_have_attribute("aria-expanded", "true")
+    assert admin_page.errors == []
+
+
 def test_a_page_size_picked_under_the_list_stays_through_a_search(admin_page, live_server, kitchen, monkeypatch):
     item_admin = site.get_model_admin(Item)
     monkeypatch.setattr(item_admin, "list_per_page", 1)

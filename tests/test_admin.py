@@ -2401,6 +2401,42 @@ def test_list_editable_post_cannot_add_a_row(staff_client, catalog, monkeypatch)
     assert list(Category.objects.values_list("name", flat=True)) == ["Kitchen", "Office"]
 
 
+@pytest.mark.parametrize(("links", "named"), [(["name"], "name"), (None, "category")])
+def test_list_row_controls_are_named_after_the_row(admin_client, catalog, monkeypatch, links, named):
+    monkeypatch.setattr(ItemAdmin, "list_display", ["category", "name"])
+    monkeypatch.setattr(ItemAdmin, "list_display_links", links)
+    monkeypatch.setattr(ItemAdmin, "list_editable", [])
+    monkeypatch.setattr(ItemAdmin, "row_details", lambda self, request, obj: "Details")
+    soup = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser")
+
+    for row in soup.select("#changelist-table > tbody > tr[data-pk]:not([data-row-details])"):
+        for control, text in (("td > input[type=checkbox]", "Select row"), ("summary", "Details")):
+            element = row.select_one(control)
+            itself, name = (row.find(id=id_) for id_ in element["aria-labelledby"].split())
+            assert (itself, element["aria-label"]) == (element, text)
+            assert name["data-field"] == named
+
+
+@pytest.mark.parametrize(
+    ("query", "status"),
+    [
+        ("", "1–2 of 3"),
+        ("?p=2", "3–3 of 3"),
+        ("?q=alpha", "1 result"),
+        ("?q=nothing", "No items found"),
+    ],
+)
+def test_list_says_what_it_shows_to_a_screen_reader(admin_client, catalog, monkeypatch, query, status):
+    monkeypatch.setattr(ItemAdmin, "list_per_page", 2)
+    Item.objects.create(name="Gamma desk", category=catalog.office)
+
+    soup = BeautifulSoup(admin_client.get(url(Item, "changelist") + query).content, "html.parser")
+
+    region = soup.find(id="changelist-status")
+    assert region["role"] == "status"
+    assert region.get_text() == status
+
+
 @pytest.mark.parametrize("posted", [False, True])
 def test_list_editable_cell_is_the_field_cell_of_a_formset_row(admin_client, catalog, monkeypatch, posted):
     """The list writes out the field cells of ``formwork/tables/row.html``, with their marks and errors."""
