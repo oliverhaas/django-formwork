@@ -511,7 +511,8 @@ class EventForm(FormworkModelForm):
 `source` is the name of an attribute or a method of the instance, or a function of the
 instance. It defaults to the field's name. A field with choices shows its label, from
 `get_<name>_display()`, and a relation shows its related rows. An unsaved instance
-shows no related rows. A form without an instance shows the field's `initial` value.
+shows no related rows and no annotation. A form without an instance shows the field's
+`initial` value.
 
 The field reads its value when the page renders it, not when the form validates. An
 annotation that the view adds to the instance after the post therefore shows. A post

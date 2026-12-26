@@ -76,7 +76,7 @@ class _RangeField(forms.MultiValueField):
             return
         if start > end:
             raise forms.ValidationError(self.error_messages["start_after_end"], code="start_after_end")
-        if self.max_span is not None and end > start + self.max_span:
+        if self.max_span is not None and end - start > self.max_span:
             raise forms.ValidationError(self.error_messages["max_span"], code="max_span")
 
 
@@ -178,8 +178,12 @@ def _instance_value(instance: models.Model, source: str | Callable[[Any], Any]) 
         return []
     try:
         value = getattr(instance, source)
-    except ObjectDoesNotExist:
-        return None
+    except (ObjectDoesNotExist, AttributeError) as e:
+        # Only a stored row has an annotation of its queryset.
+        annotation = instance._state.adding and not hasattr(type(instance), source)  # noqa: SLF001
+        if annotation or isinstance(e, ObjectDoesNotExist):
+            return None
+        raise
     if isinstance(value, models.Manager):
         return list(value.all())
     return value() if callable(value) else value

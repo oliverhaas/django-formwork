@@ -56,12 +56,14 @@ def test_date_input_is_native_with_an_iso_value():
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("end", ["2026-03-10", "2026-04-01"])
-def test_both_dates_clean_into_one_named_value(end):
+@pytest.mark.parametrize(
+    ("start", "end"), [("2026-03-01", "2026-03-10"), ("2026-03-01", "2026-04-01"), ("9999-12-30", "9999-12-31")]
+)
+def test_both_dates_clean_into_one_named_value(start, end):
     """A valid pair cleans to one ``DateRange``, up to ``max_span`` apart."""
-    form = _bound("2026-03-01", end)
+    form = _bound(start, end)
     assert form.is_valid()
-    assert form.cleaned_data["period"] == DateRange(dt.date(2026, 3, 1), dt.date.fromisoformat(end))
+    assert form.cleaned_data["period"] == DateRange(dt.date.fromisoformat(start), dt.date.fromisoformat(end))
 
 
 @pytest.mark.unit

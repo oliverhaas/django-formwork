@@ -112,8 +112,9 @@ def test_display_field_shows_a_value_of_the_instance(item, name, field, items):
 
 
 @pytest.mark.django_db
-def test_display_field_shows_no_related_rows_on_an_unsaved_instance():
-    assert shown_items(item_form("tags", DisplayField())(), "tags") == []
+@pytest.mark.parametrize("name", ["tags", "tag_count"])
+def test_display_field_shows_no_related_rows_and_no_annotation_on_an_unsaved_instance(name):
+    assert "".join(shown_items(item_form(name, DisplayField())(), name)) == ""
 
 
 @pytest.mark.unit
