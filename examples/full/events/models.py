@@ -8,6 +8,8 @@ from decimal import Decimal
 from crm.models import Contact
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
+from django.utils.formats import date_format
 from taskmanager.models import Member, Profile
 
 
@@ -57,7 +59,9 @@ class Event(models.Model):
 
     def clean(self):
         if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
-            raise ValidationError({"ends_at": "The event has to end after it starts."})
+            # On the start: the editable list has no column for the end, and an error on a field it lacks would raise.
+            ends_at = date_format(timezone.localtime(self.ends_at), "DATETIME_FORMAT")
+            raise ValidationError({"starts_at": f"The event has to start before it ends ({ends_at})."})
 
 
 class Registration(models.Model):
