@@ -5,6 +5,7 @@ import datetime as dt
 import pytest
 from admin_app.models import Category, Item, Tag
 from django import forms
+from django.http import QueryDict
 from django.utils.datastructures import MultiValueDict
 from django.utils.html import format_html
 from django.views import View
@@ -680,20 +681,21 @@ def _change(page, selector, value):
     page.wait_for_function(f"document._formworkRequests > {requests}")
 
 
-def test_changes_made_while_a_row_saves_are_saved_after_it_in_order(rows_page, items):
+@pytest.mark.parametrize("last", ["Kettle two", "Kettle"])
+def test_changes_made_while_a_row_saves_are_saved_after_it_in_order(rows_page, items, last):
     rows_page.open(names, save_view=NameSave)
     rows_page.hold_saves()
     page = rows_page.page
 
     _change(page, "#id_form-0-name", "Kettle one")
     _change(page, "#id_form-0-slug", "steel")
-    _change(page, "#id_form-0-name", "Kettle two")
-    with page.expect_response(lambda response: "Kettle+two" in (response.request.post_data or "")):
+    _change(page, "#id_form-0-name", last)
+    with page.expect_response(lambda response: QueryDict(response.request.post_data).get("form-0-name") == last):
         rows_page.release_saves()
 
-    expect(page.locator("#id_form-0-name")).to_have_attribute("value", "Kettle two")
+    expect(page.locator("#id_form-0-name")).to_have_attribute("value", last)
     kettle = Item.objects.order_by("pk").first()
-    assert (kettle.name, kettle.slug) == ("Kettle two", "steel")
+    assert (kettle.name, kettle.slug) == (last, "steel")
     assert rows_page.errors == []
 
 

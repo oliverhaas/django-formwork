@@ -668,29 +668,32 @@ def quantity(page, name):
 def test_an_edit_made_while_the_list_saves_stays_marked_and_goes_out_with_the_next_save(
     admin_page, live_server, kitchen
 ):
-    for name in ("Kettle", "Toaster"):
+    for name in ("Kettle", "Lamp", "Toaster"):
         Item.objects.create(name=name, category=kitchen, quantity=3)
     url = f"{live_server.url}/admin/admin_app/item/"
     admin_page.goto(url)
     save = admin_page.get_by_role("button", name="Save", exact=True)
     quantity(admin_page, "Kettle").fill("5")
+    quantity(admin_page, "Lamp").fill("5")
     routes = hold(admin_page, url)
     with admin_page.expect_request(url):
         save.click()
 
+    quantity(admin_page, "Lamp").fill("3")
     quantity(admin_page, "Toaster").fill("7")
     quantity(admin_page, "Toaster").blur()
     for route in routes:
         route.continue_()
     admin_page.unroute(url)
 
-    expect(admin_page.get_by_role("status").filter(has_text="was changed successfully")).to_be_visible()
-    expect(admin_page.locator("[data-change-count]")).to_have_text("1")
+    expect(admin_page.get_by_role("status").filter(has_text="2 items were changed successfully")).to_be_visible()
+    expect(admin_page.locator("[data-change-count]")).to_have_text("2")
+    expect(quantity(admin_page, "Lamp")).to_have_value("3")
     expect(quantity(admin_page, "Toaster")).to_have_value("7")
     with admin_page.expect_response(url):
         save.click()
     expect(admin_page.locator("[data-change-count]")).to_have_text("0")
-    assert dict(Item.objects.values_list("name", "quantity")) == {"Kettle": 5, "Toaster": 7}
+    assert dict(Item.objects.values_list("name", "quantity")) == {"Kettle": 5, "Lamp": 3, "Toaster": 7}
     assert admin_page.errors == []
 
 
