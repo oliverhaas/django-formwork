@@ -151,6 +151,10 @@ A query shorter than 3 characters has too few trigrams to rank by, so it ranks
 exact matches first, then prefix matches, then the other rows that contain the
 query.
 
+A search field over a to-many relation, such as `cities__name`, lists each row
+once and ranks it by its best related row. This runs one subquery per rank and
+row, so it is slower on many matches.
+
 A GIN trigram index on `UPPER(field::text)` per search field serves every
 lookup of the ranked search and of plain `__icontains`:
 

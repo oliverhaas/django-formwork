@@ -867,3 +867,69 @@ def test_option_counts_show_only_while_the_list_fits_one_page(users: int, shown:
     soup = BeautifulSoup(str(form["user"]), "html.parser")
 
     assert ("7" in soup.select_one(f'[role=option] > [data-value="{last.pk}"]').get_text(" ").split()) is shown
+
+
+def _regions(request: HttpRequest) -> QuerySet[Region]:
+    return Region.objects.all()
+
+
+def _region_form(*, ranked: bool) -> type[FormworkForm]:
+    class _RegionForm(FormworkForm):
+        region = forms.ModelChoiceField(
+            queryset=Region.objects.all(),
+            widget=Select(
+                search_fields=["name", "cities__name"],
+                search_queryset=_regions,
+                search_decorator=None,
+                search_ranked=ranked,
+            ),
+        )
+
+    return _RegionForm
+
+
+_RANKED = pytest.param(
+    True, marks=pytest.mark.skipif(connection.vendor != "postgresql", reason="the ranked search needs PostgreSQL")
+)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("ranked", [False, _RANKED])
+@pytest.mark.parametrize("query", ["Ba", "Bad"])
+def test_a_row_with_several_matching_related_rows_shows_once(ranked: bool, query: str) -> None:  # noqa: FBT001
+    for region, cities in {"North": ["Baden", "Bad Aibling"], "South": ["Forbach", "Bad"], "West": ["Kiel"]}.items():
+        created = Region.objects.create(name=region)
+        City.objects.bulk_create(City(name=name, region=created) for name in cities)
+    url = search_url(_key(_region_form(ranked=ranked), "region"), {}, widget="select")
+
+    response = Client().get(f"{url}&q={query}")
+
+    assert _rows(response, "button[data-label]") == [
+        str(Region.objects.get(name=name).pk)
+        for name in (["South", "North"] if ranked and query == "Bad" else ["North", "South"])
+    ]
+
+
+def _users_by_email(request: HttpRequest) -> QuerySet[User]:
+    return User.objects.order_by("email")
+
+
+class _TiedUserForm(FormworkForm):
+    user = forms.ModelChoiceField(
+        queryset=User.objects.all(),
+        widget=Select(search_fields=["username"], search_queryset=_users_by_email, search_decorator=None),
+    )
+
+
+@pytest.mark.django_db
+def test_pages_of_rows_with_equal_order_keys_show_each_row_once() -> None:
+    """PostgreSQL returns ties in any order, and in another one after a write."""
+    users = User.objects.bulk_create(User(username=f"user{number}", email="team@example.com") for number in range(70))
+    url = search_url(_key(_TiedUserForm, "user"), {}, widget="select")
+
+    shown: list[str] = []
+    for offset in range(0, len(users), SEARCH_PAGE_SIZE):
+        shown += _rows(Client().get(f"{url}&offset={offset}"), "button[data-label]")
+        User.objects.filter(pk__in=shown[:3]).update(is_staff=True)
+
+    assert shown == [str(user.pk) for user in users]

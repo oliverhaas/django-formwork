@@ -15,7 +15,8 @@ from urllib.parse import urlencode
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connection
-from django.db.models import Case, Func, Q, TextField, Value, When
+from django.db.models import Case, Exists, Func, OuterRef, Q, Subquery, TextField, Value, When
+from django.db.models.expressions import OrderBy
 from django.db.models.functions import Cast, Upper
 from django.urls import reverse
 
@@ -31,6 +32,8 @@ __all__ = [
     "check_search_params",
     "declared_params",
     "get_field",
+    "in_total_order",
+    "matching",
     "ranked_search",
     "register_form_searches",
     "search_url",
@@ -108,6 +111,34 @@ def _any_field(fields: Sequence[str], lookup: str, query: str) -> Q:
     return Q.create([(f"{name}__{lookup}", query) for name in fields], connector=Q.OR)
 
 
+def _spawns_duplicates(queryset: QuerySet[Any], fields: Sequence[str]) -> bool:
+    """True when one of ``fields`` goes over a to-many relation, whose join repeats a row."""
+    # Deferred: the package django.contrib.admin loads its views.
+    from django.contrib.admin.utils import lookup_spawns_duplicates
+
+    return any(lookup_spawns_duplicates(queryset.model._meta, name) for name in fields)  # noqa: SLF001
+
+
+def matching(queryset: QuerySet[Any], condition: Q, fields: Sequence[str]) -> QuerySet[Any]:
+    """The rows of ``queryset`` that meet a ``condition`` on ``fields``, each once."""
+    matches = queryset.filter(condition)
+    if not _spawns_duplicates(queryset, fields):
+        return matches
+    return queryset.filter(Exists(matches.filter(pk=OuterRef("pk"))))
+
+
+def _ordering(queryset: QuerySet[Any]) -> Sequence[Any]:
+    query = queryset.query
+    return query.order_by or (query.get_meta().ordering if query.default_ordering else None) or ()
+
+
+def in_total_order(queryset: QuerySet[Any]) -> QuerySet[Any]:
+    """``queryset`` with ties broken by the pk: PostgreSQL returns them in any order, so pages overlap."""
+    if queryset.query.extra_order_by:
+        return queryset
+    return queryset.order_by(*_ordering(queryset), "pk")
+
+
 def ranked_search(queryset: QuerySet[Any], fields: Sequence[str], query: str) -> QuerySet[Any]:
     """The rows with ``query`` in one of ``fields``, best match first; typos match too.
 
@@ -119,14 +150,13 @@ def ranked_search(queryset: QuerySet[Any], fields: Sequence[str], query: str) ->
     from django.contrib.postgres.search import TrigramSimilarity, TrigramStrictWordSimilarity
 
     contains = _any_field(fields, "icontains", query)
-    order = queryset.query.order_by or queryset.model._meta.ordering  # noqa: SLF001
     if len(query) < _TRIGRAM_MIN_QUERY_LENGTH:
         rank = Case(
             When(_any_field(fields, "iexact", query), then=Value(0)),
             When(_any_field(fields, "istartswith", query), then=Value(1)),
             default=Value(2),
         )
-        return queryset.filter(contains).order_by(rank, *order)
+        return _best_first(queryset, contains, fields, [rank.asc()])
     # The shape __icontains compiles to, so the trigram index serves both.
     uppers = [Upper(Cast(name, output_field=TextField())) for name in fields]
     similar = Q.create([Q(TrigramWordSimilar(upper, query)) for upper in uppers], connector=Q.OR)
@@ -135,7 +165,22 @@ def ranked_search(queryset: QuerySet[Any], fields: Sequence[str], query: str) ->
     typo = Case(When(contains, then=Value(0)), default=Value(1))
     word_score = Func(*(TrigramStrictWordSimilarity(query, upper) for upper in uppers), function="GREATEST")
     score = Func(*(TrigramSimilarity(upper, query) for upper in uppers), function="GREATEST")
-    return queryset.filter(contains | similar).order_by(typo, word_score.desc(), score.desc(), *order)
+    return _best_first(queryset, contains | similar, fields, [typo.asc(), word_score.desc(), score.desc()])
+
+
+def _best_first(queryset: QuerySet[Any], condition: Q, fields: Sequence[str], ranks: list[OrderBy]) -> QuerySet[Any]:
+    rows = matching(queryset, condition, fields)
+    if _spawns_duplicates(queryset, fields):
+        # A row ranks by the best of its related rows.
+        related = queryset.filter(condition, pk=OuterRef("pk"))
+        ranks = [
+            OrderBy(
+                Subquery(related.order_by(rank).values(_rank=rank.expression)[:1]),
+                descending=rank.descending,
+            )
+            for rank in ranks
+        ]
+    return rows.order_by(*ranks, *_ordering(queryset))
 
 
 def register_form_searches(form_cls: type) -> None:
