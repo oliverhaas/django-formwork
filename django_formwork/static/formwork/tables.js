@@ -13,6 +13,9 @@
  * Load it with {% formwork_js %}, or with {{ formset.media }} after {% formwork_core_js %}.
  */
 
+// A row save after the session ended goes to the login page.
+import "./widgets/_login.js";
+
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const TEXT_ATTRIBUTES = new Set([

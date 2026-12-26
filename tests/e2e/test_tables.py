@@ -989,6 +989,19 @@ def test_a_row_save_after_the_session_ended_goes_to_the_login_page_and_from_ther
     rows_page.page.wait_for_url(_LOGIN)
 
 
+def test_a_page_with_only_the_formsets_media_goes_to_the_login_page_too(rows_page, items):
+    media = 'import "./formwork-core.js"; import "./tables.js";'
+    rows_page.page.route(
+        re.compile(r"/formwork\.js"), lambda route: route.fulfill(content_type="text/javascript", body=media)
+    )
+    rows_page.open(names, save_view=NameSave)
+    _end_session(rows_page, "/rows/save/")
+
+    _change(rows_page.page, "#id_form-0-name", "Kettle one")
+
+    rows_page.page.wait_for_url(_LOGIN)
+
+
 def test_a_stub_goes_to_the_login_page_after_the_session_ended_only_when_it_is_pressed(rows_page, items):
     rows_page.open(rows, RowCell)
     _end_session(rows_page, "/rows/cell/")
