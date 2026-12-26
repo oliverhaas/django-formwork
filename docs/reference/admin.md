@@ -67,8 +67,9 @@ Run `manage.py migrate` after you add the app.
 
 `manage.py check` reports a missing app or middleware, and checks every registered
 `ModelAdmin` for the mistakes Django's admin checks catch, under the same numbers:
-`formwork_admin.E108` for an unknown `list_display` entry, `formwork_admin.E116` for a
-broken `list_filter` entry, and so on.
+`formwork_admin.E108` for an unknown `list_display` entry, `formwork_admin.E035` for one in
+`readonly_fields`, and so on. Mistakes in `list_filter` all have the number
+`formwork_admin.E116`.
 
 ### 3. URLs
 

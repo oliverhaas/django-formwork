@@ -4559,7 +4559,22 @@ def test_check_reports_two_sites_with_the_same_name(monkeypatch):
 @pytest.mark.parametrize(
     ("options", "error_id"),
     [
+        ({"raw_id_fields": ["nope"]}, "formwork_admin.E002"),
+        ({"fields": ["name", ["name", "category"]]}, "formwork_admin.E006"),
+        ({"ordering": ["nope"]}, "formwork_admin.E033"),
+        ({"readonly_fields": ["nope"]}, "formwork_admin.E035"),
+        ({"readonly_fields": ["category__nope"]}, "formwork_admin.E035"),
+        ({"inlines": [type("NoModelInline", (admin.TabularInline,), {})]}, "formwork_admin.E105"),
+        (
+            {"inlines": [type("FkInline", (admin.TabularInline,), {"model": Part, "fk_name": "nope"})]},
+            "formwork_admin.E202",
+        ),
+        ({"inlines": [type("GenericInline", (GenericStackedInline,), {"model": Part})]}, "formwork_admin.E301"),
         ({"list_display": ["nope"]}, "formwork_admin.E108"),
+        ({"list_display_links": "name"}, "formwork_admin.E110"),
+        ({"list_display_links": ["nope"]}, "formwork_admin.E111"),
+        ({"list_filter": "name"}, "formwork_admin.E112"),
+        ({"date_hierarchy": "name"}, "formwork_admin.E128"),
         ({"list_display": ["name"], "list_editable": ["quantity"]}, "formwork_admin.E122"),
         ({"list_display": ["name", "quantity"], "list_editable": ["name"]}, "formwork_admin.E124"),
         ({"autocomplete_fields": ["nope"]}, "formwork_admin.E037"),
@@ -4580,6 +4595,13 @@ def test_checks_report_misconfigured_options(options, error_id):
     model_admin = type("BrokenAdmin", (admin.ModelAdmin,), options)(Item, site)
 
     assert [error.id for error in check_model_admin(model_admin)] == [error_id]
+
+
+def test_checks_allow_a_path_as_a_read_only_field_and_a_list_as_a_row_of_fields():
+    options = {"readonly_fields": ["category__name"], "fields": ["name", ["category", "category__name"]]}
+    model_admin = type("RowAdmin", (admin.ModelAdmin,), options)(Item, site)
+
+    assert check_model_admin(model_admin) == []
 
 
 class _RowForm(FormworkModelForm):
