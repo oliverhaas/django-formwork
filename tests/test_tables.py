@@ -1275,6 +1275,31 @@ def _submit(page, changes, *, leave_out=True, cell_url=""):
     return type(page)(data, queryset=page.queryset.all())
 
 
+@pytest.mark.parametrize(
+    ("posted_id", "message"),
+    [
+        (None, "(Hidden field id) This field is required."),
+        (str(2**31 - 1), "This row is no longer in the list. Someone may have deleted it."),
+        (str(2**70), "This row is no longer in the list. Someone may have deleted it."),
+        ("abc", "This row is no longer in the list. Someone may have deleted it."),
+    ],
+    ids=["missing", "deleted", "too-large", "no-key"],
+)
+def test_an_edited_row_without_a_stored_row_gets_the_error_of_django_and_shows_it(stock, posted_id, message):
+    data = {"form-TOTAL_FORMS": 2, "form-INITIAL_FORMS": 2, "form-1-name": "Torch", "form-1-price": "5"}
+    if posted_id is not None:
+        data["form-1-id"] = posted_id
+    formset = StockFormSet(data)
+    django = modelformset_factory(Item, form=StockRowForm, extra=0)(data)
+
+    assert not formset.is_valid()
+
+    assert formset.errors[1] == django.errors[1]
+    rows = BeautifulSoup(formset.as_rows(), "html.parser").select("tbody")
+    assert message in rows[1].get_text()
+    assert "text-error" not in str(rows[0])
+
+
 def _edit(form, stored, changes, *, leave_out=True):
     """The bound formset of the post for a table with the row ``stored`` alone."""
     formset_class = formwork_modelformset_factory(type(stored), form=form, extra=0)

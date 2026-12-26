@@ -2338,6 +2338,18 @@ def test_a_failed_save_shows_the_rows_of_the_inline_page_that_the_post_leaves_ou
     assert shown_pks(response) == [part.pk for part in paged_parts[2:4]]
 
 
+def test_a_posted_key_too_large_for_its_column_names_no_row(admin_client, catalog):
+    row = {f"{{}}-0-{name}": value for name, value in {"id": 2**70, "name": "Hinge", "quantity": "2"}.items()}
+    lists = {key.format("form"): value for key, value in row.items()} | management("form", 1, 1) | {"_save": "1"}
+    parts = {key.format("parts"): value for key, value in row.items()} | management("parts", 1, 1)
+
+    saved = admin_client.post(url(Item, "changelist"), lists, follow=True)
+    changed = admin_client.post(url(Item, "change", catalog.alpha.pk), item_data(catalog.kitchen, **parts))
+
+    assert "1 item was not saved: it is no longer in this list." in saved.text
+    assert "This row is no longer in the list." in changed.text
+
+
 class CountingInlineFormSet(FormworkBaseInlineFormSet):
     def clean(self):
         super().clean()

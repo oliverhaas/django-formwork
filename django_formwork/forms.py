@@ -878,6 +878,7 @@ class RowRenderMixin:
         add_prefix: Any
         render: Any
         hidden_fields: Any
+        non_field_errors: Any
         visible_fields: Any
         __getitem__: Any
 
@@ -955,6 +956,21 @@ class RowRenderMixin:
             parts.append(format_html('<input type="hidden" name="{}" value="{}">', self.add_prefix(pk_name), pk))
         parts.extend(str(bf) for bf in self.hidden_fields() if bf.name != pk_name)
         return mark_safe("".join(parts))  # noqa: S308 (parts are escaped / widget-safe)
+
+    @property
+    def row_errors(self) -> list[str]:
+        """The errors that no cell shows: those of the whole row and of its hidden fields."""
+        errors = [*self.non_field_errors()]
+        instance = getattr(self, "instance", None)
+        for bf in self.hidden_fields():
+            for error in bf.errors.as_data():
+                if error.code == "invalid_choice" and instance is not None and bf.name == instance._meta.pk.name:  # noqa: SLF001
+                    errors.append(_("This row is no longer in the list. Someone may have deleted it."))
+                else:
+                    # Django's own text, from its catalog.
+                    message = _("(Hidden field %(name)s) %(error)s")
+                    errors += [message % {"name": bf.name, "error": text} for text in error]
+        return errors
 
     @property
     def row_id(self) -> str:

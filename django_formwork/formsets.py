@@ -45,6 +45,7 @@ different day than stock and its duplicate missed.
 from __future__ import annotations
 
 import copy
+import re
 from collections import defaultdict
 from contextlib import contextmanager, nullcontext, suppress
 from functools import cached_property, partial
@@ -657,6 +658,16 @@ def initial_many_to_many(form_class: type[Any]) -> list[str]:
     ]
 
 
+def fits_column(field: Any, value: Any, using: str) -> bool:  # noqa: ANN401
+    """Whether ``__in`` can look up ``value``. It fails on an integer out of range, which other lookups never send."""
+    while field.is_relation:
+        field = field.target_field
+    if not isinstance(value, int) or not isinstance(field, IntegerField):
+        return True
+    low, high = connections[using].ops.integer_field_range(field.get_internal_type())
+    return (low is None or value >= low) and (high is None or value <= high)
+
+
 class _RowField(ModelChoiceField):
     """The hidden primary key of a formset's row, found among the rows the formset loads for all its forms."""
 
@@ -694,21 +705,12 @@ class _PostedChoices:
     def rows(self) -> dict[str, Model]:
         opts = self.queryset.model._meta  # noqa: SLF001
         key = opts.pk if self.key == "pk" else opts.get_field(self.key)
-        low, high = (
-            connections[self.queryset.db].ops.integer_field_range(key.get_internal_type())
-            if isinstance(key, IntegerField)
-            else (None, None)
-        )
         # Values that Django's own lookup never sends to the database keep that lookup.
-        # ``__in`` would send an out-of-range integer, and PostgreSQL rejects a null character.
+        # PostgreSQL rejects a null character.
         values = self.looked_up
         for value in self.values():
             with suppress(ValueError, TypeError, ValidationError):
-                prepared = key.get_prep_value(value)
-                out_of_range = isinstance(prepared, int) and (
-                    (low is not None and prepared < low) or (high is not None and prepared > high)
-                )
-                if not out_of_range and "\x00" not in value:
+                if "\x00" not in value and fits_column(key, key.get_prep_value(value), self.queryset.db):
                     values.add(value)
         if not values:
             return {}
@@ -930,6 +932,7 @@ class _LoadedAtOnceMixin:
         """The saved rows a post leaves out, by index, each with a stored row no index posts, in the queryset's order.
 
         ``None`` after the queryset runs out of rows. An ordered formset posts every row: ``ordered_forms`` reads each.
+        A row that posts other fields without its key comes from a template that misses it, and gets Django's error.
         """
         if not self.is_bound or self.can_order:
             return {}
@@ -946,7 +949,9 @@ class _LoadedAtOnceMixin:
         if not left_out:
             return {}
         rows = (row for row in self.get_queryset() if row.pk not in posted)
-        return {i: next(rows, None) for i in left_out}
+        untouched = {i: next(rows, None) for i in left_out}
+        prefixes = {key[: dash.start()] for key in (*self.data, *self.files) for dash in re.finditer("-", key)}
+        return {i: row for i, row in untouched.items() if self.add_prefix(i) not in prefixes}
 
     def add_fields(self, form: Any, index: int | None) -> None:  # noqa: ANN401
         name = self.model._meta.pk.name  # noqa: SLF001
@@ -1005,7 +1010,7 @@ class _LoadedAtOnceMixin:
             for i in range(self.total_form_count()):
                 with suppress(TypeError, ValidationError):
                     keys.add(to_python(self.data.get(f"{self.add_prefix(i)}-{self._pk_field.name}")))
-            keys.discard(None)
+            keys = {key for key in keys if key is not None and fits_column(self._pk_field, key, queryset.db)}
             self._posted_rows[queryset.db] = queryset.in_bulk(keys)
         return self._posted_rows[queryset.db]
 

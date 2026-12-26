@@ -91,6 +91,7 @@ from django_formwork.forms import FormworkModelForm
 from django_formwork.formsets import (
     FormworkBaseInlineFormSet,
     FormworkBaseModelFormSet,
+    fits_column,
     formwork_inlineformset_factory,
     formwork_modelformset_factory,
 )
@@ -1952,7 +1953,7 @@ class ModelAdmin(BaseModelAdmin):
                 # A value that is no primary key names no row.
                 with suppress(ValidationError):
                     pks.append(pk.to_python(value))
-        return pks
+        return [value for value in pks if fits_column(pk, value, self.model._default_manager.db)]
 
     def add_view(
         self, request: HttpRequest, form_url: str = "", extra_context: dict[str, Any] | None = None
@@ -2595,11 +2596,14 @@ def _bound_pks(model: type[models.Model], prefix: str, data: Any, limit: int, sh
     pks, left_out = [], 0
     for index in range(min(initial, limit)):
         try:
-            pks.append(field.to_python(data[f"{prefix}-{index}-{name}"]))
+            pk = field.to_python(data[f"{prefix}-{index}-{name}"])
         except KeyError:
             left_out += 1
         except ValidationError:
             continue
+        else:
+            if fits_column(field, pk, model._default_manager.db):
+                pks.append(pk)
     return pks + [pk for pk in shown if pk not in pks][:left_out]
 
 
