@@ -358,11 +358,22 @@ class ChangeList:
         if self.filterset is not None:
             queryset = self.filterset.qs
             duplicates |= self.filterset.may_have_duplicates
-        if duplicates:
-            # A pk subquery keeps the rows unique without DISTINCT over every selected column.
-            queryset = self.root_queryset.filter(pk__in=queryset.values("pk"))
-        queryset = self.model_admin.get_changelist_queryset(self.request, queryset)
-        return queryset.order_by(*self.ordering)
+        # The search comes after the order, as in Django, so get_search_results() can rank its matches.
+        ordered = queryset.order_by(*self.ordering)
+        queryset, search_duplicates = self.search(ordered)
+        order, annotations = queryset.query.order_by, queryset.query.annotations
+        if duplicates or search_duplicates:
+            if order != ordered.query.order_by or annotations != ordered.query.annotations:
+                queryset = queryset.distinct()
+            else:
+                # A pk subquery keeps the rows unique without DISTINCT over every selected column.
+                queryset = self.root_queryset.filter(pk__in=queryset.order_by().values("pk"))
+        return self.model_admin.get_changelist_queryset(self.request, queryset).order_by(*order)
+
+    def search(self, queryset: models.QuerySet[Any]) -> tuple[models.QuerySet[Any], bool]:
+        if self.filterset is not None:
+            return self.filterset.search(queryset)
+        return self.model_admin.get_search_results(self.request, queryset, "")
 
     # Ordering
 

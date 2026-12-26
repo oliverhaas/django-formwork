@@ -35,7 +35,7 @@ from django.db import connection, models
 from django.db.models import FETCH_PEERS, Count
 from django.db.models.functions import Upper
 from django.db.models.signals import post_init
-from django.http import HttpResponse
+from django.http import HttpResponse, QueryDict
 from django.test.utils import CaptureQueriesContext
 from django.urls import path, reverse
 from django.utils import timezone, translation
@@ -743,6 +743,24 @@ def test_facet_counts_count_a_row_once_when_the_search_repeats_it(admin_client, 
     response = admin_client.get(url(Item, "changelist"), {"_facets": "True", "q": "sale"})
 
     assert option_texts(BeautifulSoup(response.content, "html.parser"), "status__exact")["archived"] == "Archived 1"
+
+
+@pytest.mark.parametrize("repeats", [False, True], ids=["unique", "repeats"])
+def test_search_ranks_and_annotates_its_rows(admin_request, catalog, monkeypatch, repeats):
+    catalog.beta.tags.add(catalog.sale)
+    catalog.beta.tags.add(Tag.objects.create(name="sale price"))
+
+    def get_search_results(self, request, queryset, term):
+        rank = models.Case(models.When(name__icontains=term, then=2), default=1)
+        found = queryset.annotate(rank=rank).order_by("-rank", "name")
+        return (found.filter(tags__name__startswith="sale") if repeats else found), repeats
+
+    monkeypatch.setattr(ItemAdmin, "get_search_results", get_search_results)
+    admin_request.GET = QueryDict("q=lamp&o=1")
+
+    rows = site.get_model_admin(Item).get_changelist_instance(admin_request).result_list
+
+    assert [(item.name, item.rank) for item in rows] == [("Beta lamp", 2), ("Alpha kettle", 1)]
 
 
 def test_sort_links_keep_the_counts_switched_on(admin_client, catalog):

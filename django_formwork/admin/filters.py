@@ -655,10 +655,12 @@ class AdminFilterSet(django_filters.FilterSet):
                         pairs.append((key, value))
         return pairs
 
-    def search(self, queryset: QuerySet[Any], name: str, value: str) -> QuerySet[Any]:
-        queryset, duplicates = self.model_admin.get_search_results(self.request, queryset, value)
-        self.may_have_duplicates |= duplicates
-        return queryset
+    def search(self, queryset: QuerySet[Any]) -> tuple[QuerySet[Any], bool]:
+        """The rows that match the search box, and whether some can repeat, from ``get_search_results()``."""
+        if SEARCH_VAR in self.form.errors:
+            return queryset.none(), False
+        term = self.form.cleaned_data.get(SEARCH_VAR, "")
+        return self.model_admin.get_search_results(self.request, queryset, term)
 
     @property
     def form(self) -> forms.Form:
@@ -672,10 +674,10 @@ class AdminFilterSet(django_filters.FilterSet):
         return self._form
 
     def filter_queryset(self, queryset: QuerySet[Any], *, exclude: str | None = None) -> QuerySet[Any]:
-        """The rows the search and the filters keep; ``exclude`` names one filter to skip."""
+        """The rows the filters keep; ``exclude`` names one filter to skip."""
         errors = self.form.errors
         for name, filter_ in self.filters.items():
-            if name == exclude:
+            if name in {SEARCH_VAR, exclude}:
                 continue
             if name in errors:
                 queryset = self.filter_rejected(queryset, name)
@@ -708,8 +710,8 @@ class AdminFilterSet(django_filters.FilterSet):
         if counter is None:
             return None
         duplicates, self.may_have_duplicates = self.may_have_duplicates, False
-        queryset = self.filter_queryset(self.queryset.all(), exclude=name)
-        if self.may_have_duplicates:
+        queryset, search_duplicates = self.search(self.filter_queryset(self.queryset.all(), exclude=name))
+        if self.may_have_duplicates or search_duplicates:
             queryset = self.queryset.filter(pk__in=queryset.values("pk"))
         self.may_have_duplicates = duplicates
         return counter(queryset)
@@ -824,7 +826,6 @@ def build_filterset(model_admin: Any, list_filter: Any, search_fields: Any) -> t
     declared: dict[str, Any] = {}
     if search_fields:
         search = django_filters.CharFilter(
-            method="search",
             label=_("Search"),
             widget=SearchInput(attrs={"placeholder": _("Search"), "aria-label": _("Search")}),
         )

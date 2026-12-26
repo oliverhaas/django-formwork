@@ -517,9 +517,10 @@ the add button shows only its plus icon. A window too narrow for two filters nex
 search box, such as a phone's, gives the filters a row of their own under it. A list
 without `list_filter` shows only its search box, Export and the add button.
 
-The search box filters the same way, through `get_search_results()`, so `^`, `=` and `@`
-prefixes in `search_fields` work as in Django. A filter on a many-to-many relation picks
-one row, as Django's related filter does.
+The search box filters through `get_search_results()`, so `^`, `=` and `@` prefixes in
+`search_fields` work as in Django. The method gets the rows in the order of the list, so
+an `order_by()` in it ranks the matches. A filter on a many-to-many relation picks one
+row, as Django's related filter does.
 
 The list updates as the user types or picks, and the URL keeps every filter, the
 search, the sort and the page. A list that the search or the filters leave empty says
