@@ -6,7 +6,7 @@ from typing import Any
 
 from django import forms
 
-from ._base import _FormworkTemplatesMixin, size_classes
+from ._base import _FormworkTemplatesMixin, _ModuleScript, size_classes
 
 
 class OTPInput(_FormworkTemplatesMixin, forms.TextInput):
@@ -16,6 +16,9 @@ class OTPInput(_FormworkTemplatesMixin, forms.TextInput):
     """
 
     template_name = "formwork/widgets/otp_input.html"
+
+    class Media:
+        js = (_ModuleScript("formwork/widgets/otp_input.js"),)
 
     def __init__(self, attrs: dict[str, Any] | None = None, *, length: int = 6) -> None:
         super().__init__(attrs)

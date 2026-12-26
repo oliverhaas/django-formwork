@@ -108,3 +108,27 @@ def test_otp_input_typing_fills_the_one_input(new_widgets_page):
     inp = new_widgets_page.locator("input[name='otp_code']")
     inp.press_sequentially("1234567")
     expect(inp).to_have_value("123456")
+
+
+@pytest.mark.e2e
+@pytest.mark.parametrize("copied", ["123 456", "123-456", "Your code: 123456."])
+def test_otp_input_takes_the_digits_of_a_pasted_code(new_widgets_page, copied):
+    from playwright.sync_api import expect
+
+    inp = new_widgets_page.locator("input[name='otp_code']")
+    inp.focus()
+    new_widgets_page.evaluate(
+        "document.addEventListener('input', (event) => { window.lastInput = event.target.name; })"
+    )
+
+    inp.evaluate(
+        """(el, text) => {
+            const clipboardData = new DataTransfer();
+            clipboardData.setData("text", text);
+            el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+        }""",
+        copied,
+    )
+
+    expect(inp).to_have_value("123456")
+    assert new_widgets_page.evaluate("window.lastInput") == "otp_code"
