@@ -1,4 +1,5 @@
 {% import "formwork_admin/macros.html" as m %}
+{% import "formwork/components.html" as ui %}
 {% if content_only %}
 {#- An htmx morph of the page content. #}
 {{ self.page() }}
@@ -113,6 +114,12 @@
 {#- A page that a link morphs in says its title here, as a page load would. #}
 <div id="formwork-admin-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 {% include "formwork_admin/skeletons.html" %}
+{#- admin.js shows it when the answer to a request is an error or missing. #}
+<template id="formwork-admin-request-error" data-refused="{{ _("The server refused the request (error 403). You may lack the permission, or you have signed in again since you opened this page.") }}"
+          data-failed="{{ _("The server could not answer the request (error %(status)s).", status="{status}") }}" data-missing="{{ _("The server did not answer. Check your connection and try again.") }}"
+          data-unsaved="{{ _("Your changes are still on this page, but they are not saved.") }}">
+  {{- ui.message_items([{"level": 40, "message": ""}]) -}}
+</template>
 {% endif %}
 {% endblock %}
 {{ m.related_dialog() }}

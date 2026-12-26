@@ -75,6 +75,13 @@
 </div>
 {% endmacro %}
 
+{#- The add page of a list's model, which returns to the same filters. In the lookup dialog it answers the relation
+    that opened the dialog, as a picked row does. #}
+{% macro add_url(cl, model_admin, preserved_filters) -%}
+{% set query = [preserved_filters, cl.popup_params|urlencode]|select|join("&") -%}
+{{ url(model_admin.url_name("add")) }}{{ "?" ~ query if query }}
+{%- endmacro %}
+
 {#- A page in the related-object dialog posts back that it is one, so the response closes the dialog. #}
 {% macro popup_inputs(is_popup, to_field) %}
 {% if is_popup %}<input type="hidden" name="_popup" value="1">{% endif %}

@@ -81,6 +81,7 @@
       {% block submit_buttons_bottom %}
       {#- While the form has changes, the bar stays at the bottom of the window, with a deeper shadow. #}
       <div class="bottom-3 z-10 mt-6 rounded-box border border-base-300 bg-base-100 px-4 py-3 inset-shadow-2xs inset-shadow-white/[calc(var(--depth)*5%)]" :class="dirty ? 'sticky shadow-lg' : 'shadow-sm'" data-save-bar>
+        <div id="changeform-messages" class="flex flex-col gap-1.5 pb-3 not-has-[.alert]:hidden"></div>
         {% include "formwork_admin/submit_line.html" %}
       </div>
       {% endblock %}

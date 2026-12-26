@@ -81,6 +81,21 @@ const popupFrame = () => {
 // the page's own question by then, so the browser's leave prompt stays quiet.
 let leaving = false;
 
+// Back and Forward change the address before the page asks whether it may go. The page's forms send their
+// requests to the address, so a page that stays takes its own one back.
+let pageAddress = location.href;
+document.addEventListener("htmx:after:history:update", () => {
+  pageAddress = location.href;
+});
+document.addEventListener("htmx:after:swap", (event) => {
+  // Not another swap, such as a widget that loads: it can end between Back and the question.
+  if (event.detail.ctx?.request.headers["HX-History-Restore-Request"]) pageAddress = location.href;
+});
+const keepPage = (event) => {
+  event.preventDefault();
+  if (location.href !== pageAddress) history.pushState({ htmx: true }, "", pageAddress);
+};
+
 // The files a page's head loads, each by its URL, or by its text for inline code.
 const headFiles = (head) =>
   new Set([...head.querySelectorAll("script, link[rel~=stylesheet], style")].map((el) => el.src || el.href || el.textContent));
@@ -222,6 +237,10 @@ document.addEventListener("alpine:init", () => {
         if (event.target.closest("[data-clear-filters], [data-clear-search]")) this.last = null;
       };
       document.addEventListener("click", this.cleared);
+      // A request that failed can go out again.
+      this.$root.addEventListener("htmx:finally:request", (event) => {
+        if (!(event.detail.ctx.response?.status < 400)) this.last = null;
+      });
     },
 
     destroy() {
@@ -283,6 +302,13 @@ document.addEventListener("alpine:init", () => {
         this.changes = event.detail.count;
       });
 
+      // The browser ticks the boxes again after Back, once this component has started without them.
+      this.restored = () => {
+        const boxes = this.$root.querySelectorAll("#changelist-table input[data-index]:checked");
+        this.selected = [...boxes].map((box) => box.value);
+      };
+      window.addEventListener("pageshow", this.restored);
+
       // Other results replace the changed cells, and so does another page: both ask first.
       // The save and the Discard button replace them on purpose.
       this.leave = (event) => {
@@ -293,13 +319,17 @@ document.addEventListener("alpine:init", () => {
         const form = this.$root.querySelector("#changelist-form");
         if (!this.changes || !form || !(ctx.target instanceof Element) || !ctx.target.contains(form)) return;
         if (ctx.sourceElement?.id === "changelist-form" || ctx.sourceElement?.closest?.("[data-discard]")) return;
-        if (!window.confirm(this.$root.dataset.discardQuestion)) event.preventDefault();
+        if (window.confirm(this.$root.dataset.discardQuestion)) return;
+        keepPage(event);
+        // The search and the filters go back to the ones of the rows on screen.
+        if (ctx.sourceElement?.id === "changelist-filters") ctx.sourceElement.reset();
       };
       window.addEventListener("beforeunload", this.leave);
       document.addEventListener("htmx:before:request", this.guard);
     },
 
     destroy() {
+      window.removeEventListener("pageshow", this.restored);
       window.removeEventListener("beforeunload", this.leave);
       document.removeEventListener("htmx:before:request", this.guard);
     },
@@ -365,6 +395,8 @@ document.addEventListener("alpine:init", () => {
     dirty: false,
     // The number of fields that differ from the saved object, on a change form.
     changes: 0,
+    // True from the submit on, as the save takes the changes along.
+    saving: false,
 
     init() {
       const form = this.$root;
@@ -400,21 +432,29 @@ document.addEventListener("alpine:init", () => {
         form.addEventListener("input", mark);
         form.addEventListener("change", mark);
       }
-      form.addEventListener("submit", () => {
-        this.dirty = false;
+      form.addEventListener("submit", (event) => {
+        // A second Enter or Ctrl+S would add the object twice. A browser without the Navigation API doesn't report
+        // its Stop button, so there the form could wait for a save that no longer runs.
+        if (window.navigation && form.querySelector("[data-save-bar] .join [aria-busy=true]")) event.preventDefault();
+        this.saving = true;
       });
+      this.stopped = () => {
+        this.saving = false;
+      };
+      window.addEventListener("pageshow", this.stopped);
+      window.navigation?.addEventListener("navigateerror", this.stopped);
       this.leave = (event) => {
-        if (this.dirty && !leaving) event.preventDefault();
+        if (this.dirty && !this.saving && !leaving) event.preventDefault();
       };
       // A page link replaces the form without leaving the page, so it asks here. The form's own
       // requests keep it, except another page of an inline's rows, which replaces the rows on screen.
       this.guard = (event) => {
         const { ctx } = event.detail;
-        if (!this.dirty || !(ctx.target instanceof Element)) return;
+        if (!this.dirty || this.saving || !(ctx.target instanceof Element)) return;
         if (ctx.sourceElement?.closest?.("[data-inline-pages]")) {
           if (!ctx.target.querySelector(".formwork-dirty")) return;
         } else if (!ctx.target.contains(form) || form.contains(ctx.sourceElement)) return;
-        if (!window.confirm(form.dataset.leaveQuestion)) event.preventDefault();
+        if (!window.confirm(form.dataset.leaveQuestion)) keepPage(event);
       };
       window.addEventListener("beforeunload", this.leave);
       document.addEventListener("htmx:before:request", this.guard);
@@ -422,6 +462,8 @@ document.addEventListener("alpine:init", () => {
 
     destroy() {
       window.removeEventListener("beforeunload", this.leave);
+      window.removeEventListener("pageshow", this.stopped);
+      window.navigation?.removeEventListener("navigateerror", this.stopped);
       document.removeEventListener("htmx:before:request", this.guard);
     },
   }));
@@ -914,10 +956,44 @@ document.addEventListener("htmx:after:request", (event) => {
 // A page link that gets no answer leaves it to the browser to show why.
 document.addEventListener("htmx:error", (event) => {
   const { ctx } = event.detail;
-  if (!ctx.formworkLink) return;
-  leaving = true;
-  location.assign(ctx.formworkLink.href);
+  if (ctx.formworkLink) {
+    leaving = true;
+    location.assign(ctx.formworkLink.href);
+  } else if (replacesContent(ctx)) {
+    showRequestError();
+  }
 });
+
+// A save, a filter or a refresh that fails keeps the page with the user's changes and says so.
+document.addEventListener("htmx:after:request", (event) => {
+  const { ctx } = event.detail;
+  if (ctx.response.status < 400 || !replacesContent(ctx)) return;
+  event.preventDefault();
+  showRequestError(ctx.response.status);
+});
+
+const replacesContent = (ctx) => ctx.target instanceof Element && (ctx.target.id === "content" || ctx.formworkInlinePage);
+
+// The message shows next to the buttons of the form, where a save shows its own.
+const showRequestError = (status) => {
+  const template = document.getElementById("formwork-admin-request-error");
+  const content = document.getElementById("content");
+  if (!template || !content) return;
+  let box = document.getElementById("changelist-messages") ?? document.getElementById("changeform-messages");
+  if (!box) {
+    box = document.getElementById("formwork-admin-messages") ?? document.createElement("div");
+    box.id = "formwork-admin-messages";
+    box.className = "mb-6 flex flex-col gap-1.5";
+    if (!box.isConnected) content.prepend(box);
+  }
+  const { refused, failed, missing, unsaved } = template.dataset;
+  const texts = [status === undefined ? missing : status === 403 ? refused : failed.replace("{status}", status)];
+  if (content.querySelector(".formwork-dirty:not([data-filter])")) texts.push(unsaved);
+  const message = template.content.cloneNode(true);
+  message.querySelector("span").textContent = texts.join(" ");
+  box.replaceChildren(message);
+  box.scrollIntoView({ block: "nearest" });
+};
 
 // A morph keeps the Alpine state of each element it matches. The sidebar and the top bar morph;
 // the next page's content replaces the old one, as a page load would.
@@ -962,8 +1038,6 @@ document.addEventListener("htmx:after:swap", (event) => {
   const { ctx } = event.detail;
   const group = ctx.target;
   if (!ctx.formworkInlinePage || !(group instanceof Element) || !group.isConnected) return;
-  const form = group.closest("form");
-  requestAnimationFrame(() => form?._formworkDirtySnapshot?.(group));
   if (!group.contains(document.activeElement)) {
     group.querySelector("[data-inline-pages] [aria-current=page]")?.focus({ preventScroll: true });
   }

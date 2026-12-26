@@ -148,10 +148,8 @@
     <div class="flex shrink-0 items-center gap-2" data-list-tools>
       {{ m.export_menu(cl, export_formats) }}
       {% if has_add_permission %}
-      {#- In the dialog the add page answers the relation that opened it, as a picked row does. #}
-      {% set add_query = [preserved_filters, cl.popup_params|urlencode]|select|join("&") %}
       {#- "Add" alone keeps the button the same width on every list; the screen reader still hears the model. #}
-      {% set add_url = url(model_admin.url_name("add")) ~ ("?" ~ add_query if add_query else "") %}
+      {% set add_url = m.add_url(cl, model_admin, preserved_filters) %}
       <a {% if cl.is_popup %}href="{{ add_url }}"{% else %}{{ m.page_link(add_url, "add") }}{% endif %} class="btn btn-primary gap-2 max-sm:px-3"
          aria-label="{{ _("Add %(name)s", name=opts.verbose_name) }}">{{ icon("plus") }}<span class="max-sm:sr-only">{{ _("Add") }}</span></a>
       {% endif %}

@@ -186,7 +186,7 @@
                   {% if cl.has_active_filters %}<a {{ m.list_link(cl.clear_all_filters_qs) }} data-clear-filters class="btn btn-sm">{{ _("Clear all filters") }}</a>{% endif %}
                 </div>
                 {% elif has_add_permission and not filtered %}
-                {% set add_url = url(model_admin.url_name("add")) %}
+                {% set add_url = m.add_url(cl, model_admin, preserved_filters) %}
                 <a {% if cl.is_popup %}href="{{ add_url }}"{% else %}{{ m.page_link(add_url, "add") }}{% endif %} class="btn btn-primary btn-sm"
                    aria-label="{{ _("Add %(name)s", name=opts.verbose_name) }}">{{ icon("plus") }} {{ _("Add") }}</a>
                 {% endif %}
