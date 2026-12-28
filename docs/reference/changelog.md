@@ -97,6 +97,15 @@
 
 ### Added
 
+- An import in the admin runs once per preview. A double click, or a browser that
+  sends the form again after a lost connection, used to add the new rows twice.
+  The preview also warns when the same file was imported before. Run `migrate`.
+  An `import_template` of your own needs the `token` input, see
+  [Import](admin.md#import).
+- `AdminSite.export_max_runtime`, one hour by default, ends a background export
+  whose worker was killed. Such a job stayed on "Running" forever. Set `None`
+  for no limit, or a longer time if your exports take more than an hour. Run
+  `migrate`.
 - `STORAGES["formwork_exports"]` names the storage of the background exports,
   for one that is not public. Run `migrate`. The paths of existing files don't
   change, so move or delete the old files before you set it.

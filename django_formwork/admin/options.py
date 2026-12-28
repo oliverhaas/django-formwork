@@ -10,6 +10,7 @@ import io
 import json
 from contextlib import suppress
 from functools import cached_property, lru_cache, partial, update_wrapper
+from secrets import token_urlsafe
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 from urllib.parse import quote_plus, urlencode
@@ -112,6 +113,7 @@ if TYPE_CHECKING:
 
     from django_formwork.admin.filters import AdminFilterSet
     from django_formwork.admin.history_admin import HistoryAdmin
+    from django_formwork.admin.models import ImportRun
     from django_formwork.widgets.select import BadgeColor
 
 __all__ = [
@@ -988,6 +990,7 @@ class ModelAdmin(BaseModelAdmin):
 
         from django_formwork.admin.models import ExportJob
 
+        exports.fail_overdue_jobs()
         ExportJob.delete_expired()
         job = ExportJob.objects.create(
             user_id=cast("int | str", request.user.pk),
@@ -1067,6 +1070,8 @@ class ModelAdmin(BaseModelAdmin):
         if not import_formats:
             raise Http404
         posted = request.method == "POST"
+        if posted and "_import" in request.POST and (run := imports.find_run(self, request)) is not None:
+            return self._already_imported(request, run)
         form = imports.ImportFileForm(
             request.POST if posted else None, request.FILES if posted else None, formats=import_formats
         )
@@ -1099,6 +1104,9 @@ class ModelAdmin(BaseModelAdmin):
             preview_limit=imports.PREVIEW_LIMIT,
             guide=imports.column_guide(self, request),
             stale=stale,
+            # The import keeps this token, so that a second post of the same preview saves nothing.
+            token=token_urlsafe(),
+            earlier_run=imports.earlier_run(self, result) if result is not None and not stale else None,
             media=self.media + form.media,
         )
         return self.render(request, self._templates(self.import_template, "import.html"), context)
@@ -1106,7 +1114,9 @@ class ModelAdmin(BaseModelAdmin):
     def response_import(self, request: HttpRequest, form: forms.Form, result: imports.ImportResult) -> HttpResponse:
         """Save the checked rows and return to the list, or show why nothing was saved."""
         try:
-            added, changed = imports.save_import(self, request, result)
+            added, changed = imports.import_once(self, request, result)
+        except imports.AlreadyImportedError as error:
+            return self._already_imported(request, error.run)
         except IntegrityError as error:
             form.add_error(None, _("Saving failed, nothing was imported: %(error)s") % {"error": error})
             return self._import_page(request, form, None)
@@ -1117,6 +1127,15 @@ class ModelAdmin(BaseModelAdmin):
             count,
         ) % {"count": count, "name": model_ngettext(self.opts, count), "added": added, "changed": changed}
         self.message_user(request, msg, messages.SUCCESS)
+        return HttpResponseRedirect(self.changelist_url(request))
+
+    def _already_imported(self, request: HttpRequest, run: ImportRun) -> HttpResponse:
+        """Answer a second post of an import, such as a double click or a retry after a timeout."""
+        msg = _("This import has already run: %(added)s added, %(changed)s changed. It did not run again.") % {
+            "added": run.added,
+            "changed": run.changed,
+        }
+        self.message_user(request, msg, messages.INFO)
         return HttpResponseRedirect(self.changelist_url(request))
 
     # The info dialog

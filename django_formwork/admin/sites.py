@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import zlib
 from contextlib import suppress
+from datetime import timedelta
 from functools import update_wrapper
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any, cast
@@ -167,6 +168,8 @@ class AdminSite:
     favicon: str | None = "formwork_admin/favicon.svg"
     #: The DaisyUI themes that the theme menu's Light and Dark show; System picks one by the browser's color scheme.
     themes: tuple[str, str] = ("light", "dark")
+    #: How long a background export may run. A job past it fails, also when its worker died; ``None`` sets no limit.
+    export_max_runtime: timedelta | None = timedelta(hours=1)
     #: Where the history of changes goes: the admin's own table, or ``PghistoryHistory()`` for pghistory.
     history: History = ModelHistory()
 
@@ -613,8 +616,10 @@ class AdminSite:
 
     def exports_view(self, request: HttpRequest, extra_context: dict[str, Any] | None = None) -> HttpResponse:
         """The user's recent exports, refreshed while one still runs."""
+        from django_formwork.admin.exports import fail_overdue_jobs
         from django_formwork.admin.models import ExportJob
 
+        fail_overdue_jobs()
         rows: list[dict[str, Any]] = []
         for job in ExportJob.objects.filter(user_id=cast("int | str", request.user.pk)).select_related("content_type")[
             :50

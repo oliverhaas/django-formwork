@@ -1,4 +1,4 @@
-"""The admin's own tables: the history of changes, and exports that run in the background."""
+"""The admin's own tables: the history of changes, background exports and the imports that ran."""
 
 from datetime import timedelta
 from functools import partial
@@ -14,7 +14,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-__all__ = ["ExportJob", "HistoryEntry"]
+__all__ = ["ExportJob", "HistoryEntry", "ImportRun"]
 
 
 def export_storage() -> Storage:
@@ -44,6 +44,7 @@ class ExportJob(models.Model):
     row_count = models.PositiveIntegerField(null=True, blank=True)
     error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -69,6 +70,30 @@ class ExportJob(models.Model):
 def delete_export_file(*, instance: ExportJob, using: str, **kwargs: Any) -> None:
     if instance.file.name:
         transaction.on_commit(partial(instance.file.storage.delete, instance.file.name), using=using)
+
+
+class ImportRun(models.Model):
+    """One import that saved its rows. The preview's token keeps a second post of it from adding them again."""
+
+    token = models.CharField(max_length=64, unique=True)
+    # The stubs see settings.AUTH_USER_MODEL as Any, so ty takes the overload for a bool null.
+    user = models.ForeignKey(  # ty: ignore[deprecated]
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, related_name="+")
+    file_hash = models.CharField(max_length=64)
+    added = models.PositiveIntegerField(default=0)
+    changed = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        indexes = (models.Index(fields=["content_type", "file_hash"], name="formwork_admin_import_file"),)
+        verbose_name = _("import")
+        verbose_name_plural = _("imports")
+
+    def __str__(self) -> str:
+        return f"{self.content_type} ({self.created_at:%Y-%m-%d %H:%M})"
 
 
 class HistoryEntry(models.Model):

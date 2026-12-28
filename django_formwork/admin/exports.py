@@ -3,9 +3,10 @@
 import dataclasses
 import io
 import itertools
+import time
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from django.contrib.admin.utils import lookup_field
 from django.core.exceptions import FieldDoesNotExist, ObjectDoesNotExist
@@ -14,6 +15,7 @@ from django.db import models
 from django.http import HttpRequest, QueryDict
 from django.utils import timezone
 from django.utils.text import slugify
+from django.utils.timesince import timesince
 from django.utils.translation import gettext as _
 
 from django_formwork.admin.cells import annotate_rows, display_attr
@@ -21,6 +23,7 @@ from django_formwork.admin.formats import FileError, FileFormat
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator
+    from datetime import timedelta
 
     from django_formwork.admin.models import ExportJob
 
@@ -28,6 +31,7 @@ __all__ = [
     "Column",
     "export_filename",
     "export_rows",
+    "fail_overdue_jobs",
     "get_columns",
     "run_export_job",
 ]
@@ -137,6 +141,26 @@ def job_request(job: ExportJob) -> HttpRequest:
     return request
 
 
+def _overdue_message(limit: timedelta) -> str:
+    now = timezone.now()
+    return _("The export did not finish within %(limit)s.") % {"limit": timesince(now - limit, now)}
+
+
+def fail_overdue_jobs() -> None:
+    """Fail the running jobs past their site's ``export_max_runtime``, whose worker was killed."""
+    from django_formwork.admin.models import ExportJob
+    from django_formwork.admin.sites import AdminSite, get_site
+
+    now = timezone.now()
+    for job in ExportJob.objects.filter(status=ExportJob.Status.RUNNING):
+        limit = (get_site(job.site_name) or AdminSite).export_max_runtime
+        # A job that ran before started_at existed has none.
+        if limit is not None and (job.started_at or job.created_at) < now - limit:
+            ExportJob.objects.filter(pk=job.pk, status=ExportJob.Status.RUNNING, started_at=job.started_at).update(
+                status=ExportJob.Status.FAILED, error=_overdue_message(limit), finished_at=now
+            )
+
+
 def run_export_job(job_id: int) -> None:
     """Write the file of one export job. A task queue calls this with the job's id."""
     from django_formwork.admin.models import ExportJob
@@ -146,7 +170,10 @@ def run_export_job(job_id: int) -> None:
     if job.is_finished:
         return
     job.status = ExportJob.Status.RUNNING
-    job.save(update_fields=["status"])
+    job.started_at = timezone.now()
+    job.save(update_fields=["status", "started_at"])
+    # Only while this run still holds the job: another one may have failed it as overdue or started it again.
+    held = ExportJob.objects.filter(pk=job.pk, status=ExportJob.Status.RUNNING, started_at=job.started_at)
     try:
         site = get_site(job.site_name)
         model = job.content_type.model_class()
@@ -166,34 +193,36 @@ def run_export_job(job_id: int) -> None:
         rows = export_rows(
             columns, model_admin.get_export_queryset(request), partial(model_admin.prepare_rows, request)
         )
-        counter = _Counter(rows)
+        counter = _Counter(rows, model_admin.admin_site.export_max_runtime)
         buffer = io.BytesIO()
         export_format.write(columns, counter, buffer)
         job.file.save(
             export_filename(model_admin.export_name(), export_format), ContentFile(buffer.getvalue()), save=False
         )
     except Exception as exc:
-        job.status = ExportJob.Status.FAILED
-        job.error = str(exc) if isinstance(exc, FileError) else f"{type(exc).__name__}: {exc}"
-        job.finished_at = timezone.now()
-        job.save(update_fields=["status", "error", "finished_at"])
+        error = str(exc) if isinstance(exc, FileError) else f"{type(exc).__name__}: {exc}"
+        held.update(status=ExportJob.Status.FAILED, error=error, finished_at=timezone.now())
         if isinstance(exc, FileError):
             return
         raise
-    job.status = ExportJob.Status.DONE
-    job.row_count = counter.count
-    job.finished_at = timezone.now()
-    job.save(update_fields=["status", "file", "row_count", "finished_at"])
+    if not held.update(
+        status=ExportJob.Status.DONE, file=job.file.name, row_count=counter.count, finished_at=timezone.now()
+    ):
+        job.file.storage.delete(cast("str", job.file.name))
 
 
 class _Counter:
-    """Passes rows through and counts them."""
+    """Passes rows through and counts them, up to the time limit."""
 
-    def __init__(self, rows: Iterable[list[Any]]) -> None:
+    def __init__(self, rows: Iterable[list[Any]], limit: timedelta | None) -> None:
         self.rows = rows
         self.count = 0
+        self.limit = limit
+        self.start = time.monotonic()
 
     def __iter__(self) -> Iterator[list[Any]]:
         for row in self.rows:
+            if self.limit is not None and time.monotonic() - self.start > self.limit.total_seconds():
+                raise FileError(_overdue_message(self.limit))
             self.count += 1
             yield row

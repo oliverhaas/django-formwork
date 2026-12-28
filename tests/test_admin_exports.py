@@ -21,7 +21,7 @@ from django.urls import reverse
 from django.utils import timezone
 from openpyxl import load_workbook
 
-from django_formwork.admin import ModelAdmin, display, site
+from django_formwork.admin import AdminSite, ModelAdmin, display, site
 from django_formwork.admin.auth import UserAdmin
 from django_formwork.admin.exports import run_export_job
 from django_formwork.admin.formats import FORMATS
@@ -360,6 +360,82 @@ def test_next_background_export_removes_expired_jobs_and_files(
     assert not ExportJob.objects.filter(pk=expired.pk).exists()
     assert not expired.file.storage.exists(expired.file.name)
     assert ExportJob.objects.get().file
+
+
+def running_job(user, age, **fields):
+    job = make_job(user, status=ExportJob.Status.RUNNING, started_at=timezone.now() - age)
+    if fields:
+        ExportJob.objects.filter(pk=job.pk).update(**fields)
+    return job
+
+
+@pytest.mark.parametrize("started", ["started_at", "before-the-field"])
+def test_exports_page_fails_a_job_whose_worker_died(admin_client, admin_user, started):
+    age = timedelta(hours=2)
+    fields = {} if started == "started_at" else {"started_at": None, "created_at": timezone.now() - age}
+    lost = running_job(admin_user, age, **fields)
+    fresh = running_job(admin_user, timedelta(minutes=5))
+    waiting = make_job(admin_user)
+    ExportJob.objects.filter(pk=waiting.pk).update(created_at=timezone.now() - age)
+
+    soup = BeautifulSoup(admin_client.get(reverse("admin:exports")).content, "html.parser")
+
+    assert "The export did not finish within 1\xa0hour." in soup.select_one("#exports").get_text()
+    lost.refresh_from_db()
+    assert lost.status == ExportJob.Status.FAILED
+    assert lost.finished_at is not None
+    fresh.refresh_from_db()
+    assert fresh.status == ExportJob.Status.RUNNING
+    waiting.refresh_from_db()
+    assert waiting.status == ExportJob.Status.PENDING
+
+
+def test_a_site_without_a_maximum_runtime_never_fails_a_job(admin_client, admin_user, monkeypatch):
+    monkeypatch.setattr(AdminSite, "export_max_runtime", None)
+    job = running_job(admin_user, timedelta(days=30))
+
+    admin_client.get(reverse("admin:exports"))
+
+    job.refresh_from_db()
+    assert job.status == ExportJob.Status.RUNNING
+
+
+def test_worker_stops_an_export_past_the_maximum_runtime(admin_user, items, monkeypatch):
+    monkeypatch.setattr(AdminSite, "export_max_runtime", timedelta(0))
+    job = make_job(admin_user)
+
+    run_export_job(job.pk)
+
+    job.refresh_from_db()
+    assert job.status == ExportJob.Status.FAILED
+    assert "did not finish" in job.error
+    assert not job.file
+
+
+def test_late_worker_leaves_a_failed_job_and_no_file(admin_user, items, monkeypatch, tmp_path):
+    job = make_job(admin_user)
+
+    def prepare_rows(request, rows):
+        ExportJob.objects.filter(pk=job.pk).update(status=ExportJob.Status.FAILED, error="overdue")
+
+    monkeypatch.setattr(site.get_model_admin(Item), "prepare_rows", prepare_rows)
+
+    run_export_job(job.pk)
+
+    job.refresh_from_db()
+    assert (job.status, job.error) == (ExportJob.Status.FAILED, "overdue")
+    assert not job.file
+    assert not [path for path in tmp_path.rglob("*") if path.is_file()]
+
+
+def test_a_job_the_queue_delivers_again_starts_over(admin_user, items):
+    job = running_job(admin_user, timedelta(minutes=5))
+
+    run_export_job(job.pk)
+
+    job.refresh_from_db()
+    assert job.status == ExportJob.Status.DONE
+    assert job.started_at > timezone.now() - timedelta(minutes=1)
 
 
 def test_exports_page_polls_while_a_job_runs(admin_client, admin_user):

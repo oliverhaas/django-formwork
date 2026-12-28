@@ -9,12 +9,13 @@ import json
 from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import partial
+from secrets import token_urlsafe
 from typing import TYPE_CHECKING, Any, cast
 
 from django import forms
 from django.contrib.admin.utils import model_ngettext, quote
 from django.core.exceptions import FieldDoesNotExist, ObjectDoesNotExist, ValidationError
-from django.db import models, router, transaction
+from django.db import IntegrityError, models, router, transaction
 from django.db.models import Q
 from django.db.models.expressions import DatabaseDefault
 from django.urls import reverse
@@ -36,7 +37,10 @@ if TYPE_CHECKING:
 
     from django.http import HttpRequest
 
+    from django_formwork.admin.models import ImportRun
+
 __all__ = [
+    "AlreadyImportedError",
     "Column",
     "ImportFileForm",
     "ImportResult",
@@ -45,6 +49,9 @@ __all__ = [
     "Status",
     "check_import",
     "column_guide",
+    "earlier_run",
+    "find_run",
+    "import_once",
     "preview_rows",
     "save_import",
 ]
@@ -704,6 +711,8 @@ class ImportResult:
     counts: dict[str, int]
     digest: str
     relations: dict[str, _Relation]
+    #: The SHA-256 of the file alone.
+    file_hash: str
 
     @property
     def errors(self) -> int:
@@ -800,6 +809,7 @@ def check_import(model_admin: Any, request: HttpRequest, table: Table, content: 
 
     counts = dict.fromkeys(Status, 0)
     digest = hashlib.sha256(content)
+    file_hash = digest.hexdigest()
     for row in rows:
         if row.errors or row.form.errors:
             row.status = Status.ERROR
@@ -811,7 +821,12 @@ def check_import(model_admin: Any, request: HttpRequest, table: Table, content: 
         before = ";".join(f"{name}={_fingerprint(row.current.get(name))}" for name in sorted(row.changed))
         digest.update(f"\n{row.number}:{row.status}:{row.obj.pk if row.obj else ''}:{before}".encode())
     return ImportResult(
-        mapping, rows, {str(status): count for status, count in counts.items()}, digest.hexdigest(), relations
+        mapping,
+        rows,
+        {str(status): count for status, count in counts.items()},
+        digest.hexdigest(),
+        relations,
+        file_hash,
     )
 
 
@@ -855,6 +870,71 @@ def save_import(model_admin: Any, request: HttpRequest, result: ImportResult) ->
                 model_admin.log_addition(request, obj, message)
                 added += 1
     return added, changed
+
+
+class AlreadyImportedError(Exception):
+    """The posted preview's import has run before; ``run`` is its record."""
+
+    def __init__(self, run: ImportRun) -> None:
+        super().__init__(f"The import {run.token} has already run.")
+        self.run = run
+
+
+def _posted_token(request: HttpRequest) -> str:
+    return request.POST.get("token", "")[:64]
+
+
+def _runs(model_admin: Any) -> models.QuerySet[ImportRun]:
+    from django.contrib.contenttypes.models import ContentType
+
+    from django_formwork.admin.models import ImportRun
+
+    content_type = ContentType.objects.get_for_model(model_admin.model, for_concrete_model=False)
+    return ImportRun.objects.using(router.db_for_write(ImportRun)).filter(content_type=content_type)
+
+
+def find_run(model_admin: Any, request: HttpRequest) -> ImportRun | None:
+    """The import that already ran for the posted preview."""
+    token = _posted_token(request)
+    return _runs(model_admin).filter(token=token).first() if token else None
+
+
+def earlier_run(model_admin: Any, result: ImportResult) -> ImportRun | None:
+    """The last import of the same file, when its new rows would add the same records once more."""
+    if not result.counts[Status.NEW]:
+        return None
+    return _runs(model_admin).filter(file_hash=result.file_hash).select_related("user").first()
+
+
+def import_once(model_admin: Any, request: HttpRequest, result: ImportResult) -> tuple[int, int]:
+    """``save_import()``, once per preview; raises ``AlreadyImportedError`` for a second post of it.
+
+    The token's row goes in before the import and in its transaction. A second post at the same time waits
+    for the unique index, and a failed import leaves no token behind.
+    """
+    from django.contrib.contenttypes.models import ContentType
+
+    from django_formwork.admin.models import ImportRun
+
+    using = router.db_for_write(ImportRun)
+    run = ImportRun(
+        token=_posted_token(request) or token_urlsafe(),
+        user_id=cast("int | str", request.user.pk),
+        content_type=ContentType.objects.get_for_model(model_admin.model, for_concrete_model=False),
+        file_hash=result.file_hash,
+    )
+    with transaction.atomic(using=using):
+        try:
+            with transaction.atomic(using=using):
+                run.save(using=using, force_insert=True)
+        except IntegrityError:
+            earlier = ImportRun.objects.using(using).filter(token=run.token).first()
+            if earlier is None:
+                raise
+            raise AlreadyImportedError(earlier) from None
+        run.added, run.changed = save_import(model_admin, request, result)
+        run.save(using=using, update_fields=["added", "changed"])
+    return run.added, run.changed
 
 
 # The preview

@@ -11,14 +11,14 @@ from admin_app.models import Category, Item, Tag
 from bs4 import BeautifulSoup
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.db import IntegrityError, connection
 from django.test.utils import CaptureQueriesContext, override_settings
 from django.urls import reverse
 from openpyxl import Workbook
 
 from django_formwork import DisplayField
 from django_formwork.admin import site
-from django_formwork.admin.models import HistoryEntry
+from django_formwork.admin.models import HistoryEntry, ImportRun
 from django_formwork.forms import FormworkModelForm
 
 pytestmark = pytest.mark.django_db
@@ -61,8 +61,12 @@ def check(client, content, name="items.csv", url=IMPORT_URL):
 
 
 def run_import(client, content, name="items.csv", url=IMPORT_URL):
-    digest = preview(check(client, content, name, url))["digest"]
-    return client.post(reverse(url), {"file": upload(content, name), "_import": "1", "digest": digest})
+    return post_import(client, preview(check(client, content, name, url)), content, name, url)
+
+
+def post_import(client, checked, content, name="items.csv", url=IMPORT_URL):
+    data = {"file": upload(content, name), "_import": "1", "digest": checked["digest"], "token": checked["token"]}
+    return client.post(reverse(url), data)
 
 
 def preview(response):
@@ -87,6 +91,7 @@ def preview(response):
         "messages": messages,
         "invalid": invalid,
         "digest": section.select_one("input[name=digest]")["value"],
+        "token": section.select_one("input[name=token]")["value"],
         "can_import": not button.has_attr("disabled"),
         "text": section.get_text(" ", strip=True),
     }
@@ -171,6 +176,81 @@ def test_import_saves_new_and_changed_rows_and_logs_them(admin_client, admin_use
     assert "Status" in entries[1].changes[0]["changed"]["fields"]
     messages = [str(message) for message in response.wsgi_request._messages]
     assert messages == ["Imported 2 items: 1 added, 1 changed."]
+
+
+def test_an_import_posted_twice_adds_its_rows_once(admin_client, admin_user, items):
+    _kettle, lamp = items
+    content = f"id,name,category__name\n{lamp.pk},Beta lamp XL,Kitchen\n,Gamma mug,Kitchen\n"
+    checked = preview(check(admin_client, content))
+
+    first = post_import(admin_client, checked, content)
+    second = post_import(admin_client, checked, content)
+
+    assert first.status_code == second.status_code == 302
+    assert second["Location"] == first["Location"]
+    assert Item.objects.filter(name="Gamma mug").count() == 1
+    assert str(list(second.wsgi_request._messages)[-1]) == (
+        "This import has already run: 1 added, 1 changed. It did not run again."
+    )
+    run = ImportRun.objects.get()
+    assert (run.user, run.added, run.changed) == (admin_user, 1, 1)
+
+
+def test_an_import_that_runs_meanwhile_stops_the_second_post(admin_client, kitchen, monkeypatch):
+    content = f"name,category\nMug,{kitchen.pk}\n"
+    checked = preview(check(admin_client, content))
+    post_import(admin_client, checked, content)
+    # As if the first post committed after the second one looked for it.
+    monkeypatch.setattr("django_formwork.admin.imports.find_run", lambda model_admin, request: None)
+
+    response = post_import(admin_client, checked, content)
+
+    assert response.status_code == 302
+    assert "already run" in str(list(response.wsgi_request._messages)[-1])
+    assert Item.objects.filter(name="Mug").count() == 1
+
+
+def test_a_failed_import_can_run_again(admin_client, kitchen, monkeypatch):
+    model_admin = site.get_model_admin(Item)
+    content = f"name,category\nMug,{kitchen.pk}\n"
+    checked = preview(check(admin_client, content))
+
+    def save_model(request, obj, form, change):
+        msg = "no"
+        raise IntegrityError(msg)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(model_admin, "save_model", save_model)
+        assert post_import(admin_client, checked, content).status_code == 200
+    assert not ImportRun.objects.exists()
+
+    assert post_import(admin_client, checked, content).status_code == 302
+    assert Item.objects.filter(name="Mug").count() == 1
+
+
+def test_the_preview_names_an_earlier_import_of_the_same_file(admin_client, kitchen):
+    content = f"name,category\nMug,{kitchen.pk}\n"
+    note = "admin imported this file on"
+    assert note not in preview(check(admin_client, content))["text"]
+    run_import(admin_client, content)
+
+    checked = preview(check(admin_client, content))
+
+    assert note in checked["text"]
+    assert checked["can_import"]
+    assert note not in preview(check(admin_client, content + f"Cup,{kitchen.pk}\n"))["text"]
+    # Importing it again on purpose works, with the token of the new check.
+    post_import(admin_client, checked, content)
+    assert Item.objects.filter(name="Mug").count() == 2
+
+
+def test_the_preview_does_not_warn_when_the_file_adds_nothing(admin_client, items):
+    _kettle, lamp = items
+    content = f"id,name\n{lamp.pk},Beta lamp XL\n"
+    run_import(admin_client, content)
+    Item.objects.filter(pk=lamp.pk).update(name="Beta lamp")
+
+    assert "imported this file" not in preview(check(admin_client, content))["text"]
 
 
 def test_import_runs_the_admins_save_hooks(admin_client, kitchen, monkeypatch):

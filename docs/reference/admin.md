@@ -590,6 +590,10 @@ header. The tooltip opens under the pointer and while the sort link has the focu
 reader reads the help text as the description of the sort link, or of the header when the
 column does not sort.
 
+Numbers show with the thousands separator of the active language, whole numbers such as ids
+and years too: `12,480` and `2,024`. A `@display` method that returns a string shows a
+number as it is, for example `return str(obj.year)`.
+
 When the columns of `list_display` do not fit the width of the list, the list hides
 columns from the right and shows a "+N" button at the end of the header. The checkbox,
 the first column and the columns of `list_display_links` always show. The tooltip of
@@ -988,6 +992,17 @@ class MyAdminSite(AdminSite):
         run_admin_export.delay(job.pk)
 ```
 
+A worker that is killed, for example by a deploy, leaves its job running. The Exports page
+and the next background export mark a job as failed once it has run longer than
+`export_max_runtime` of the site, one hour by default. A worker that still writes the file stops
+at the same limit. A job that waits for a worker has no limit. Set a longer time for very
+large exports, or `None` for no limit:
+
+```python
+class MyAdminSite(AdminSite):
+    export_max_runtime = timedelta(hours=4)
+```
+
 Starting a background export deletes jobs that finished more than seven days ago.
 Deleting jobs, including through a queryset, removes their files after commit.
 
@@ -1068,6 +1083,14 @@ check, the page shows the new preview instead of importing. The import runs in t
 request, so a very large file is better split. The preview shows up to 1,000 rows:
 the ones with errors first, then the changed and the new ones. The counts cover every
 row.
+
+A preview imports once. When the browser sends the import again, after a double click, a
+lost connection or a reload, the list says that it has already run and nothing is
+saved. For this, the admin keeps an `ImportRun` for each import, with the user, the time and
+a hash of the file, but not the file. The preview uses the hash to warn when the same file was
+imported before and would add its new rows again. An `import_template` of your own needs
+`<input type="hidden" name="token" value="{{ token }}">` in its form. Without it, a second
+post imports again.
 
 ## Users and groups
 

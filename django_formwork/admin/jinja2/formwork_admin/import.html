@@ -91,12 +91,24 @@
   {#- A new check gives a new id, so the filter starts over. #}
   <section id="import-preview-{{ result.digest[:16] }}" class="mt-8" x-data="{ show: '' }" x-show="!picked" aria-labelledby="import-preview-title">
     <input type="hidden" name="digest" value="{{ result.digest }}">
+    <input type="hidden" name="token" value="{{ token }}">
     <h2 id="import-preview-title" class="mb-3 text-lg font-semibold">{{ _("Preview") }}</h2>
 
     {% if stale %}
     <div role="alert" class="alert alert-warning alert-soft mb-4 items-start">
       {{ icon("triangle-exclamation-point", "size-5") }}
       <span>{{ _("The file or the records changed since the last check, so nothing was imported. Look over the new preview and import again.") }}</span>
+    </div>
+    {% endif %}
+
+    {% if earlier_run %}
+    <div role="status" class="alert alert-warning alert-soft mb-4 items-start">
+      {{ icon("triangle-exclamation-point", "size-5") }}
+      <span>
+        {%- if earlier_run.user %}{{ _("%(user)s imported this file on %(time)s.", user=earlier_run.user, time=earlier_run.created_at|datetime) }}
+        {%- else %}{{ _("This file was imported on %(time)s.", time=earlier_run.created_at|datetime) }}
+        {%- endif %} {{ _("Importing it again adds its new rows a second time.") -}}
+      </span>
     </div>
     {% endif %}
 
