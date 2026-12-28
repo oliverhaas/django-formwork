@@ -230,7 +230,7 @@ def test_a_failed_import_can_run_again(admin_client, kitchen, monkeypatch):
 
 def test_the_preview_names_an_earlier_import_of_the_same_file(admin_client, kitchen):
     content = f"name,category\nMug,{kitchen.pk}\n"
-    note = "admin imported this file on"
+    note = "admin imported this file."
     assert note not in preview(check(admin_client, content))["text"]
     run_import(admin_client, content)
 

@@ -102,8 +102,8 @@
     <div role="status" class="alert alert-warning alert-soft mb-4 items-start">
       {{ icon("triangle-exclamation-point", "size-5") }}
       <span>
-        {%- if earlier_run.user %}{{ _("%(user)s imported this file on %(time)s.", user=earlier_run.user, time=earlier_run.created_at|datetime) }}
-        {%- else %}{{ _("This file was imported on %(time)s.", time=earlier_run.created_at|datetime) }}
+        {%- if earlier_run.user %}{{ _("On %(time)s, %(user)s imported this file.", user=earlier_run.user, time=earlier_run.created_at|datetime) }}
+        {%- else %}{{ _("On %(time)s, this file was imported.", time=earlier_run.created_at|datetime) }}
         {%- endif %} {{ _("Importing it again adds its new rows a second time.") -}}
       </span>
     </div>
