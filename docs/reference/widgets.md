@@ -337,6 +337,10 @@ A picked suggestion adds its value, or removes it when the box holds it
 already. Enter, a comma, a paste and leaving the widget add the typed text. The
 box adds no value twice, in any letter case.
 
+The comma separates the values, so a value cannot contain one. Write the suggestions
+without a comma: "Washington DC" instead of "Washington, DC". For values with commas, use a
+`SelectMultiple`, which posts each value on its own.
+
 The box keeps the height of one input. Chips that do not fit on its line hide
 behind a `+N` badge. With the focus, the box lies over the fields below it and
 shows every chip, and the fields keep their place. An error message moves down
@@ -421,8 +425,14 @@ shows the mask. A stored value that does not fit the mask, such as a foreign pho
 number, shows as it is and is posted unchanged. The mask applies once the user has
 edited the text into its format.
 
+The mask formats the text and does not validate it. A half-typed value such as `(55` is
+posted as it is. To accept only the full format, add a validator to the field:
+
 ```python
-phone = forms.CharField(widget=widgets.InputMask(mask="(###) ###-####"))
+phone = forms.CharField(
+    widget=widgets.InputMask(mask="(###) ###-####"),
+    validators=[RegexValidator(r"^\(\d{3}\) \d{3}-\d{4}$", "Enter all ten digits.")],
+)
 ```
 
 ### OTPInput

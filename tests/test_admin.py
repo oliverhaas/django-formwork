@@ -1441,6 +1441,17 @@ def test_changelist_pages_rows(admin_client, catalog, monkeypatch):
     assert b"Beta lamp" not in content
 
 
+@pytest.mark.parametrize(("language", "shown"), [("en", "12,480"), ("de", "12.480")])
+def test_changelist_groups_the_digits_of_a_whole_number(admin_client, catalog, monkeypatch, settings, language, shown):
+    monkeypatch.setattr(site.get_model_admin(Item), "list_editable", ())
+    settings.LANGUAGE_CODE = language
+    Item.objects.filter(pk=catalog.beta.pk).update(quantity=12480)
+
+    text = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser").get_text(" ", strip=True)
+
+    assert shown in text
+
+
 def pages(links, *, narrow):
     return [link.page for link in links if (link.narrow if narrow else link.wide)]
 
