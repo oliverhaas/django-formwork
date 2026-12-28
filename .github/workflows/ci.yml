@@ -34,6 +34,15 @@ jobs:
         run: uv run ty check django_formwork/
 
   test:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: test
+            args: tests/
+          - name: test-csp
+            args: tests/e2e --ds settings.csp --no-cov
     # Playwright 1.58 cannot install Chromium on Ubuntu 26.04 (ubuntu-latest).
     runs-on: ubuntu-24.04
     steps:
@@ -72,12 +81,10 @@ jobs:
         run: npx @tailwindcss/cli -i tests/e2e/app.css -o django_formwork/static/formwork/formwork-dist.css
 
       - name: Run tests
-        run: uv run pytest tests/ -m "not screenshot and not benchmark" -n auto
-
-      - name: Run browser tests under a strict Content Security Policy
-        run: uv run pytest tests/e2e --ds settings.csp -m "not screenshot and not benchmark" -n auto --no-cov
+        run: uv run pytest ${{ matrix.args }} -m "not screenshot and not benchmark" -n auto
 
       - name: Upload coverage to Codecov
+        if: matrix.name == 'test'
         uses: codecov/codecov-action@v7
         with:
           files: ./coverage.xml
