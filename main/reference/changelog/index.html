@@ -1906,6 +1906,23 @@
 </ul>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
+<li>An import in the admin runs once per preview. A double click, or a browser that
+  sends the form again after a lost connection, used to add the new rows twice.
+  The preview also warns when the same file was imported before. Run <code>migrate</code>.
+  An <code>import_template</code> of your own needs the <code>token</code> input, see
+  <a href="../admin/#import">Import</a>.</li>
+<li><code>AdminSite.export_max_runtime</code>, one hour by default, ends a background export
+  whose worker was killed. Such a job stayed on "Running" forever. Set <code>None</code>
+  for no limit, or a longer time if your exports take more than an hour. Run
+  <code>migrate</code>.</li>
+<li><code>FORMWORK_ALPINE_CSP = True</code> loads Alpine's CSP build. The widgets, the starter
+  layout and the admin then work under a Content Security Policy without
+  <code>'unsafe-eval'</code> and <code>'unsafe-inline'</code>. Copy an overridden
+  <code>formwork/base.html</code>, <code>formwork_admin/base.html</code>,
+  <code>formwork_admin/nav_sidebar.html</code> or <code>formwork_admin/import.html</code> again to
+  use the setting: the old ones have inline scripts. The same goes for a copy of
+  the template of <code>Select</code>, <code>SelectMultiple</code>, <code>ComboBox</code> or <code>DateRangePicker</code>. See
+  <a href="../../getting-started/installation/#content-security-policy">Content Security Policy</a>.</li>
 <li><code>STORAGES["formwork_exports"]</code> names the storage of the background exports,
   for one that is not public. Run <code>migrate</code>. The paths of existing files don't
   change, so move or delete the old files before you set it.</li>
@@ -2293,6 +2310,8 @@
   says what a Content Security Policy must allow.</li>
 <li>The edit view of the cookbook showed the submitted form again after a save,
   so a second save counted the stored values as changes.</li>
+<li>A click on a link right after a dropdown closed could log a JavaScript error
+  on a page with an editable table or inline rows.</li>
 <li>A long name without spaces made the admin's delete page scroll sideways on a
   phone. It now wraps.</li>
 </ul>

@@ -2510,6 +2510,9 @@ box, and the field posts the values comma-separated, as <code>"pizza, sushi"</co
 <p>A picked suggestion adds its value, or removes it when the box holds it
 already. Enter, a comma, a paste and leaving the widget add the typed text. The
 box adds no value twice, in any letter case.</p>
+<p>The comma separates the values, so a value cannot contain one. Write the suggestions
+without a comma: "Washington DC" instead of "Washington, DC". For values with commas, use a
+<code>SelectMultiple</code>, which posts each value on its own.</p>
 <p>The box keeps the height of one input. Chips that do not fit on its line hide
 behind a <code>+N</code> badge. With the focus, the box lies over the fields below it and
 shows every chip, and the fields keep their place. An error message moves down
@@ -2651,7 +2654,12 @@ Mask tokens: <code>#</code> is a digit, <code>A</code> a letter, <code>*</code> 
 shows the mask. A stored value that does not fit the mask, such as a foreign phone
 number, shows as it is and is posted unchanged. The mask applies once the user has
 edited the text into its format.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">phone</span> <span class="o">=</span> <span class="n">forms</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span><span class="n">widget</span><span class="o">=</span><span class="n">widgets</span><span class="o">.</span><span class="n">InputMask</span><span class="p">(</span><span class="n">mask</span><span class="o">=</span><span class="s2">"(###) ###-####"</span><span class="p">))</span>
+<p>The mask formats the text and does not validate it. A half-typed value such as <code>(55</code> is
+posted as it is. To accept only the full format, add a validator to the field:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">phone</span> <span class="o">=</span> <span class="n">forms</span><span class="o">.</span><span class="n">CharField</span><span class="p">(</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>    <span class="n">widget</span><span class="o">=</span><span class="n">widgets</span><span class="o">.</span><span class="n">InputMask</span><span class="p">(</span><span class="n">mask</span><span class="o">=</span><span class="s2">"(###) ###-####"</span><span class="p">),</span>
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>    <span class="n">validators</span><span class="o">=</span><span class="p">[</span><span class="n">RegexValidator</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\(\d</span><span class="si">{3}</span><span class="s2">\) \d</span><span class="si">{3}</span><span class="s2">-\d</span><span class="si">{4}</span><span class="s2">$"</span><span class="p">,</span> <span class="s2">"Enter all ten digits."</span><span class="p">)],</span>
+</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="p">)</span>
 </span></code></pre></div>
 <h3 id="otpinput">OTPInput<a class="headerlink" href="#otpinput" title="Permanent link">&para;</a></h3>
 <p><strong>Parent class:</strong> <code>forms.TextInput</code></p>

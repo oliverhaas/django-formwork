@@ -1079,7 +1079,7 @@ them for a new widget and for a change to an existing one.</p>
 </tr>
 <tr>
 <td>R7</td>
-<td>An inline Alpine attribute is one call: <code>onToggle()</code>, <code>onNav($event, 1)</code>, <code>matches($el)</code>. Move the value into the module if it contains <code>;</code>, <code>const</code>, <code>new …</code>, or a JS literal built from <code>{{ }}</code>. Put a repeated attribute block in one <code>x-bind</code> object on the shared base. Pass values through <code>data-*</code> attributes.</td>
+<td>An inline Alpine attribute is one call: <code>onToggle()</code>, <code>onNav($event, 1)</code>, <code>matches($el)</code>. Move the value into the module if it contains <code>;</code>, <code>const</code>, <code>new …</code>, or a JS literal built from <code>{{ }}</code>. Put a repeated attribute block in one <code>x-bind</code> object on the shared base. Pass values through <code>data-*</code> attributes. Write no <code>?.</code> and no <code>x-html</code>: Alpine's CSP build refuses both. For HTML, use <code>x-formwork-html</code>.</td>
 <td><code>'{{ v\|escapejs }}'</code> inside an expression parses only if escapejs escaped every quote. Bad: <code>x-show="!search \|\| '{{ option.label\|escapejs }}'.toLowerCase()…"</code>. Good: <code>x-show="matches($el)" data-label="{{ option.label }}"</code>.</td>
 </tr>
 <tr>
