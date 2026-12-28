@@ -334,13 +334,16 @@ document.addEventListener("alpine:init", () => {
           if (!this.choice || this.draft.start || this.draft.end) return "";
           return this.choiceLabels[this.choice] || "";
         },
+        get choiceShown() {
+          return Boolean(this.choiceLabel);
+        },
         // The start shows the option's label as its placeholder, and the end shows none.
         placeholder(input) {
           if (!this.choiceLabel) return input.dataset.placeholder;
           return input === this.$refs.startInput ? this.choiceLabel : "";
         },
         isChoice(button) {
-          return Boolean(this.choiceLabel) && this.choice === button.dataset.choice;
+          return this.choiceShown && this.choice === button.dataset.choice;
         },
         choiceClass(button) {
           return this.isChoice(button) ? SELECTED : "btn-ghost";

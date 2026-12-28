@@ -482,7 +482,7 @@ def test_select_multiple_summary_server_renders_selected_labels():
     """Selected labels appear in the summary at first paint, before Alpine."""
     widget = SelectMultiple(choices=[("a", "Alpha"), ("b", "Beta"), ("c", "Gamma")])
     soup = render_widget(widget, name="test", value=["a", "b"])
-    span = soup.select_one("summary [x-html]")
+    span = soup.select_one("summary [x-formwork-html]")
     assert span.get_text(strip=True) == "Alpha, Beta"
 
 
@@ -491,7 +491,7 @@ def test_select_multiple_summary_server_escapes_label_text():
     """HTML in labels is escaped in the server-rendered summary."""
     widget = SelectMultiple(choices=[("a", "<b>Bold</b>")])
     soup = render_widget(widget, name="test", value=["a"])
-    span = soup.select_one("summary [x-html]")
+    span = soup.select_one("summary [x-formwork-html]")
     assert span.find("b") is None
     assert span.get_text(strip=True) == "<b>Bold</b>"
 
@@ -502,7 +502,7 @@ def test_select_multiple_summary_server_renders_count_above_cutoff():
     choices = [(str(i), f"Option {i}") for i in range(5)]
     widget = SelectMultiple(choices=choices)
     soup = render_widget(widget, name="test", value=["0", "1", "2", "3"])
-    span = soup.select_one("summary [x-html]")
+    span = soup.select_one("summary [x-formwork-html]")
     assert span.get_text(strip=True) == "4 selected"
 
 
@@ -522,7 +522,7 @@ def test_select_multiple_count_is_translated_on_server_and_client():
     widget = SelectMultiple(choices=[(str(i), f"Option {i}") for i in range(5)])
     with translation.override("de"):
         soup = render_widget(widget, name="test", value=["0", "1", "2", "3"])
-    assert soup.select_one("summary [x-html]").get_text(strip=True) == "⟦4 selected⟧"
+    assert soup.select_one("summary [x-formwork-html]").get_text(strip=True) == "⟦4 selected⟧"
     assert json.loads(soup.select_one("details")["data-count-text"]) == {"other": "⟦%(count)s selected⟧"}
 
 
@@ -531,7 +531,7 @@ def test_select_multiple_summary_server_renders_selection_in_search_mode():
     """htmx-mode widgets derive the summary from the initial selected pairs."""
     widget = server_widget(SelectMultiple)
     soup = render_widget(widget, name="test", value=["1"], attrs={"id": "id_test"})
-    span = soup.select_one("summary [x-html]")
+    span = soup.select_one("summary [x-formwork-html]")
     assert span.get_text(strip=True) == "Item 1"
 
 
@@ -915,7 +915,7 @@ def test_select_multiple_summary_shows_picked_icons_and_escapes_labels(select_mu
     from playwright.sync_api import expect
 
     multi = select_multiple_page.locator("#id_countries_icons_wrapper")
-    toggle = multi.locator("summary [x-html]")
+    toggle = multi.locator("summary [x-formwork-html]")
     multi.locator("summary").click()
     multi.locator('input[value="ar"]').dispatch_event("click")
     multi.locator('input[value="br"]').dispatch_event("click")

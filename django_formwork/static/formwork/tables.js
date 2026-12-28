@@ -58,7 +58,9 @@ document.addEventListener("alpine:init", () => {
         }
         this.read();
       };
-      this.beforeSwap = (event) => this.keepAddedRows(event.detail);
+      this.beforeSwap = (event) => {
+        if (this.$root.isConnected) this.keepAddedRows(event.detail);
+      };
       document.addEventListener("htmx:before:swap", this.beforeSwap);
       document.addEventListener("htmx:after:swap", this.onSwap);
     },
@@ -176,7 +178,7 @@ document.addEventListener("alpine:init", () => {
 const TIP_MARGIN = 8;
 // DaisyUI's tooltip fades out in 0.2s, after a delay of 75ms.
 const TIP_FADE = 300;
-const tip = { hovered: null, focused: null, dismissed: null, cell: null, shown: false, clips: [], frame: 0, timer: 0 };
+const tip = { hovered: null, focused: null, dismissed: null, cell: null, shown: false, style: "", clips: [], frame: 0, timer: 0 };
 
 const tipBox = (cell) => cell?.querySelector(":scope > [data-cell-error]") ?? null;
 
@@ -215,7 +217,8 @@ const placeTip = () => {
   if (head) edges.top = Math.max(edges.top, head.getBoundingClientRect().bottom);
   const inView = widget.bottom > edges.top && widget.top < edges.bottom && widget.right > edges.left && widget.left < edges.right;
   const style = `left: ${widget.left}px; top: ${widget.top}px; width: ${widget.width}px; height: ${widget.height}px${inView ? "" : "; visibility: hidden"}`;
-  if (box.getAttribute("style") !== style) box.setAttribute("style", style);
+  // Through the style property: a Content Security Policy can refuse the attribute.
+  if (tip.style !== style || !box.hasAttribute("style")) box.style.cssText = tip.style = style;
   // Under the widget, as in a form; above it when the window ends first.
   const message = box.firstElementChild;
   const room = message.offsetHeight + 2 * TIP_MARGIN;

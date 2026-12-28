@@ -140,8 +140,33 @@ FORMWORK_LOCAL_SCRIPTS = True
 
 formwork ships them in its static files, under `formwork/vendor/`, and `{% formwork_head %}` and the [admin](../reference/admin.md#5-scripts) then link those copies. `collectstatic` copies them with the rest of formwork's static files.
 
-!!! note "Content Security Policy"
-    Local scripts alone do not make a page work under `script-src 'self'`. Alpine evaluates the expressions in the templates, so the policy needs `'unsafe-eval'`. The admin's pages and the starter layout also have short inline scripts, which need `'unsafe-inline'`.
+### Content Security Policy
+
+Alpine.js evaluates the expressions in the templates, which a Content Security Policy allows only with `'unsafe-eval'`. Alpine's CSP build reads them with a parser of its own. With that build, formwork's widgets, the starter layout and the admin work under a policy without `'unsafe-eval'` and `'unsafe-inline'`:
+
+```python
+from django.utils.csp import CSP
+
+FORMWORK_ALPINE_CSP = True
+FORMWORK_LOCAL_SCRIPTS = True
+
+MIDDLEWARE = [
+    # ...
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
+]
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    "img-src": [CSP.SELF, "data:", "blob:"],
+}
+```
+
+`data:` is for the icons in the built CSS, and `blob:` for the preview of a picked image. Without `FORMWORK_LOCAL_SCRIPTS`, add `https://unpkg.com` and `https://cdn.jsdelivr.net` to `script-src`.
+
+Your own templates then have the limits of the CSP build and of the policy:
+
+- An Alpine expression can read a property, call a method, compare, compute and assign. It cannot hold several statements, an arrow function, `?.`, a template literal or a global such as `Math`, and `x-html` does not work. Move such code into a component with `Alpine.data()`. See [Alpine's list](https://alpinejs.dev/advanced/csp).
+- `hx-on` attributes, `js:` values in `hx-vals` and conditions in `hx-trigger`, as in `keyup[key=='Enter']`, need `'unsafe-eval'`. Use an event listener in a script file.
+- Inline `<script>` and `<style>` elements need a nonce, and `style="..."` attributes need `'unsafe-inline'` in `style-src`.
 
 To load other builds, or to load the widget scripts per form, write the tags out in this order:
 

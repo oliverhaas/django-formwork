@@ -107,15 +107,12 @@ document.addEventListener("alpine:init", () => {
         return (this.$refs.input?.value || "").trim();
       },
 
-      get displayParts() {
-        this._v;
-        const v = (this.$refs.input?.value || "").trim();
-        const ic = this.iconMap[v] || "";
-        return ic ? [{ text: v, icon: ic }] : [];
+      get displayIcon() {
+        return this.iconMap[this.query] || "";
       },
       // The icon overlay covers the input text while the input has no focus.
       get showDisplay() {
-        return !this.focused && this.displayParts.length > 0;
+        return !this.focused && this.displayIcon !== "";
       },
       get inputClass() {
         return this.showDisplay ? "text-transparent" : "";

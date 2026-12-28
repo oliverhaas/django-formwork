@@ -125,7 +125,7 @@ def test_import_without_django_setup():
 def test_formworks_copy_of_each_script_is_the_npm_build_the_tests_run(cdn_url):
     """The copy behind FORMWORK_LOCAL_SCRIPTS is the file the CDN serves, which is the one npm installs."""
     repo = Path(__file__).parent.parent
-    package, version, dist_path = re.fullmatch(r"https://[^/]+/(?:npm/)?([^@]+)@([^/]+)/dist/(.+)", cdn_url).groups()
+    package, version, dist_path = re.fullmatch(r"https://[^/]+/(?:npm/)?(@?[^@]+)@([^/]+)/dist/(.+)", cdn_url).groups()
     installed = repo / "node_modules" / package
     if not installed.exists():
         pytest.skip("Run npm ci to compare the copies with the npm builds")

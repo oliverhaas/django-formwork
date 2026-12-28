@@ -18,7 +18,8 @@
       <kbd class="kbd kbd-xs hidden lg:inline-flex">Ctrl K</kbd>
     </label>
   </div>
-  <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-6 [scrollbar-color:var(--color-base-300)_transparent] [scrollbar-width:thin]">
+  {#- nav.js scrolls it to where this tab left it while the page parses. #}
+  <div data-nav-list class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-6 [scrollbar-color:var(--color-base-300)_transparent] [scrollbar-width:thin]">
     {% for app in available_apps %}
     <ul data-nav-app class="menu w-full [--menu-active-bg:color-mix(in_oklab,var(--color-primary)_10%,transparent)] [--menu-active-fg:var(--color-primary)]" x-show="appMatches($el)">
       <li class="menu-title">
@@ -42,29 +43,4 @@
     {% endfor %}
     <p class="px-4 py-6 text-center text-sm text-base-content/60" x-show="query && !anyMatch()" x-cloak>{{ _("No models match.") }}</p>
   </div>
-  {#- A link in the sidebar morphs the page and leaves the list where it is. A page load, a reload or
-      the back button renders the list again: this runs while the page parses, so the first frame
-      shows the list where this tab left it, with the current model in view. #}
-  <script>
-    (function () {
-      var KEY = "formwork-admin-nav-scroll";
-      var list = document.currentScript.previousElementSibling;
-      try {
-        list.scrollTop = Number(sessionStorage.getItem(KEY)) || 0;
-      } catch (e) {}
-      var active = list.querySelector("[aria-current=page]");
-      if (active) {
-        var item = active.getBoundingClientRect();
-        var box = list.getBoundingClientRect();
-        if (item.top < box.top || item.bottom > box.bottom) {
-          list.scrollTop += item.top - box.top - (box.height - item.height) / 2;
-        }
-      }
-      list.addEventListener("scroll", function () {
-        try {
-          sessionStorage.setItem(KEY, String(list.scrollTop));
-        } catch (e) {}
-      }, { passive: true });
-    })();
-  </script>
 </nav>

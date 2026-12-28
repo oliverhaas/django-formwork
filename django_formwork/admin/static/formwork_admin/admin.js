@@ -261,6 +261,26 @@ document.addEventListener("alpine:init", () => {
     },
   }));
 
+  // The import page runs one request at a time, and another file hides the preview of the last one.
+  Alpine.data("formworkImport", () => ({
+    busy: "",
+    picked: false,
+
+    onChange(event) {
+      if (event.target.type === "file") this.picked = true;
+    },
+
+    onChecked() {
+      this.busy = "";
+      this.picked = false;
+    },
+
+    onSubmit(event) {
+      if (this.busy) event.preventDefault();
+      else this.busy = "import";
+    },
+  }));
+
   // Submits the changelist filters as the user types or picks, once per distinct query.
   Alpine.data("formworkFilters", () => ({
     timer: null,

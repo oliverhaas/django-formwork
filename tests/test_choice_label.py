@@ -108,7 +108,7 @@ def test_badge_of_the_selected_option_shows_in_the_closed_select():
 
     soup = BeautifulSoup(widget.render("status", "active"), "html.parser")
 
-    assert soup.select_one("summary [x-html=labelHtml] .badge.badge-success").get_text() == "Active"
+    assert soup.select_one("summary [x-formwork-html=labelHtml] .badge.badge-success").get_text() == "Active"
 
 
 def test_closed_select_with_badges_takes_its_width_from_the_badges():

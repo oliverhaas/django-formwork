@@ -29,7 +29,6 @@ _REPO = Path(__file__).resolve().parent.parent.parent
 STATICFILES_DIRS = [
     str(_REPO / "django_formwork" / "static"),
     ("htmx", str(_REPO / "node_modules" / "htmx.org" / "dist")),
-    ("alpinejs", str(_REPO / "node_modules" / "alpinejs" / "dist")),
 ]
 FORMWORK_LOCAL_SCRIPTS = True
 

@@ -74,6 +74,9 @@ jobs:
       - name: Run tests
         run: uv run pytest tests/ -m "not screenshot and not benchmark" -n auto
 
+      - name: Run browser tests under a strict Content Security Policy
+        run: uv run pytest tests/e2e --ds settings.csp -m "not screenshot and not benchmark" -n auto --no-cov
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7
         with:

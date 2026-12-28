@@ -12,7 +12,7 @@ from django.template import Context, Template
 from django.test import override_settings
 from django.utils.html import format_html
 
-from django_formwork._cdn import ALPINE_SCRIPT, HTMX_SCRIPTS, INTEGRITY
+from django_formwork._cdn import ALPINE_CSP_SCRIPT, ALPINE_SCRIPT, HTMX_SCRIPTS, INTEGRITY
 from django_formwork.fields import DisplayField
 from django_formwork.forms import FormworkForm
 from django_formwork.renderers import FormworkRenderer, engine
@@ -561,6 +561,19 @@ def test_formwork_head_loads_htmx_and_alpine_from_formworks_static_files_with_lo
     assert [script.get("crossorigin") for script in scripts] == [
         "anonymous" if src in INTEGRITY else None for src in srcs
     ]
+
+
+@pytest.mark.parametrize(
+    ("local_scripts", "src"), [(False, ALPINE_CSP_SCRIPT), (True, "/static/formwork/vendor/alpinejs/csp.min.js")]
+)
+def test_formwork_head_loads_alpines_csp_build(settings, local_scripts, src):
+    settings.FORMWORK_ALPINE_CSP = True
+    settings.FORMWORK_LOCAL_SCRIPTS = local_scripts
+
+    html = Template("{% load formwork %}{% formwork_head %}").render(Context())
+
+    script = BeautifulSoup(html, "html.parser").find_all("script")[-1]
+    assert (script["src"], script.get("integrity")) == (src, INTEGRITY.get(src))
 
 
 class _ChangedForm(FormworkForm):

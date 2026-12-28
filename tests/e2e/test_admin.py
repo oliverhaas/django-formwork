@@ -601,13 +601,16 @@ def test_a_cell_that_a_script_widens_before_the_page_loads_fits_the_columns_agai
     released = admin_page.locator("#changelist-table thead th", has_text="Released")
     admin_page.goto(url)
     expect(released).to_be_visible()
-    script = "<script>document.querySelector('#changelist-table > tbody a').textContent = 'K'.repeat(160);</script>"
+    script = "document.querySelector('#changelist-table > tbody a').textContent = 'K'.repeat(160);"
 
     def widen(route):
         response = route.fetch()
-        route.fulfill(response=response, body=response.text().replace("</body>", f"{script}</body>"))
+        route.fulfill(
+            response=response, body=response.text().replace("</body>", '<script src="/widen.js"></script></body>')
+        )
 
     admin_page.route(url, widen)
+    admin_page.route("**/widen.js", lambda route: route.fulfill(body=script, content_type="text/javascript"))
     admin_page.goto(url)
 
     expect(released).to_be_hidden()

@@ -868,6 +868,13 @@ if (typeof htmx !== "undefined") {
       if (target.isConnected) morphedControls(target).forEach((control) => syncToAttributes(control, request));
       morphed = [];
     },
+    // Alpine's x-show and :style write a style that htmx copies as an attribute. A Content Security Policy
+    // without 'unsafe-inline' refuses that, but it lets a script set the same style on the element.
+    htmx_before_morph_attr: (elt, { attrName, newValue }) => {
+      if (attrName !== "style" || newValue === null || !elt.style) return true;
+      elt.style.cssText = newValue;
+      return false;
+    },
     htmx_before_morph_node: (_elt, detail) => {
       const oldNode = detail.oldNode;
       const newNode = detail.newNode;

@@ -43,7 +43,7 @@ from django.utils.html import format_html
 from django_nplus1.exceptions import NPlus1Error
 
 from django_formwork import DisplayField, __version__, admin
-from django_formwork._cdn import ALPINE_SCRIPT, HTMX_PRELOAD_SCRIPT, HTMX_SCRIPTS, INTEGRITY
+from django_formwork._cdn import ALPINE_CSP_SCRIPT, ALPINE_SCRIPT, HTMX_PRELOAD_SCRIPT, HTMX_SCRIPTS, INTEGRITY
 from django_formwork.admin import ActionLocation, paginator, site
 from django_formwork.admin.checks import check_model_admin
 from django_formwork.admin.contenttypes import GenericStackedInline
@@ -378,6 +378,16 @@ def test_pages_load_htmx_and_alpine_from_formworks_static_files_with_local_scrip
     scripts = soup.find_all("script", src=re.compile(r"htmx|alpinejs"))
     assert [script["src"] for script in scripts] == srcs
     assert [script.get("integrity") for script in scripts] == [INTEGRITY.get(src) for src in srcs]
+
+
+def test_pages_load_alpines_csp_build_and_hold_no_inline_script(client, settings):
+    settings.FORMWORK_ALPINE_CSP = True
+    settings.FORMWORK_LOCAL_SCRIPTS = False
+
+    scripts = BeautifulSoup(client.get(reverse("admin:login")).content, "html.parser").find_all("script")
+
+    assert all(script.get("src") for script in scripts)
+    assert (scripts[-1]["src"], scripts[-1]["integrity"]) == (ALPINE_CSP_SCRIPT, INTEGRITY[ALPINE_CSP_SCRIPT])
 
 
 def test_a_script_the_site_names_by_static_path_loads_from_static_files(client, monkeypatch):
@@ -1442,10 +1452,12 @@ def test_changelist_pages_rows(admin_client, catalog, monkeypatch):
 
 
 @pytest.mark.parametrize(("language", "shown"), [("en", "12,480"), ("de", "12.480")])
-def test_changelist_groups_the_digits_of_a_whole_number(admin_client, catalog, monkeypatch, settings, language, shown):
+def test_changelist_groups_the_digits_of_a_whole_number(admin_client, monkeypatch, settings, language, shown):
     monkeypatch.setattr(site.get_model_admin(Item), "list_editable", ())
     settings.LANGUAGE_CODE = language
-    Item.objects.filter(pk=catalog.beta.pk).update(quantity=12480)
+    Item.objects.create(
+        name="Beta lamp", category=Category.objects.create(name="Office", slug="office"), quantity=12480
+    )
 
     text = BeautifulSoup(admin_client.get(url(Item, "changelist")).content, "html.parser").get_text(" ", strip=True)
 

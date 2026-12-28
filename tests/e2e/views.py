@@ -20,6 +20,7 @@ from django_formwork import (
     DateTimeRangeField,
     MultipleFileField,
 )
+from django_formwork._cdn import ALPINE_SCRIPT, script_url
 from django_formwork.forms import FormworkForm, FormworkModelForm
 from django_formwork.views import FormworkValidateView
 from django_formwork.widgets import (
@@ -1319,22 +1320,19 @@ class E2EBioValidateView(FormworkValidateView):
 # Templates
 # ---------------------------------------------------------------------------
 
-_HEAD = """\
-<script>
-  var t = localStorage.getItem('formwork-theme') || 'light';
-  document.documentElement.setAttribute('data-theme', t);
-  document.addEventListener('DOMContentLoaded', function() {
-    var r = document.querySelector('input.theme-controller[value="' + t + '"]');
-    if (r) r.checked = true;
-  });
-</script>
-<meta charset="utf-8">
-<link rel="stylesheet" href="/static/e2e/inter/inter.css">
-<link rel="stylesheet" href="/static/formwork/formwork-dist.css">
+_SCRIPTS = f"""\
 <script src="/static/htmx/htmx.min.js"></script>
 <script src="/static/htmx/ext/hx-alpine-compat.min.js"></script>
 <script type="module" src="/static/formwork/formwork.js"></script>
-<script defer src="/static/alpinejs/cdn.min.js"></script>"""
+<script defer src="{script_url(ALPINE_SCRIPT)}"></script>"""
+
+_HEAD = f"""\
+<script src="/static/formwork/theme.js" data-key="formwork-theme"></script>
+<script src="/static/e2e/page.js"></script>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/static/e2e/inter/inter.css">
+<link rel="stylesheet" href="/static/formwork/formwork-dist.css">
+{_SCRIPTS}"""
 
 _THEMES = [
     "light", "dark", "cupcake", "bumblebee", "emerald", "corporate",
@@ -1356,10 +1354,7 @@ _THEME_SWITCHER = (
     '<path d="m19.07 4.93-1.41 1.41"/></svg>\n'
     "  </div>\n"
     '  <ul tabindex="0" class="dropdown-content menu bg-base-200 rounded-box shadow-xl '
-    'border border-base-300 max-h-80 overflow-y-auto w-44 p-2 flex-nowrap" '
-    """@change="const v = $event.target.value; """
-    """document.documentElement.setAttribute('data-theme', v); """
-    """localStorage.setItem('formwork-theme', v)">\n"""
+    'border border-base-300 max-h-80 overflow-y-auto w-44 p-2 flex-nowrap">\n'
     + "".join(
         f'    <li><label class="flex gap-2 cursor-pointer">'
         f'<input type="radio" name="theme-dropdown" '
@@ -1403,11 +1398,7 @@ def _complex_form_html(url, form_id):
         f'<form id="{form_id}" method="post" enctype="multipart/form-data" novalidate class="grid gap-2" '
         f'hx-post="{url}" hx-swap="outerMorph" hx-target="#{form_id}" '
         f'hx-sync="this:replace" '
-        f'hx-trigger="input delay:1500ms, change delay:300ms, submit" '
-        # In htmx 4, each trigger spec has its own delay timer.  Pending
-        # input/change timers from earlier typing would fire AFTER the
-        # submit POST and clobber its result.  Clear them on submit.
-        f'hx-on:submit="for (const s of this._htmx?.triggerSpecs || []) {{ if (s.timeout) {{ clearTimeout(s.timeout); s.timeout = null; }} }}">\n'
+        f'hx-trigger="input delay:1500ms, change delay:300ms, submit" data-cancel-timers>\n'
         "  {% csrf_token %}\n"
         "  {{ form }}\n"
         '  <div class="flex gap-2 mt-2">\n'
@@ -1422,14 +1413,6 @@ def _complex_form_html(url, form_id):
 
 
 def _autosave_form_html(url, form_id):
-    # Cancel pending auto-save timers before any explicit (non-input)
-    # action (submit, reset, delete) so they don't fire afterward and
-    # clobber the result.  htmx 4 keeps timers per-spec, so we walk the
-    # form's specs.
-    cancel_timers = (
-        "for (const s of this.closest('form')._htmx?.triggerSpecs || []) "
-        "{ if (s.timeout) { clearTimeout(s.timeout); s.timeout = null; } }"
-    )
     return (
         f'<form id="{form_id}" method="post" enctype="multipart/form-data" novalidate class="grid gap-2" '
         f'hx-post="{url}" hx-swap="outerMorph" hx-target="#{form_id}" '
@@ -1439,15 +1422,15 @@ def _autosave_form_html(url, form_id):
         '  <div class="flex gap-2 mt-2">\n'
         f'    <button type="submit" class="btn btn-primary" '
         f'hx-post="{url}" hx-swap="outerMorph" hx-target="#{form_id}" '
-        f'hx-on:click="{cancel_timers}" '
+        "data-cancel-timers "
         f"""hx-vals='{{"_submit": "1"}}'>Submit</button>\n"""
         "    {% if saved %}\n"
         f'    <button type="button" class="btn" '
         f'hx-delete="{url}" hx-swap="outerMorph" hx-target="#{form_id}" '
-        f'hx-on:click="{cancel_timers}">Reset</button>\n'
+        f"data-cancel-timers>Reset</button>\n"
         f'    <button type="button" class="btn btn-error ml-auto" '
         f'hx-delete="{url}" hx-swap="outerMorph" hx-target="#{form_id}" '
-        f'hx-on:click="{cancel_timers}">Delete</button>\n'
+        f"data-cancel-timers>Delete</button>\n"
         "    {% endif %}\n"
         "  </div>\n"
         "</form>"
@@ -1780,7 +1763,7 @@ _ELEMENTS_HTML = _page_html("Standalone Elements", _ELEMENTS_BODY)
 
 _SECTION_FORM_ATTRS = (
     'novalidate class="grid gap-2" hx-post="/sections/" hx-trigger="change" '
-    'hx-on:submit="event.preventDefault()" hx-swap="outerMorph" hx-sync="body:queue all"'
+    'data-no-submit hx-swap="outerMorph" hx-sync="body:queue all"'
 )
 
 _SECTIONS_INNER = (
@@ -2160,15 +2143,12 @@ _LAYOUT_HTML = """{% extends "formwork/base_site.html" %}
 {% block nav %}{{ nav_link("/layout/", "Layout") }}{{ nav_link("/layout/#end", "End") }}{% endblock %}
 {% block formwork_head %}
 <link rel="stylesheet" href="/static/formwork/formwork-dist.css">
-<script src="/static/htmx/htmx.min.js"></script>
-<script src="/static/htmx/ext/hx-alpine-compat.min.js"></script>
-<script type="module" src="/static/formwork/formwork.js"></script>
-<script defer src="/static/alpinejs/cdn.min.js"></script>
+{{ scripts|safe }}
 {% endblock %}
 {% block content %}<p>Layout</p>{% endblock %}"""
 
 
 def layout_view(request: HttpRequest) -> HttpResponse:
     """A page of the starter layout, with the scripts served locally. ?brand= names the site."""
-    context = {"title": "Layout", "site_name": request.GET.get("brand", "Acme")}
+    context = {"title": "Layout", "site_name": request.GET.get("brand", "Acme"), "scripts": _SCRIPTS}
     return HttpResponse(engines["jinja2"].from_string(_LAYOUT_HTML).render(context, request))

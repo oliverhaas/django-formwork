@@ -5,7 +5,7 @@
 
 import { countText, dropdownBase } from "./_helpers.js";
 
-// The toggle renders with x-html for the option icons; plain text goes in escaped.
+// The toggle renders as HTML for the option icons; plain text goes in escaped.
 const escapeHtml = (text) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 

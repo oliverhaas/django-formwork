@@ -14,17 +14,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ title|default("") }}{% endblock %}</title>
   {#- The theme the user picked applies before the first paint, as layout.js applies it. #}
-  <script>
-    (function () {
-      var root = document.documentElement, light = root.dataset.lightTheme, dark = root.dataset.darkTheme, choice = "";
-      try {
-        choice = localStorage.getItem("formwork-theme") || "";
-      } catch (e) {}
-      var theme = choice === "light" ? light : choice === "dark" ? dark : choice;
-      if (!theme && (light !== "light" || dark !== "dark")) theme = matchMedia("(prefers-color-scheme: dark)").matches ? dark : light;
-      if (theme) root.dataset.theme = theme;
-    })();
-  </script>
+  <script src="{{ static("formwork/theme.js") }}" data-key="formwork-theme"></script>
   {% block head %}{% endblock %}
   {% block formwork_head %}{{ formwork_head("dist.css") }}{% endblock %}
 </head>

@@ -288,6 +288,23 @@ if (typeof document !== "undefined") {
   });
 }
 
+// --- HTML in a trigger --------------------------------------------------
+// The icons and rich labels that the server rendered. As x-html, which
+// Alpine's CSP build refuses. A directive of its own rather than x-effect,
+// because a morph skips effects on the server's copy of a node.
+if (typeof document !== "undefined") {
+  document.addEventListener("alpine:init", () => {
+    Alpine.directive("formwork-html", (el, { expression }, { effect, evaluateLater }) => {
+      const read = evaluateLater(expression);
+      effect(() =>
+        read((html) => {
+          el.innerHTML = html;
+        }),
+      );
+    });
+  });
+}
+
 // --- Widgets that start on first use -----------------------------------
 // A page with many widgets, such as a formset or an editable list, spent most
 // of its load starting them, while the server's markup already shows each one

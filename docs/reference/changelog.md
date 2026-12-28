@@ -106,6 +106,14 @@
   whose worker was killed. Such a job stayed on "Running" forever. Set `None`
   for no limit, or a longer time if your exports take more than an hour. Run
   `migrate`.
+- `FORMWORK_ALPINE_CSP = True` loads Alpine's CSP build. The widgets, the starter
+  layout and the admin then work under a Content Security Policy without
+  `'unsafe-eval'` and `'unsafe-inline'`. Copy an overridden
+  `formwork/base.html`, `formwork_admin/base.html`,
+  `formwork_admin/nav_sidebar.html` or `formwork_admin/import.html` again to
+  use the setting: the old ones have inline scripts. The same goes for a copy of
+  the template of `Select`, `SelectMultiple`, `ComboBox` or `DateRangePicker`. See
+  [Content Security Policy](../getting-started/installation.md#content-security-policy).
 - `STORAGES["formwork_exports"]` names the storage of the background exports,
   for one that is not public. Run `migrate`. The paths of existing files don't
   change, so move or delete the old files before you set it.
@@ -493,6 +501,8 @@
   says what a Content Security Policy must allow.
 - The edit view of the cookbook showed the submitted form again after a save,
   so a second save counted the stored values as changes.
+- A click on a link right after a dropdown closed could log a JavaScript error
+  on a page with an editable table or inline rows.
 - A long name without spaces made the admin's delete page scroll sideways on a
   phone. It now wraps.
 

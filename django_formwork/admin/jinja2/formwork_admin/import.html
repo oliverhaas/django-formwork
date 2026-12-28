@@ -15,10 +15,7 @@
 
 {#- "Check file" morphs the page over htmx and keeps the picked file; "Import" posts the same file again and goes to the list. #}
 <form id="import-form" method="post" action="{{ request.get_full_path() }}" enctype="multipart/form-data" novalidate
-      x-data="{ busy: '', picked: false }"
-      @change="if ($event.target.type === 'file') picked = true"
-      @htmx:finally:request="busy = ''; picked = false"
-      @submit="if (busy) { $event.preventDefault() } else { busy = 'import' }">
+      x-data="formworkImport" @change="onChange($event)" @htmx:finally:request="onChecked()" @submit="onSubmit($event)">
   {{ csrf_input }}
 
   <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">

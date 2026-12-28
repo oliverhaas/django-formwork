@@ -148,7 +148,7 @@ def test_enter_right_after_typing_picks_from_the_answer_to_the_typed_text(dropdo
     expect(panel.locator("li[role=option]")).not_to_have_count(0)
     panel.locator("input[type=search]").press_sequentially("Singapore")
     dropdowns_page.keyboard.press("Enter")
-    expect(dropdowns_page.locator(f"summary#id_{name} [x-html], summary#id_{name} [x-text]")).to_contain_text(
+    expect(dropdowns_page.locator(f"summary#id_{name} [x-formwork-html], summary#id_{name} [x-text]")).to_contain_text(
         ["Singapore"] if name == "cities" else ["", "Singapore"]
     )
 

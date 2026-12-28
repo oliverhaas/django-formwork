@@ -90,7 +90,7 @@ class _FamilyForm(FormworkForm):
 
 def _toggle_html(field: str, selected: list[str]) -> str:
     html = str(_ToggleForm(initial={field: selected})[field])
-    span = BeautifulSoup(html, "html.parser").select_one("summary [x-html]")
+    span = BeautifulSoup(html, "html.parser").select_one("summary [x-formwork-html]")
     assert span is not None
     return span.decode_contents().strip()
 
@@ -211,14 +211,17 @@ def test_widget_templates_carry_no_script() -> None:
 
 
 _BINDING = re.compile(r'\s((?:x-|:|@)[\w:.-]+|hx-on[\w:.-]*)="([^"]*)"')
-_PATH = r"[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*|\[\d+\])*"
+_PATH = r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\[\d+\])*"
 _ARG = rf"(?:{_PATH}|-?\d+|'[^']*')"
 _CALL_OR_PROPERTY = re.compile(rf"!?{_PATH}(?:\((?:{_ARG}(?:, {_ARG})*)?\))?")
 
 
 @pytest.mark.unit
 def test_widget_template_bindings_hold_one_call_or_property() -> None:
-    """Logic lives in the Alpine components: a binding names a property or makes one call (D4)."""
+    """Logic lives in the Alpine components: a binding names a property or makes one call (D4).
+
+    Alpine's CSP build reads no more than that; ``?.`` is among what it refuses.
+    """
     for template in sorted(WIDGET_TEMPLATES.rglob("*.html")):
         source = re.sub(r"{%.*?%}|{{.*?}}", "x", template.read_text())
         for name, value in _BINDING.findall(source):

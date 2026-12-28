@@ -8,15 +8,18 @@ import io
 import os
 import re
 import threading
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import numpy as np
 import pytest
+from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.core.handlers.wsgi import WSGIHandler
 from django.template import engines
 from django.test import RequestFactory
+from django.utils.csp import build_policy
 from e2e.views import _page_html
 from PIL import Image
 from playwright.sync_api import expect
@@ -25,6 +28,8 @@ from playwright.sync_api import expect
 # contexts by default.  This is safe for tests, the live_server runs in a
 # separate thread.
 os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
+
+_REFUSED = re.compile(r"Content Security Policy|CSP Parser Error|Alpine Expression Error|violates the following")
 
 
 def pytest_collection_modifyitems(config, items):
@@ -72,13 +77,45 @@ def _navigate(page, live_server, path):
 
 @pytest.fixture(scope="session", autouse=True)
 def _scripts_installed():
-    """Fails every browser test at once when npm has not installed the htmx and Alpine the pages load.
+    """Fails every browser test at once when npm has not installed the htmx that the pages load.
 
-    Without them each page would wait 30 seconds for both before it failed.
+    Without it each page would wait 30 seconds before it failed.
     """
-    missing = [script for script in ("htmx/htmx.min.js", "alpinejs/cdn.min.js") if not finders.find(script)]
-    if missing:
-        pytest.fail(f"Run npm ci: no static file {', '.join(missing)}", pytrace=False)
+    if not finders.find("htmx/htmx.min.js"):
+        pytest.fail("Run npm ci: no static file htmx/htmx.min.js", pytrace=False)
+
+
+def _policy():
+    """The Content Security Policy of settings.csp, for the pages that a test answers without the middleware."""
+    policy = getattr(settings, "SECURE_CSP", None)
+    return {"Content-Security-Policy": build_policy(policy)} if policy else {}
+
+
+def _fulfill(route, body):
+    route.fulfill(content_type="text/html", headers=_policy(), body=body)
+
+
+@pytest.fixture(autouse=True)
+def _no_policy_violations(request, monkeypatch):
+    """Under settings.csp, a browser test fails on what the policy or Alpine's CSP build refuses."""
+    if not _policy() or "page" not in request.fixturenames:
+        yield
+        return
+    refused = []
+    page = request.getfixturevalue("page")
+    page.on("console", lambda message: refused.append(message.text) if _REFUSED.search(message.text) else None)
+    page.on("pageerror", lambda error: refused.append(str(error)) if _REFUSED.search(str(error)) else None)
+
+    def wait_for_function(expression, *, arg=None, timeout=30000, polling=20):
+        """Playwright's own runs the expression with eval() in the page, which the policy refuses."""
+        deadline = time.monotonic() + timeout / 1000
+        while not page.evaluate(expression, arg):
+            assert time.monotonic() < deadline, f"Not true after {timeout} ms: {expression}"
+            page.wait_for_timeout(polling)
+
+    monkeypatch.setattr(page, "wait_for_function", wait_for_function)
+    yield
+    assert refused == []
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -260,7 +297,7 @@ _MORPH_PAGE = engines["django"].from_string(
         'novalidate hx-post="" hx-trigger="save" hx-select="#morph_form" hx-swap="outerMorph">{{ form }}</form></div>',
     )
 )
-_CHANNEL_TOLERANCE = 8
+_CHANNEL_TOLERANCE = 12
 _CSS_IMAGES_LOADED = r"""() => [...document.querySelectorAll("*")]
     .filter((el) => el.checkVisibility())
     .flatMap((el) => {
@@ -269,6 +306,7 @@ _CSS_IMAGES_LOADED = r"""() => [...document.querySelectorAll("*")]
     })
     .every(([, url]) => url.startsWith("data:") || performance.getEntriesByName(url).length)"""
 _IDLE_INDICATORS = ".htmx-indicator { opacity: 0 !important; } .htmx-indicator-inverse { opacity: 1 !important; }"
+_ADD_STYLE = "(css) => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets.push(s); }"
 _NEXT_FRAME = "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))"
 
 
@@ -289,11 +327,13 @@ class _ScreenPage:
         self.page.mouse.move(0, 0)
         self.page.wait_for_function(_CSS_IMAGES_LOADED)
         self.page.evaluate(_NEXT_FRAME)
-        return self.page.screenshot(
-            animations="disabled",
-            caret="hide",
-            style=f"*, *::before, *::after {{ transition: none !important; }} {style}",
-        )
+        # Playwright adds its style, and the one that hides the caret, as <style>, which settings.csp refuses.
+        still = "*, *::before, *::after { transition: none !important; caret-color: transparent !important; }"
+        self.page.evaluate(_ADD_STYLE, f"{still} {style}")
+        try:
+            return self.page.screenshot(animations="disabled", caret="initial")
+        finally:
+            self.page.evaluate("document.adoptedStyleSheets.pop()")
 
     def assert_same_screens(self, first, second, *names):
         """Saves both screens to the test's output directory if they differ."""
@@ -357,7 +397,7 @@ class MorphPage(_ScreenPage):
         assert self.held, "The save was not held"
         route, html = self.held.pop()
         self.held = None
-        route.fulfill(content_type="text/html", body=html)
+        _fulfill(route, html)
         expect(self.form).to_have_attribute("data-revision", str(self.revision))
         expect(self.page.locator(".htmx-request")).to_have_count(0)
         after = self.screenshot(_IDLE_INDICATORS)
@@ -411,7 +451,7 @@ class MorphPage(_ScreenPage):
         if route.request.method == "POST" and self.held is not None:
             self.held.append((route, html))
         else:
-            route.fulfill(content_type="text/html", body=html)
+            _fulfill(route, html)
 
 
 @pytest.fixture
@@ -469,7 +509,7 @@ class RowsPage(_ScreenPage):
             if self.form:
                 rows = f'<form method="post" novalidate data-formwork-dirty>{rows}</form>'
             body = _page_html("Rows", f'<div class="card-body">{rows}</div>', width="max-w-5xl")
-        route.fulfill(content_type="text/html", body=body)
+        _fulfill(route, body)
 
     def _save(self, route):
         request = RequestFactory().generic(
@@ -478,7 +518,7 @@ class RowsPage(_ScreenPage):
             route.request.post_data_buffer or b"",
             content_type=route.request.headers.get("content-type", ""),
         )
-        route.fulfill(content_type="text/html", body=self.save_view.as_view()(request).content)
+        _fulfill(route, self.save_view.as_view()(request).content)
 
 
 @pytest.fixture

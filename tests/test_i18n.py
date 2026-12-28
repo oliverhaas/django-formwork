@@ -75,8 +75,8 @@ _TEXT_ATTRS = {
     "placeholder",
     "title",
 }
-_TEXT_EXPRESSIONS = {"x-text", "x-html", ":alt", ":aria-label", ":placeholder", ":title"}
-_VALUE_DATA_ATTRS = {"data-file-icons"}
+_TEXT_EXPRESSIONS = {"x-text", "x-formwork-html", ":alt", ":aria-label", ":placeholder", ":title"}
+_VALUE_DATA_ATTRS = {"data-file-icons", "data-key"}
 
 
 def _json_strings(value: object) -> list[str]:

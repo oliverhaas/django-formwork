@@ -134,4 +134,4 @@ def test_selected_label_html_reaches_the_closed_toggle() -> None:
     root = soup.select_one("details")
     assert root is not None
     assert root.get("data-label-html") == PILL
-    assert soup.select_one('[x-html="labelHtml"]') is not None
+    assert soup.select_one('[x-formwork-html="labelHtml"]') is not None
